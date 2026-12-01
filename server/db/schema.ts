@@ -1287,14 +1287,20 @@ export const boardAccessGroupEntries = pgTable('board_access_group_entries', {
   boardId: uuid('board_id').notNull(),
   columnId: uuid('column_id'),
   cardId: uuid('card_id'),
+  tagId: uuid('tag_id'),
+  columnGroupId: uuid('column_group_id'),
   access: boardAccess('access').notNull(),
 }, t => [
   foreignKey({ columns: [t.groupId, t.boardId], foreignColumns: [boardAccessGroups.id, boardAccessGroups.boardId], name: 'board_access_group_entries_group_fk' }).onDelete('cascade'),
   foreignKey({ columns: [t.columnId, t.boardId], foreignColumns: [columns.id, columns.boardId], name: 'board_access_group_entries_column_fk' }).onDelete('cascade'),
   foreignKey({ columns: [t.cardId, t.boardId], foreignColumns: [cards.id, cards.boardId], name: 'board_access_group_entries_card_fk' }).onDelete('cascade'),
-  check('board_access_group_entries_target', sql`num_nonnulls(${t.columnId}, ${t.cardId}) = 1`),
+  foreignKey({ columns: [t.tagId, t.boardId], foreignColumns: [tags.id, tags.boardId], name: 'board_access_group_entries_tag_fk' }).onDelete('cascade'),
+  foreignKey({ columns: [t.columnGroupId, t.boardId], foreignColumns: [columnGroups.id, columnGroups.boardId], name: 'board_access_group_entries_column_group_fk' }).onDelete('cascade'),
+  check('board_access_group_entries_target', sql`num_nonnulls(${t.columnId}, ${t.cardId}, ${t.tagId}, ${t.columnGroupId}) = 1`),
   uniqueIndex('board_access_group_entries_column_unique').on(t.groupId, t.columnId).where(sql`${t.columnId} is not null`),
   uniqueIndex('board_access_group_entries_card_unique').on(t.groupId, t.cardId).where(sql`${t.cardId} is not null`),
+  uniqueIndex('board_access_group_entries_tag_unique').on(t.groupId, t.tagId).where(sql`${t.tagId} is not null`),
+  uniqueIndex('board_access_group_entries_column_group_unique').on(t.groupId, t.columnGroupId).where(sql`${t.columnGroupId} is not null`),
 ])
 
 export const boardMemberLimits = pgTable('board_member_limits', {

@@ -155,6 +155,35 @@ describe('board access groups', () => {
     expect(await visibleCards(alice.id)).toEqual([openCard, hiddenCard].sort())
   })
 
+  it('passes card tag and column tag entries on to its members', async () => {
+    const [tagId, columnGroupId, g] = await as(boardOwner.id, async (sql) => {
+      const [{ id: tag }] = await sql`insert into tags (board_id, name, color) values (${boardId}, 'Client', '#3b82f6') returning id` as any
+      await sql`insert into card_tags (card_id, tag_id, board_id) values (${hiddenCard}, ${tag}, ${boardId})`
+      const [{ id: cg }] = await sql`insert into column_groups (board_id, name, position) values (${boardId}, 'Read side', 1) returning id` as any
+      await sql`insert into column_group_members (group_id, column_id, board_id) values (${cg}, ${roCol}, ${boardId})`
+      const [{ id: grp }] = await sql`insert into board_access_groups (board_id, name, default_access) values (${boardId}, 'Tagged', 'none') returning id` as any
+      await sql`insert into board_access_group_entries (group_id, board_id, tag_id, access) values (${grp}, ${boardId}, ${tag}, 'edit')`
+      await sql`insert into board_access_group_entries (group_id, board_id, column_group_id, access) values (${grp}, ${boardId}, ${cg}, 'read')`
+      await sql`update board_member_limits set group_id = ${grp} where board_id = ${boardId} and user_id = ${alice.id}`
+      return [tag, cg, grp] as string[]
+    })
+    const entries = await owner`select tag_id, column_group_id, access from board_member_access where board_id = ${boardId} and user_id = ${alice.id} order by access`
+    expect(entries.map(e => ({ ...e }))).toEqual([
+      { tag_id: null, column_group_id: columnGroupId, access: 'read' },
+      { tag_id: tagId, column_group_id: null, access: 'edit' },
+    ])
+    expect(await visibleCards(alice.id)).toEqual([roCard, hiddenCard].sort())
+    const edited = await as(alice.id, sql => sql`update cards set title = 'z' where id in ${app([roCard, hiddenCard])} returning id`)
+    expect(edited.map(r => r.id)).toEqual([hiddenCard])
+    // Group syncs keep them; deleting the tag drops both entries.
+    await as(boardOwner.id, sql => sql`insert into board_access_group_entries (group_id, board_id, column_id, access) values (${g}, ${boardId}, ${openCol}, 'read')`)
+    expect((await limitsOf(alice.id)).entries).toHaveLength(3)
+    await as(boardOwner.id, sql => sql`delete from tags where id = ${tagId}`)
+    expect(await owner`select 1 from board_access_group_entries where group_id = ${g} and tag_id is not null`).toHaveLength(0)
+    expect(await visibleCards(alice.id)).toEqual([openCard, roCard].sort())
+    await as(boardOwner.id, sql => sql`delete from board_access_groups where id = ${g}`)
+  })
+
   it('lifting the limits of a grouped member works', async () => {
     const [{ id: g }] = await as(boardOwner.id, sql => sql`insert into board_access_groups (board_id, name) values (${boardId}, 'Again') returning id`) as any
     await as(boardOwner.id, sql => sql`update board_member_limits set group_id = ${g} where board_id = ${boardId} and user_id = ${alice.id}`)

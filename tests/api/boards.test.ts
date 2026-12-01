@@ -2613,7 +2613,7 @@ describe('member access', () => {
     await alice.req<Card>(`/api/boards/${id}/cards`, { method: 'POST', body: { columnId: progress!.id, title: 'Secret' } })
     const bobId = full.members.find(m => m.name === 'Bob')!.userId
     const aliceId = full.members.find(m => m.name === 'Alice')!.userId
-    const access = { defaultAccess: 'none', columns: { [backlog!.id]: 'edit', [sprint!.id]: 'read' }, cards: {} }
+    const access = { defaultAccess: 'none', columns: { [backlog!.id]: 'edit', [sprint!.id]: 'read' }, cards: {}, tags: {}, columnGroups: {} }
 
     expect((await bob.req(`/api/boards/${id}/access-groups`, { method: 'POST', body: { name: 'Clients', access } })).status).toBe(403)
     // Owners cannot be put in a group.

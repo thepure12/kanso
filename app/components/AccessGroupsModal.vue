@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AccessGroup, Card, Column, Member, MemberAccess } from '#shared/types/board'
+import type { AccessGroup, Card, Column, ColumnGroup, Member, MemberAccess, Tag } from '#shared/types/board'
 
 // Owner dialog for access groups: named limits given to several members at once.
 // Members follow the group's limits while they are in it; people taken out of a
@@ -10,6 +10,8 @@ const props = defineProps<{
   members: Member[]
   columns: Column[]
   cards: Card[]
+  tags?: Tag[]
+  columnGroups?: ColumnGroup[]
   saving?: boolean
 }>()
 const emit = defineEmits<{
@@ -41,6 +43,8 @@ function edit(group: AccessGroup | null) {
           defaultAccess: group.access.defaultAccess,
           columns: Object.fromEntries(Object.entries(group.access.columns).filter(([id]) => props.columns.some(c => c.id === id))),
           cards: Object.fromEntries(Object.entries(group.access.cards).filter(([id]) => props.cards.some(c => c.id === id))),
+          tags: Object.fromEntries(Object.entries(group.access.tags).filter(([id]) => (props.tags ?? []).some(tag => tag.id === id))),
+          columnGroups: Object.fromEntries(Object.entries(group.access.columnGroups).filter(([id]) => (props.columnGroups ?? []).some(g => g.id === id))),
         },
       }
     : { name: '', userIds: [], access: { defaultAccess: 'none', columns: {}, cards: {}, tags: {}, columnGroups: {} } }
@@ -103,7 +107,7 @@ async function remove(group: AccessGroup) {
           />
         </UFormField>
         <UAlert color="neutral" variant="subtle" icon="i-lucide-eye" :description="t('accessGroups.viewerNote')" />
-        <MemberAccessEditor v-model="draft.access" :columns="props.columns" :cards="props.cards" />
+        <MemberAccessEditor v-model="draft.access" :columns="props.columns" :cards="props.cards" :tags="props.tags" :column-groups="props.columnGroups" />
         <div class="flex justify-between gap-2">
           <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="editing = null" />
           <UButton type="submit" :label="t('common.save')" :loading="props.saving" :disabled="!draft.name.trim()" />

@@ -1,0 +1,8 @@
+ALTER TABLE "board_access_group_entries" DROP CONSTRAINT "board_access_group_entries_target";--> statement-breakpoint
+ALTER TABLE "board_access_group_entries" ADD COLUMN "tag_id" uuid;--> statement-breakpoint
+ALTER TABLE "board_access_group_entries" ADD COLUMN "column_group_id" uuid;--> statement-breakpoint
+ALTER TABLE "board_access_group_entries" ADD CONSTRAINT "board_access_group_entries_tag_fk" FOREIGN KEY ("tag_id","board_id") REFERENCES "public"."tags"("id","board_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "board_access_group_entries" ADD CONSTRAINT "board_access_group_entries_column_group_fk" FOREIGN KEY ("column_group_id","board_id") REFERENCES "public"."column_groups"("id","board_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "board_access_group_entries_tag_unique" ON "board_access_group_entries" USING btree ("group_id","tag_id") WHERE "board_access_group_entries"."tag_id" is not null;--> statement-breakpoint
+CREATE UNIQUE INDEX "board_access_group_entries_column_group_unique" ON "board_access_group_entries" USING btree ("group_id","column_group_id") WHERE "board_access_group_entries"."column_group_id" is not null;--> statement-breakpoint
+ALTER TABLE "board_access_group_entries" ADD CONSTRAINT "board_access_group_entries_target" CHECK (num_nonnulls("board_access_group_entries"."column_id", "board_access_group_entries"."card_id", "board_access_group_entries"."tag_id", "board_access_group_entries"."column_group_id") = 1);

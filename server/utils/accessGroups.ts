@@ -14,7 +14,7 @@ export async function loadAccessGroups(tx: Tx, boardId: string): Promise<AccessG
   const [groups, entries, members] = await Promise.all([
     tx.select({ id: g.id, name: g.name, defaultAccess: g.defaultAccess }).from(g)
       .where(eq(g.boardId, boardId)).orderBy(sql`lower(${g.name})`, asc(g.id)),
-    tx.select({ groupId: e.groupId, columnId: e.columnId, cardId: e.cardId, access: e.access }).from(e).where(eq(e.boardId, boardId)),
+    tx.select({ groupId: e.groupId, columnId: e.columnId, cardId: e.cardId, tagId: e.tagId, columnGroupId: e.columnGroupId, access: e.access }).from(e).where(eq(e.boardId, boardId)),
     tx.select({ groupId: l.groupId, userId: l.userId }).from(l)
       .where(and(eq(l.boardId, boardId), sql`${l.groupId} is not null`)).orderBy(asc(l.createdAt), asc(l.userId)),
   ])
@@ -28,6 +28,8 @@ export async function loadAccessGroups(tx: Tx, boardId: string): Promise<AccessG
     if (!a) continue
     if (r.columnId) a.columns[r.columnId] = r.access as BoardAccess
     else if (r.cardId) a.cards[r.cardId] = r.access as BoardAccess
+    else if (r.tagId) a.tags[r.tagId] = r.access as BoardAccess
+    else if (r.columnGroupId) a.columnGroups[r.columnGroupId] = r.access as BoardAccess
   }
   for (const m of members) byId.get(m.groupId!)?.userIds.push(m.userId)
   return out
@@ -40,13 +42,15 @@ export async function loadAccessGroup(tx: Tx, id: string): Promise<AccessGroup |
   return (await loadAccessGroups(tx, row.boardId)).find(g => g.id === id) ?? null
 }
 
-/** Replaces the group's column and card entries; triggers pass them on to its members. */
+/** Replaces the group's column, card, card tag and column tag entries; triggers pass them on to its members. */
 export async function setAccessGroupEntries(tx: Tx, groupId: string, boardId: string, access: MemberAccess) {
   const e = schema.boardAccessGroupEntries
   await tx.delete(e).where(eq(e.groupId, groupId))
   const rows = [
     ...Object.entries(access.columns).map(([columnId, v]) => ({ groupId, boardId, columnId, access: v })),
     ...Object.entries(access.cards).map(([cardId, v]) => ({ groupId, boardId, cardId, access: v })),
+    ...Object.entries(access.tags).map(([tagId, v]) => ({ groupId, boardId, tagId, access: v })),
+    ...Object.entries(access.columnGroups).map(([columnGroupId, v]) => ({ groupId, boardId, columnGroupId, access: v })),
   ]
   if (rows.length) await tx.insert(e).values(rows)
 }
