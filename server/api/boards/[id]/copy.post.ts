@@ -1,18 +1,23 @@
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
+import { boardCopyIncludeSchema, defaultBoardCopyInclude } from '#shared/boardCopy'
 
 const body = z.object({
   name: z.string().trim().min(1).max(100),
   teamId: z.uuid().nullable().default(null),
+  // Older clients: false leaves cards and templates behind unless `include` says otherwise.
   withCards: z.boolean().default(true),
+  include: boardCopyIncludeSchema.default({}),
 })
 
 export default defineUserHandler(async (event, tx) => {
   const { id } = await paramsValidated(event, uuidParam)
-  const { name, teamId, withCards } = await readValidated(event, body)
-  // Reads the source and writes the copy through RLS; see app.copy_board.
-  const [board] = await tx.execute<{ id: string, name: string }>(sql`select id, name from app.copy_board(${id}, ${name}, ${teamId}, ${withCards})`)
-  await copyAppearance(tx, id, board!.id)
+  const { name, teamId, withCards, include } = await readValidated(event, body)
+  const parts = { ...defaultBoardCopyInclude, cards: withCards, templates: withCards, ...include }
+  const { appearance, ...opts } = parts
+  // Reads the source and writes the copy through RLS; see app.copy_board_with.
+  const [board] = await tx.execute<{ id: string, name: string }>(sql`select id, name from app.copy_board_with(${id}, ${name}, ${teamId}, ${JSON.stringify(opts)}::jsonb)`)
+  if (appearance) await copyAppearance(tx, id, board!.id)
   return board
 })
 

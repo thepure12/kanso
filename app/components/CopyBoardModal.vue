@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { TeamSummary } from '#shared/types/board'
+import { boardCopyNeeds, defaultBoardCopyInclude, type BoardCopyInclude, type BoardCopyPart } from '#shared/boardCopy'
 
 const props = defineProps<{ boardId: string, boardName: string, teamId: string | null }>()
 const open = defineModel<boolean>('open', { required: true })
 const showError = useApiError()
-const { t } = useI18n()
+const { t, te } = useI18n()
 
 const { data: teams } = useFetch<TeamSummary[]>('/api/teams', { default: () => [], lazy: true, server: false })
 const teamItems = computed(() => [
@@ -12,17 +13,35 @@ const teamItems = computed(() => [
   ...teams.value.filter(t => t.role === 'owner' || t.role === 'editor').map(t => ({ label: t.name, value: t.id })),
 ])
 
-const form = reactive({ name: '', teamId: null as string | null, withCards: true })
+const form = reactive({ name: '', teamId: null as string | null })
+const include = reactive<BoardCopyInclude>({ ...defaultBoardCopyInclude })
 watch(open, (isOpen) => {
-  if (isOpen) Object.assign(form, { name: t('copyBoard.defaultName', { name: props.boardName }), teamId: props.teamId, withCards: true })
+  if (!isOpen) return
+  Object.assign(form, { name: t('copyBoard.defaultName', { name: props.boardName }), teamId: props.teamId })
+  Object.assign(include, defaultBoardCopyInclude)
 }, { immediate: true })
+
+const groups: { key: string, parts: BoardCopyPart[] }[] = [
+  { key: 'cards', parts: ['cards', 'templates', 'assignees', 'checklists'] },
+  { key: 'setup', parts: ['tags', 'fields', 'columnGroups', 'assigneeGroups', 'buttons', 'columnRules', 'appearance'] },
+  { key: 'people', parts: ['members'] },
+]
+/** A part whose base parts are all off has nothing to copy. */
+function unavailable(part: BoardCopyPart) {
+  const needs = boardCopyNeeds[part]
+  return !!needs && !needs.some(n => include[n])
+}
+function partDescription(part: BoardCopyPart) {
+  const key = `copyBoard.parts.${part}.description`
+  return te(key) ? t(key) : undefined
+}
 
 const copying = ref(false)
 async function copy() {
   if (!form.name.trim()) return
   copying.value = true
   try {
-    const board = await api<{ id: string }>(`/api/boards/${props.boardId}/copy`, { method: 'POST', body: { ...form, name: form.name.trim() } })
+    const board = await api<{ id: string }>(`/api/boards/${props.boardId}/copy`, { method: 'POST', body: { ...form, name: form.name.trim(), include: { ...include } } })
     open.value = false
     await navigateTo(`/boards/${board.id}`)
   }
@@ -41,7 +60,18 @@ async function copy() {
         <UFormField :label="t('copyBoard.team')">
           <USelect v-model="form.teamId" :items="teamItems" class="w-full" />
         </UFormField>
-        <UCheckbox v-model="form.withCards" :label="t('copyBoard.withCards')" :description="t('copyBoard.withCardsDescription')" />
+        <fieldset v-for="group in groups" :key="group.key" class="space-y-2">
+          <legend class="mb-2 text-sm font-medium">{{ t(`copyBoard.groups.${group.key}`) }}</legend>
+          <UCheckbox
+            v-for="part in group.parts"
+            :key="part"
+            v-model="include[part]"
+            :data-part="part"
+            :disabled="unavailable(part)"
+            :label="t(`copyBoard.parts.${part}.label`)"
+            :description="partDescription(part)"
+          />
+        </fieldset>
         <div class="flex justify-end gap-2">
           <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="open = false" />
           <UButton type="submit" :label="t('copyBoard.copy')" :loading="copying" />

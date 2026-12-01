@@ -871,14 +871,62 @@
   },
   "copyBoard": {
     "title": "Board kopieren",
-    "description": "Kopiert Spalten, Karten-Tags, Spalten-Tags und Regeln. Kommentare, Anhänge und archivierte Karten bleiben zurück.",
+    "description": "Spalten werden immer kopiert. Wähle, was sonst mitkommt. Kommentare, Anhänge, Zeiten, Aktivität und archivierte Karten bleiben zurück.",
     "defaultName": "{name} (Kopie)",
     "team": "Team",
     "personal": "Persönlich",
-    "withCards": "Karten mitkopieren",
-    "withCardsDescription": "Mit Karten-Tags, Zuständigen und Checklisten. Personen ohne Zugriff auf das neue Board werden ausgelassen.",
     "copy": "Kopieren",
-    "failed": "Board konnte nicht kopiert werden"
+    "failed": "Board konnte nicht kopiert werden",
+    "groups": {
+      "cards": "Karten",
+      "setup": "Board-Einrichtung",
+      "people": "Personen"
+    },
+    "parts": {
+      "cards": {
+        "label": "Karten",
+        "description": "Offene Karten mit Daten, Priorität, Karten-Tags und Feldwerten."
+      },
+      "templates": {
+        "label": "Kartenvorlagen",
+        "description": "Vorlagen behalten Karten-Tags, Checklisten und Feldwerte; Zeitpläne bleiben zurück."
+      },
+      "assignees": {
+        "label": "Zuständige",
+        "description": "Nur Personen mit Zugriff auf das neue Board."
+      },
+      "checklists": {
+        "label": "Checklisten",
+        "description": "Mit ihren Einträgen und Häkchen."
+      },
+      "tags": {
+        "label": "Karten-Tags"
+      },
+      "fields": {
+        "label": "Eigene Felder"
+      },
+      "columnGroups": {
+        "label": "Spalten-Tags"
+      },
+      "assigneeGroups": {
+        "label": "Zuständigengruppen"
+      },
+      "buttons": {
+        "label": "Geteilte Buttons"
+      },
+      "columnRules": {
+        "label": "Spaltenregeln",
+        "description": "Regeln mit einem ausgelassenen Karten-Tag oder Button bleiben zurück."
+      },
+      "appearance": {
+        "label": "Hintergrund und Akzent",
+        "description": "Mit Spaltenrahmen und Button-Ausrichtung. Nur wenn dir die Kopie gehört."
+      },
+      "members": {
+        "label": "Mitglieder",
+        "description": "Fügt die Mitglieder dieses Boards mit ihren Rollen hinzu, ohne sie zu benachrichtigen. Nur wenn dir die Kopie gehört; Teammitglieder haben über das Team ohnehin Zugriff."
+      }
+    }
   },
   "templates": {
     "title": "Kartenvorlagen",

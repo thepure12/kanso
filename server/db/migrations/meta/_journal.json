@@ -1086,6 +1086,13 @@
       "when": 1796150447195,
       "tag": "0154_board_access_groups_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1796153041817,
+      "tag": "0155_copy_board_options",
+      "breakpoints": true
     }
   ]
 }

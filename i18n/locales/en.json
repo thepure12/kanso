@@ -871,14 +871,62 @@
   },
   "copyBoard": {
     "title": "Copy board",
-    "description": "Copies columns, card tags, column tags and rules. Comments, attachments and archived cards stay behind.",
+    "description": "Columns always come along. Choose what else to copy. Comments, attachments, time, activity and archived cards stay behind.",
     "defaultName": "{name} (copy)",
     "team": "Team",
     "personal": "Personal",
-    "withCards": "Include cards",
-    "withCardsDescription": "With their card tags, assignees and checklists. People without access to the new board are left out.",
     "copy": "Copy",
-    "failed": "Could not copy board"
+    "failed": "Could not copy board",
+    "groups": {
+      "cards": "Cards",
+      "setup": "Board setup",
+      "people": "People"
+    },
+    "parts": {
+      "cards": {
+        "label": "Cards",
+        "description": "Open cards with their dates, priority, card tags and field values."
+      },
+      "templates": {
+        "label": "Card templates",
+        "description": "Templates keep their card tags, checklists and field values; schedules stay behind."
+      },
+      "assignees": {
+        "label": "Assignees",
+        "description": "Only people who have access to the new board."
+      },
+      "checklists": {
+        "label": "Checklists",
+        "description": "With their items and ticks."
+      },
+      "tags": {
+        "label": "Card tags"
+      },
+      "fields": {
+        "label": "Custom fields"
+      },
+      "columnGroups": {
+        "label": "Column tags"
+      },
+      "assigneeGroups": {
+        "label": "Assignee groups"
+      },
+      "buttons": {
+        "label": "Shared buttons"
+      },
+      "columnRules": {
+        "label": "Column rules",
+        "description": "Rules naming a left-out card tag or button stay behind."
+      },
+      "appearance": {
+        "label": "Background and accent",
+        "description": "With the column outline and button alignment. Only when you own the copy."
+      },
+      "members": {
+        "label": "Members",
+        "description": "Adds this board's members with their roles, without notifying them. Only when you own the copy; team members get access through the team anyway."
+      }
+    }
   },
   "templates": {
     "title": "Card templates",

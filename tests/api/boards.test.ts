@@ -265,6 +265,50 @@ describe('boards', () => {
     expect((await patch({ description: '   ' })).data).toMatchObject({ description: null })
   })
 
+  it('copies only the chosen parts of a board', async () => {
+    const { data: { id: src } } = await alice.req<{ id: string }>('/api/boards', { method: 'POST', body: { name: 'Copy source', template: 'scrum' } })
+    extraBoards.push(src)
+    expect((await alice.req(`/api/boards/${src}/members`, { method: 'POST', body: { email: bob.email, role: 'editor' } })).status).toBe(200)
+    const source = (await alice.req<BoardDetail>(`/api/boards/${src}`)).data
+    const bobId = source.members.find(m => m.name === 'Bob')!.userId
+    const { data: card } = await alice.req<Card>(`/api/boards/${src}/cards`, { method: 'POST', body: { columnId: source.columns[0]!.id, title: 'Copied card' } })
+    await alice.req(`/api/cards/${card.id}`, { method: 'PATCH', body: { tagIds: [source.tags[0]!.id], assigneeIds: [bobId] } })
+    await alice.req(`/api/cards/${card.id}/checklist`, { method: 'POST', body: { text: 'Step' } })
+    await alice.req(`/api/cards/${card.id}/template`, { method: 'POST', body: {} })
+    await alice.req(`/api/boards/${src}/fields`, { method: 'POST', body: { name: 'Size', kind: 'number' } })
+
+    const copy = async (body: Record<string, unknown>) => {
+      const res = await alice.req<{ id: string }>(`/api/boards/${src}/copy`, { method: 'POST', body: { name: 'Copy', ...body } })
+      expect(res.status).toBe(200)
+      extraBoards.push(res.data.id)
+      return (await alice.req<BoardDetail>(`/api/boards/${res.data.id}`)).data
+    }
+
+    // Defaults: everything but the members, so Bob drops out of the assignees.
+    const full = await copy({})
+    expect(full.members.map(m => m.name)).toEqual(['Alice'])
+    expect(full.tags.map(t => t.name)).toEqual(source.tags.map(t => t.name))
+    expect(full.fields.map(f => f.name)).toEqual(['Size'])
+    expect(full.templates).toHaveLength(1)
+    expect(full.cards).toEqual([expect.objectContaining({ title: 'Copied card', assigneeIds: [], checklist: { done: 0, total: 1 } })])
+    expect(full.cards[0]!.tagIds).toEqual([full.tags[0]!.id])
+
+    // Members come along first, so the assignee stays; card tags and checklists stay behind.
+    const picked = await copy({ include: { members: true, tags: false, checklists: false, templates: false, fields: false } })
+    expect(picked.members.map(m => [m.name, m.role]).sort()).toEqual([['Alice', 'owner'], ['Bob', 'editor']])
+    expect(picked.tags).toEqual([])
+    expect(picked.fields).toEqual([])
+    expect(picked.templates).toEqual([])
+    expect(picked.cards).toEqual([expect.objectContaining({ title: 'Copied card', assigneeIds: [bobId], tagIds: [], checklist: { done: 0, total: 0 } })])
+
+    // The older withCards: false still leaves cards and templates behind; include can bring templates back.
+    const bare = await copy({ withCards: false })
+    expect([bare.cards, bare.templates]).toEqual([[], []])
+    expect((await copy({ include: { cards: false } })).templates).toHaveLength(1)
+
+    expect((await alice.req(`/api/boards/${src}/copy`, { method: 'POST', body: { name: 'x', include: { comments: true } } })).status).toBe(400)
+  })
+
   it('reorders a column\'s cards in one go', async () => {
     const column = (await alice.req<Column>(`/api/boards/${boardId}/columns`, { method: 'POST', body: { title: 'Sorted' } })).data
     const add = async (title: string) =>
