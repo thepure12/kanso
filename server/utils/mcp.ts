@@ -1,7 +1,10 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
-import { boardAutomationKinds, boardRuleEvents, cardLinkKinds, priorities, scheduledCardActionKinds, type BoardDetail, type CardDetail } from '#shared/types/board'
+import {
+  AGENT_RULE_INSTRUCTIONS_MAX, AGENT_RULE_NAME_MAX, AGENT_RULE_SETTLE_MAX, agentRuleComments, agentRuleEvents, boardAutomationKinds, boardRuleEvents,
+  cardLinkKinds, priorities, scheduledCardActionKinds, type AgentRule, type BoardDetail, type CardDetail,
+} from '#shared/types/board'
 import { boardAccents } from '#shared/boardAccents'
 import { CARD_TITLE_MAX } from '#shared/cards'
 import { COLUMN_DESCRIPTION_MAX } from '#shared/columns'
@@ -29,8 +32,9 @@ type Query = Record<string, string | undefined>
 const instructions = `Kanso is a kanban app. Typical flow: list_boards, then get_board for its columns, cards, tags,
 members and fields (ids needed by the write tools), then get_card for one card's description, checklist, comments
 and links. Use search to find cards by text across boards and my_work for cards assigned to or watched by you.
-Board structure: columns, card tags (labels on cards), column tags (named sets of columns that filter the board view)
-and time-based automations; get_board lists them with their ids and colours.
+Board structure: columns, card tags (labels on cards), column tags (named sets of columns that filter the board view),
+time-based automations, event rules and agent rules (which bot works on which cards, list_agent_rules for their
+instructions); get_board lists them with their ids and colours.
 Everything runs as the token's user: you only see and change what they can. Dates are YYYY-MM-DD.
 To do many things at once (e.g. create dozens of cards with checklists), send them as one batch call instead of one call each.`
 
@@ -38,6 +42,9 @@ const id = z.uuid()
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/).describe('#rrggbb')
 /** Default for a new card tag when the agent picks no colour (slate). */
 const DEFAULT_TAG_COLOR = '#64748b'
+
+const agentRuleHelp = 'Agent rules are followed by `kanso agent run --board <id>` started with the bot\'s token; the database only stores them. '
+  + 'Events: card_created, card_moved, tag_added, assigned (the bot was assigned), mentioned (the bot was mentioned in a comment).'
 
 /** A failure the agent should read, e.g. a lookup that came back empty. */
 class ToolError extends Error {}
@@ -91,7 +98,7 @@ export function createMcpServer(caller: McpCaller): McpServer {
     .map(b => ({ id: b.id, name: b.name, role: b.role, archived: b.archivedAt !== null, starred: b.starred }))))
 
   server.registerTool('get_board', {
-    description: 'A board with its columns in order (cards in each, in order), tags, members, custom fields and card templates. The last column counts as done.',
+    description: 'A board with its columns in order (cards in each, in order), tags, members, custom fields, card templates, automations, rules and agent rules (without instructions). The last column counts as done.',
     inputSchema: { boardId: id },
     annotations: read,
   }, ({ boardId }) => run(async () => boardForAgent(await call<BoardDetail>(`/api/boards/${boardId}`))))
@@ -117,6 +124,12 @@ export function createMcpServer(caller: McpCaller): McpServer {
     description: 'Open cards on all boards that are assigned to you or that you watch, soonest due first, with assigned/watching/done flags.',
     annotations: read,
   }, () => run(() => call('/api/my-work')))
+
+  server.registerTool('list_agent_rules', {
+    description: 'The board\'s agent rules in full, with their instructions (get_board lists them without). ' + agentRuleHelp,
+    inputSchema: { boardId: id },
+    annotations: read,
+  }, ({ boardId }) => run(() => call<AgentRule[]>(`/api/boards/${boardId}/agent-rules`)))
 
   server.registerTool('list_notifications', {
     description: 'Your notifications (newest first, with unread count) and your cards due by tomorrow.',
@@ -347,6 +360,47 @@ export function createMcpServer(caller: McpCaller): McpServer {
     inputSchema: { ruleId: id, active: z.boolean().optional(), ...ruleShape, event: ruleShape.event.optional(), actions: ruleShape.actions.optional() },
     annotations: write,
   }, ({ ruleId, ...body }) => run(() => call(`/api/board-rules/${ruleId}`, { method: 'PATCH', body })))
+
+  const agentRuleShape = {
+    name: z.string().min(1).max(AGENT_RULE_NAME_MAX),
+    botId: id.describe('The bot that works on the card (a get_board member with bot: true)'),
+    event: z.enum(agentRuleEvents).describe('What starts a run'),
+    columnId: id.nullable().optional().describe('Only cards in this column (card_created, card_moved: the column they arrive in)'),
+    tagId: id.nullable().optional().describe('Only cards with this tag (tag_added: the tag that was added)'),
+    instructions: z.string().min(1).max(AGENT_RULE_INSTRUCTIONS_MAX).describe('Markdown prompt for the agent'),
+    moveColumnId: id.nullable().optional().describe('After a successful run, move the card to the end of this column'),
+    comment: z.enum(agentRuleComments).optional().describe('When the runner comments the run\'s exit status (default never)'),
+    settleSeconds: z.number().int().min(0).max(AGENT_RULE_SETTLE_MAX).nullable().optional()
+      .describe('Seconds the card must stay unchanged before the run starts; null = the runner\'s default'),
+    active: z.boolean().optional(),
+  }
+
+  server.registerTool('create_agent_rule', {
+    description: 'Add an agent rule: when <event> happens to a card (in columnId, with tagId), the bot works on it with these instructions. ' + agentRuleHelp,
+    inputSchema: { boardId: id, ...agentRuleShape },
+    annotations: write,
+  }, ({ boardId, ...body }) => run(() => call<AgentRule>(`/api/boards/${boardId}/agent-rules`, { method: 'POST', body })))
+
+  server.registerTool('update_agent_rule', {
+    description: 'Change an agent rule: only the given fields change (null clears columnId, tagId, moveColumnId or settleSeconds); '
+      + 'pass just active to turn it on or off. ' + agentRuleHelp,
+    inputSchema: {
+      boardId: id,
+      agentRuleId: id,
+      ...Object.fromEntries(Object.entries(agentRuleShape).map(([k, v]) => [k, v.optional()])) as { [K in keyof typeof agentRuleShape]: z.ZodOptional<(typeof agentRuleShape)[K]> },
+    },
+    annotations: write,
+  }, ({ boardId, agentRuleId, ...changes }) => run(async () => {
+    const given = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined))
+    if (Object.keys(given).length === 1 && 'active' in given) {
+      return await call<AgentRule>(`/api/agent-rules/${agentRuleId}`, { method: 'PATCH', body: given })
+    }
+    // The route replaces the whole rule, so merge the changes into the current one.
+    const current = (await call<AgentRule[]>(`/api/boards/${boardId}/agent-rules`)).find(r => r.id === agentRuleId)
+    if (!current) throw new ToolError('404 Agent rule not found on this board')
+    const { id: _id, ...rule } = current
+    return await call<AgentRule>(`/api/agent-rules/${agentRuleId}`, { method: 'PATCH', body: { ...rule, ...given } })
+  }))
 
   server.registerTool('schedule_card_action', {
     description: 'Schedule a one-shot action on a card for a date (runs with the hourly automations, then disappears). '

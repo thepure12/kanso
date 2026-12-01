@@ -132,13 +132,15 @@ same permissions, validation and scope rules apply, and changes show up live on 
 `405`.
 
 - **Read tools** (every token): `list_boards`, `get_board` (columns with their cards and colours, card tags, column
-  tags, automations, rules, scheduled card actions, accent, members, fields, templates),
+  tags, automations, rules, agent rules without their instructions, scheduled card actions, accent, members, fields,
+  templates), `list_agent_rules` (a board's agent rules with instructions),
   `get_card` (description, checklists with their items, comments, links, attachments, recent activity), `search`, `my_work`,
   `list_notifications`.
 - **Write tools** (listed only for read and write tokens): `create_card`, `update_card`, `move_card`,
   `bulk_update_cards`, `add_comment`, `link_cards` (blocks, relates, duplicates), `create_checklist`, `add_checklist_item`, `update_checklist_item`; board structure:
   `create_column`, `update_column` (title, description, colour, WIP limit, order), `create_tag`, `update_tag`, `create_column_tag`,
-  `update_column_tag` (name, colour, columns), `create_assignee_group`, `update_assignee_group` (name, members), `create_automation` (board, column or card), `update_automation`, `create_rule`, `update_rule`, `schedule_card_action`, `set_board_accent`,
+  `update_column_tag` (name, colour, columns), `create_assignee_group`, `update_assignee_group` (name, members), `create_automation` (board, column or card), `update_automation`, `create_rule`, `update_rule`, `create_agent_rule`, `update_agent_rule` (only the given fields change; `active` alone
+  turns it on or off), `schedule_card_action`, `set_board_accent`,
   `mark_notifications_read` (given ids, or all). There are no delete tools for these.
 - `batch` (every token, with the tools that token sees): up to 200 calls of the other tools in one request,
   `{calls: [{tool, arguments}], stopOnError?}`, run in order, each exactly as when called alone and saved on its own (a

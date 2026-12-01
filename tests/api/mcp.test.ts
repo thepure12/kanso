@@ -284,6 +284,36 @@ describe('mcp endpoint', () => {
     expect(detail.recentActivity).toContainEqual(expect.objectContaining({ kind: 'created', actor: 'Claude' }))
     expect((await alice.req(`/api/bots/${bot.id}`, { method: 'DELETE' })).status).toBe(200)
   })
+
+  it('reads and writes agent rules', async () => {
+    const bot = (await alice.req<{ id: string }>(`/api/boards/${board.id}/bots`, { method: 'POST', body: { name: 'Worker', role: 'editor' } })).data
+    const [todo, doing] = board.columns
+    const rule = (await tool(writeToken, 'create_agent_rule', {
+      boardId: board.id, name: 'Work on To do', botId: bot.id, event: 'card_created', columnId: todo!.id, instructions: 'Do the card.', comment: 'failure',
+    })).json()
+    expect(rule).toMatchObject({ name: 'Work on To do', botId: bot.id, event: 'card_created', columnId: todo!.id, tagId: null, comment: 'failure', settleSeconds: null, active: true })
+
+    // Only the given fields change.
+    const changed = (await tool(writeToken, 'update_agent_rule', { boardId: board.id, agentRuleId: rule.id, moveColumnId: doing!.id, settleSeconds: 30 })).json()
+    expect(changed).toMatchObject({ name: 'Work on To do', instructions: 'Do the card.', columnId: todo!.id, moveColumnId: doing!.id, settleSeconds: 30, comment: 'failure' })
+    const cleared = (await tool(writeToken, 'update_agent_rule', { boardId: board.id, agentRuleId: rule.id, columnId: null, instructions: 'New text.' })).json()
+    expect(cleared).toMatchObject({ columnId: null, moveColumnId: doing!.id, instructions: 'New text.' })
+    expect((await tool(writeToken, 'update_agent_rule', { boardId: board.id, agentRuleId: rule.id, active: false })).json().active).toBe(false)
+    expect((await tool(writeToken, 'update_agent_rule', { boardId: board.id, agentRuleId: randomUUID(), name: 'x' })).text).toMatch(/^404/)
+
+    // get_board lists them without instructions; list_agent_rules with them (read tokens too).
+    const view = (await tool(readToken, 'get_board', { boardId: board.id })).json()
+    const listed = view.agentRules.find((r: { id: string }) => r.id === rule.id)
+    expect(listed).toMatchObject({ name: 'Work on To do', bot: 'Worker', active: false })
+    expect(listed.instructions).toBeUndefined()
+    expect((await tool(readToken, 'list_agent_rules', { boardId: board.id })).json()).toContainEqual(expect.objectContaining({ id: rule.id, instructions: 'New text.' }))
+    expect((await mcp(readToken, 'tools/list')).body.result.tools.map((t: { name: string }) => t.name)).not.toContain('create_agent_rule')
+
+    // Bob cannot change Alice's rules.
+    const bobWrite = await bob.token(['read', 'write'])
+    expect((await tool(bobWrite, 'update_agent_rule', { boardId: board.id, agentRuleId: rule.id, active: true })).text).toMatch(/^404/)
+    expect((await alice.req(`/api/bots/${bot.id}`, { method: 'DELETE' })).status).toBe(200)
+  })
 })
 
 describe('board bots', () => {

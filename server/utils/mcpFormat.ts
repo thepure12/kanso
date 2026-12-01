@@ -90,6 +90,9 @@ export function boardForAgent(board: BoardDetail) {
     assigneeGroups: board.assigneeGroups.map(g => ({ id: g.id, name: g.name, userIds: g.userIds })),
     automations: board.automations,
     rules: board.rules,
+    agentRules: board.agentRules.map(({ instructions: _instructions, ...r }) => ({
+      ...r, bot: board.members.find(m => m.userId === r.botId)?.name ?? r.botId,
+    })),
     scheduledActions: board.scheduledActions,
     members: board.members.map(m => ({ userId: m.userId, name: m.name, ...(m.isBot ? { bot: true } : { email: m.email }), role: m.role })),
     fields: board.fields.map(f => ({ id: f.id, name: f.name, kind: f.kind, options: f.kind === 'select' ? f.options.map(o => o.label) : undefined })),
