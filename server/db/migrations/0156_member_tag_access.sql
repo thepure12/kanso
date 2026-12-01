@@ -1,0 +1,5 @@
+ALTER TABLE "board_member_access" DROP CONSTRAINT "board_member_access_target";--> statement-breakpoint
+ALTER TABLE "board_member_access" ADD COLUMN "tag_id" uuid;--> statement-breakpoint
+ALTER TABLE "board_member_access" ADD CONSTRAINT "board_member_access_tag_fk" FOREIGN KEY ("tag_id","board_id") REFERENCES "public"."tags"("id","board_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "board_member_access_tag_unique" ON "board_member_access" USING btree ("board_id","user_id","tag_id") WHERE "board_member_access"."tag_id" is not null;--> statement-breakpoint
+ALTER TABLE "board_member_access" ADD CONSTRAINT "board_member_access_target" CHECK (num_nonnulls("board_member_access"."column_id", "board_member_access"."card_id", "board_member_access"."tag_id") = 1);

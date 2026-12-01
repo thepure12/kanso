@@ -23,7 +23,7 @@ const confirm = useConfirm()
 
 /** The group being edited: an id, 'new', or null for the list. */
 const editing = ref<string | null>(null)
-const draft = ref<{ name: string, userIds: string[], access: MemberAccess }>({ name: '', userIds: [], access: { defaultAccess: 'none', columns: {}, cards: {} } })
+const draft = ref<{ name: string, userIds: string[], access: MemberAccess }>({ name: '', userIds: [], access: { defaultAccess: 'none', columns: {}, cards: {}, tags: {} } })
 
 watch(open, (isOpen) => { if (isOpen) editing.value = null })
 
@@ -43,7 +43,7 @@ function edit(group: AccessGroup | null) {
           cards: Object.fromEntries(Object.entries(group.access.cards).filter(([id]) => props.cards.some(c => c.id === id))),
         },
       }
-    : { name: '', userIds: [], access: { defaultAccess: 'none', columns: {}, cards: {} } }
+    : { name: '', userIds: [], access: { defaultAccess: 'none', columns: {}, cards: {}, tags: {} } }
   editing.value = group?.id ?? 'new'
 }
 

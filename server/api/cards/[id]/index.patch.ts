@@ -46,9 +46,11 @@ export default defineUserHandler(async (event, tx): Promise<Card> => {
 
   // Only the differences are written, so the activity log shows real changes.
   // Composite FKs reject tags from another board; the insert policy rejects non-members.
+  // Adds go first: a limited person may swap the card tag that gives them
+  // access for another one (the removal check sees the new tag).
   if (tagIds) {
-    await tx.delete(cardTags).where(and(eq(cardTags.cardId, id), tagIds.length ? notInArray(cardTags.tagId, tagIds) : undefined))
     if (tagIds.length) await tx.insert(cardTags).values(tagIds.map(tagId => ({ cardId: id, tagId, boardId: row.boardId }))).onConflictDoNothing()
+    await tx.delete(cardTags).where(and(eq(cardTags.cardId, id), tagIds.length ? notInArray(cardTags.tagId, tagIds) : undefined))
   }
   if (assigneeIds) {
     await tx.delete(cardAssignees).where(and(eq(cardAssignees.cardId, id), assigneeIds.length ? notInArray(cardAssignees.userId, assigneeIds) : undefined))

@@ -8,22 +8,24 @@ export const memberAccessSchema = z.object({
   defaultAccess: boardAccessSchema,
   columns: z.record(z.uuid(), boardAccessSchema).default({}),
   cards: z.record(z.uuid(), boardAccessSchema).default({}),
-}).refine(v => Object.keys(v.columns).length + Object.keys(v.cards).length <= 2000, 'Too many entries')
+  tags: z.record(z.uuid(), boardAccessSchema).default({}),
+}).refine(v => Object.keys(v.columns).length + Object.keys(v.cards).length + Object.keys(v.tags).length <= 2000, 'Too many entries')
 
 /** Limits on a board by user id, as far as RLS shows them (owners: all; others: their own). */
 export async function loadMemberAccess(tx: Tx, boardId: string): Promise<Record<string, MemberAccess>> {
   const { boardMemberLimits: l, boardMemberAccess: a } = schema
   const [limits, entries] = await Promise.all([
     tx.select({ userId: l.userId, defaultAccess: l.defaultAccess, groupId: l.groupId }).from(l).where(eq(l.boardId, boardId)),
-    tx.select({ userId: a.userId, columnId: a.columnId, cardId: a.cardId, access: a.access }).from(a).where(eq(a.boardId, boardId)),
+    tx.select({ userId: a.userId, columnId: a.columnId, cardId: a.cardId, tagId: a.tagId, access: a.access }).from(a).where(eq(a.boardId, boardId)),
   ])
   const out: Record<string, MemberAccess> = {}
-  for (const r of limits) out[r.userId] = { defaultAccess: r.defaultAccess, columns: {}, cards: {}, ...(r.groupId ? { groupId: r.groupId } : {}) }
+  for (const r of limits) out[r.userId] = { defaultAccess: r.defaultAccess, columns: {}, cards: {}, tags: {}, ...(r.groupId ? { groupId: r.groupId } : {}) }
   for (const e of entries) {
     const m = out[e.userId]
     if (!m) continue
     if (e.columnId) m.columns[e.columnId] = e.access as BoardAccess
     else if (e.cardId) m.cards[e.cardId] = e.access as BoardAccess
+    else if (e.tagId) m.tags[e.tagId] = e.access as BoardAccess
   }
   return out
 }
@@ -40,6 +42,7 @@ export async function setMemberAccess(tx: Tx, boardId: string, userId: string, a
   const rows = [
     ...Object.entries(access.columns).map(([columnId, v]) => ({ boardId, userId, columnId, access: v })),
     ...Object.entries(access.cards).map(([cardId, v]) => ({ boardId, userId, cardId, access: v })),
+    ...Object.entries(access.tags).map(([tagId, v]) => ({ boardId, userId, tagId, access: v })),
   ]
   if (rows.length) await tx.insert(a).values(rows)
 }

@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import type { BoardAccess, Card, Column, MemberAccess } from '#shared/types/board'
+import type { BoardAccess, Card, Column, MemberAccess, Tag } from '#shared/types/board'
 
-// Edits limits in place: a default access plus per-column and per-card overrides
-// (none | read | edit). Used for one member (MemberAccessModal) and for access
+// Edits limits in place: a default access plus per-column, per-card-tag and
+// per-card overrides (none | read | edit). A card: its own entry, else the most
+// generous of its card tags, else its column. Used for one member (MemberAccessModal) and for access
 // groups (AccessGroupsModal).
 const props = defineProps<{
   columns: Column[]
   cards: Card[]
+  tags?: Tag[]
   /** Leave out "Can edit" (viewers and commenters at most read). */
   readOnly?: boolean
   disabled?: boolean
@@ -26,6 +28,21 @@ const columnItems = computed(() => [
   { label: t('memberAccess.inherit', { level: t(`memberAccess.levels.${access.value.defaultAccess}`) }), value: INHERIT },
   ...accessItems.value,
 ])
+
+const tagItems = computed(() => [
+  { label: t('memberAccess.tagInherit'), value: INHERIT },
+  ...accessItems.value,
+])
+
+function tagChoice(id: string): Choice {
+  return access.value.tags?.[id] ?? INHERIT
+}
+function setTag(id: string, v: Choice) {
+  const tags = { ...access.value.tags }
+  if (v === INHERIT) delete tags[id]
+  else tags[id] = v
+  access.value = { ...access.value, tags }
+}
 
 function columnChoice(id: string): Choice {
   return access.value.columns[id] ?? INHERIT
@@ -90,6 +107,29 @@ function addCard(id: string | undefined) {
           class="w-48"
           :aria-label="col.title"
           @update:model-value="(v: string) => setColumn(col.id, v as Choice)"
+        />
+      </div>
+    </section>
+
+    <section v-if="props.tags?.length" class="space-y-2">
+      <h3 class="text-sm font-medium">
+        {{ t('memberAccess.tags') }}
+      </h3>
+      <p class="text-xs text-muted">
+        {{ t('memberAccess.tagsHelp') }}
+      </p>
+      <div v-for="tag in props.tags" :key="tag.id" class="flex items-center gap-3">
+        <div class="flex-1 min-w-0">
+          <TagChip :tag="tag" />
+        </div>
+        <USelect
+          :model-value="tagChoice(tag.id)"
+          :items="tagItems"
+          :disabled="props.disabled"
+          size="sm"
+          class="w-48"
+          :aria-label="tag.name"
+          @update:model-value="(v: string) => setTag(tag.id, v as Choice)"
         />
       </div>
     </section>

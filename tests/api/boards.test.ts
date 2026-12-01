@@ -2551,7 +2551,7 @@ describe('member access', () => {
     const bobId = full.members.find(m => m.name === 'Bob')!.userId
     const aliceId = full.members.find(m => m.name === 'Alice')!.userId
     const url = `/api/boards/${id}/members/${bobId}/access`
-    const access = { defaultAccess: 'none', columns: { [backlog!.id]: 'edit', [sprint!.id]: 'read' }, cards: {} }
+    const access = { defaultAccess: 'none', columns: { [backlog!.id]: 'edit', [sprint!.id]: 'read' }, cards: {}, tags: {} }
 
     expect((await bob.req(url, { method: 'PUT', body: access })).status).toBe(403)
     expect((await alice.req(`/api/boards/${id}/members/${aliceId}/access`, { method: 'PUT', body: access })).status).toBe(403)
@@ -2577,6 +2577,18 @@ describe('member access', () => {
     expect((await alice.req(url, { method: 'PUT', body: { ...access, cards: { [secret.id]: 'read' } } })).status).toBe(200)
     expect((await bob.req(`/api/cards/${secret.id}`)).status).toBe(200)
     expect((await alice.req<BoardDetail>(`/api/boards/${id}`)).data.memberAccess[bobId]!.cards).toEqual({ [secret.id]: 'read' })
+
+    // A card tag entry wins over the column; the card PATCH adds before it
+    // removes, so Bob may swap the tag that lets him edit for another one.
+    const newTag = async (name: string) =>
+      (await alice.req<{ id: string }>(`/api/boards/${id}/tags`, { method: 'POST', body: { name, color: '#00ff00' } })).data.id
+    const [client, partner] = [await newTag('Client'), await newTag('Partner')]
+    expect((await alice.req(`/api/cards/${secret.id}`, { method: 'PATCH', body: { tagIds: [client] } })).status).toBe(200)
+    const tagged = { ...access, tags: { [client]: 'edit', [partner]: 'edit' } }
+    expect((await alice.req(url, { method: 'PUT', body: tagged })).data).toEqual(tagged)
+    expect((await bob.req(`/api/cards/${secret.id}`, { method: 'PATCH', body: { title: 'Secret 2' } })).status).toBe(200)
+    expect((await bob.req(`/api/cards/${secret.id}`, { method: 'PATCH', body: { tagIds: [] } })).status).toBe(403)
+    expect((await bob.req(`/api/cards/${secret.id}`, { method: 'PATCH', body: { tagIds: [partner] } })).status).toBe(200)
 
     expect((await alice.req(url, { method: 'DELETE' })).status).toBe(204)
     const after = (await bob.req<BoardDetail>(`/api/boards/${id}`)).data

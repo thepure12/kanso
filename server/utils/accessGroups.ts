@@ -20,7 +20,7 @@ export async function loadAccessGroups(tx: Tx, boardId: string): Promise<AccessG
   ])
   const out = groups.map(r => ({
     id: r.id, name: r.name, userIds: [] as string[],
-    access: { defaultAccess: r.defaultAccess, columns: {}, cards: {} } as MemberAccess,
+    access: { defaultAccess: r.defaultAccess, columns: {}, cards: {}, tags: {} } as MemberAccess,
   }))
   const byId = new Map(out.map(x => [x.id, x]))
   for (const r of entries) {

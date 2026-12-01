@@ -1093,6 +1093,20 @@
       "when": 1796153041817,
       "tag": "0155_copy_board_options",
       "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1796154998575,
+      "tag": "0156_member_tag_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1796155000132,
+      "tag": "0157_member_tag_access_rls",
+      "breakpoints": true
     }
   ]
 }

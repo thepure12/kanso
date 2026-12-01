@@ -20,9 +20,18 @@ export function columnAccess(limits: MemberAccess | null | undefined, role: Boar
   return capped(limits.columns[columnId] ?? limits.defaultAccess, role)
 }
 
-/** A card's access: its own entry, else its column's, else the default. */
-export function cardAccess(limits: MemberAccess | null | undefined, role: BoardRole | null | undefined, card: { id: string, columnId: string }): BoardAccess {
-  if (!limits || role === 'owner') return capped('edit', role)
-  return capped(limits.cards[card.id] ?? limits.columns[card.columnId] ?? limits.defaultAccess, role)
+/** The most generous entry among a card's tags, or undefined when none has one. */
+function tagAccess(limits: MemberAccess, tagIds: readonly string[] | undefined): BoardAccess | undefined {
+  let best: BoardAccess | undefined
+  for (const id of tagIds ?? []) {
+    const a = limits.tags?.[id]
+    if (a && (!best || rank[a] > rank[best])) best = a
+  }
+  return best
 }
 
+/** A card's access: its own entry, else the most generous of its tags, else its column's, else the default. Mirrors app.user_access. */
+export function cardAccess(limits: MemberAccess | null | undefined, role: BoardRole | null | undefined, card: { id: string, columnId: string, tagIds?: readonly string[] }): BoardAccess {
+  if (!limits || role === 'owner') return capped('edit', role)
+  return capped(limits.cards[card.id] ?? tagAccess(limits, card.tagIds) ?? limits.columns[card.columnId] ?? limits.defaultAccess, role)
+}
