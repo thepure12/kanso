@@ -674,7 +674,8 @@
       "rules": "Regeln",
       "agentRules": "Agentenregeln",
       "bots": "Bots",
-      "gitIssues": "GitHub-Issues"
+      "gitIssues": "GitHub-Issues",
+      "accessGroups": "Zugriffsgruppen"
     },
     "undo": {
       "action": "Rückgängig",
@@ -1328,7 +1329,12 @@
       "none": "Verborgen",
       "read": "Nur lesen",
       "edit": "Bearbeiten"
-    }
+    },
+    "group": "Zugriffsgruppe",
+    "ownLimits": "Eigene Einschränkung",
+    "groupHelp": "Diese Person folgt der Einschränkung der Gruppe. Ändern unter Zugriffsgruppen.",
+    "ownHelp": "Wähle eine Gruppe, um dieser Person deren Einschränkung zu geben.",
+    "fromGroup": "Eingeschränkt durch {name}"
   },
   "notifications": {
     "title": "Benachrichtigungen",
@@ -2462,7 +2468,8 @@
       "archive": "Macht das Board für alle schreibgeschützt, bis ein Eigentümer es aus dem Archiv holt.",
       "unarchive": "Macht das Board wieder bearbeitbar.",
       "delete": "Löscht das Board mit allen Karten. Das lässt sich nicht rückgängig machen.",
-      "gitIssues": "Neue Issues aus GitHub-Repositories in eine Spalte holen."
+      "gitIssues": "Neue Issues aus GitHub-Repositories in eine Spalte holen.",
+      "accessGroups": "Benannte Zugriffsbeschränkungen für mehrere Mitglieder auf einmal."
     }
   },
   "columnEdit": {
@@ -2568,5 +2575,23 @@
     "closeSummary": "Geschlossene Issues markieren die Karte als erledigt",
     "columnGone": "Unbekannte Spalte",
     "labelsNote": "Issue-Labels werden zu Karten-Tags, wenn das Board ein Tag mit demselben Namen hat. Pull-Requests werden ausgelassen."
+  },
+  "accessGroups": {
+    "title": "Zugriffsgruppen",
+    "description": "Gib mehreren Mitgliedern dieselbe Einschränkung. Mitglieder folgen ihrer Gruppe, solange sie darin sind; Besitzer sind nie eingeschränkt.",
+    "empty": "Noch keine Zugriffsgruppen.",
+    "noMembers": "Keine Mitglieder",
+    "add": "Neue Gruppe",
+    "edit": "{name} bearbeiten",
+    "delete": "{name} löschen",
+    "confirmDelete": "Zugriffsgruppe „{name}“ löschen?",
+    "deleteNote": "Ihre Mitglieder behalten ihre aktuelle Einschränkung als eigene.",
+    "name": "Name",
+    "members": "Mitglieder",
+    "membersHelp": "Entfernte Personen behalten ihre aktuelle Einschränkung als eigene. Eine Person ist in höchstens einer Zugriffsgruppe.",
+    "pickPeople": "Mitglieder wählen",
+    "viewerNote": "Betrachter und Kommentatoren in der Gruppe können höchstens lesen, egal was hier steht.",
+    "saveFailed": "Zugriffsgruppe konnte nicht gespeichert werden",
+    "deleteFailed": "Zugriffsgruppe konnte nicht gelöscht werden"
   }
 }

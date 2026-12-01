@@ -674,7 +674,8 @@
       "rules": "Rules",
       "agentRules": "Agent rules",
       "bots": "Bots",
-      "gitIssues": "GitHub issues"
+      "gitIssues": "GitHub issues",
+      "accessGroups": "Access groups"
     },
     "undo": {
       "action": "Undo",
@@ -1328,7 +1329,12 @@
       "none": "Hidden",
       "read": "Read only",
       "edit": "Can edit"
-    }
+    },
+    "group": "Access group",
+    "ownLimits": "Own limits",
+    "groupHelp": "This person follows the group's limits. Change them under Access groups.",
+    "ownHelp": "Pick a group to give this person its limits.",
+    "fromGroup": "Limited by {name}"
   },
   "notifications": {
     "title": "Notifications",
@@ -2462,7 +2468,8 @@
       "archive": "Makes the board read-only for everyone until an owner unarchives it.",
       "unarchive": "Makes the board editable again.",
       "delete": "Deletes the board with all its cards. This cannot be undone.",
-      "gitIssues": "Bring new issues of GitHub repositories into a column."
+      "gitIssues": "Bring new issues of GitHub repositories into a column.",
+      "accessGroups": "Named access limits for several members at once."
     }
   },
   "columnEdit": {
@@ -2568,5 +2575,23 @@
     "closeSummary": "Closed issues mark the card complete",
     "columnGone": "Unknown column",
     "labelsNote": "Issue labels become card tags when the board has a tag of the same name. Pull requests are left out."
+  },
+  "accessGroups": {
+    "title": "Access groups",
+    "description": "Give several members the same limits. Members follow their group while they are in it; owners are never limited.",
+    "empty": "No access groups yet.",
+    "noMembers": "No members",
+    "add": "New group",
+    "edit": "Edit {name}",
+    "delete": "Delete {name}",
+    "confirmDelete": "Delete the access group \"{name}\"?",
+    "deleteNote": "Its members keep their current limits as their own.",
+    "name": "Name",
+    "members": "Members",
+    "membersHelp": "People taken out keep their current limits as their own. A person is in at most one access group.",
+    "pickPeople": "Pick members",
+    "viewerNote": "Viewers and commenters in the group can at most read, whatever is set here.",
+    "saveFailed": "Could not save the access group",
+    "deleteFailed": "Could not delete the access group"
   }
 }

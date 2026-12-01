@@ -14,11 +14,11 @@ export const memberAccessSchema = z.object({
 export async function loadMemberAccess(tx: Tx, boardId: string): Promise<Record<string, MemberAccess>> {
   const { boardMemberLimits: l, boardMemberAccess: a } = schema
   const [limits, entries] = await Promise.all([
-    tx.select({ userId: l.userId, defaultAccess: l.defaultAccess }).from(l).where(eq(l.boardId, boardId)),
+    tx.select({ userId: l.userId, defaultAccess: l.defaultAccess, groupId: l.groupId }).from(l).where(eq(l.boardId, boardId)),
     tx.select({ userId: a.userId, columnId: a.columnId, cardId: a.cardId, access: a.access }).from(a).where(eq(a.boardId, boardId)),
   ])
   const out: Record<string, MemberAccess> = {}
-  for (const r of limits) out[r.userId] = { defaultAccess: r.defaultAccess, columns: {}, cards: {} }
+  for (const r of limits) out[r.userId] = { defaultAccess: r.defaultAccess, columns: {}, cards: {}, ...(r.groupId ? { groupId: r.groupId } : {}) }
   for (const e of entries) {
     const m = out[e.userId]
     if (!m) continue
@@ -28,11 +28,14 @@ export async function loadMemberAccess(tx: Tx, boardId: string): Promise<Record<
   return out
 }
 
-/** Replaces a member's limits. RLS: owners only, never on an owner. */
+/**
+ * Replaces a member's limits. RLS: owners only, never on an owner. Takes the
+ * member out of their access group first (a grouped member's entries are the group's).
+ */
 export async function setMemberAccess(tx: Tx, boardId: string, userId: string, access: MemberAccess) {
   const { boardMemberLimits: l, boardMemberAccess: a } = schema
   await tx.insert(l).values({ boardId, userId, defaultAccess: access.defaultAccess })
-    .onConflictDoUpdate({ target: [l.boardId, l.userId], set: { defaultAccess: access.defaultAccess } })
+    .onConflictDoUpdate({ target: [l.boardId, l.userId], set: { defaultAccess: access.defaultAccess, groupId: null } })
   await tx.delete(a).where(and(eq(a.boardId, boardId), eq(a.userId, userId)))
   const rows = [
     ...Object.entries(access.columns).map(([columnId, v]) => ({ boardId, userId, columnId, access: v })),

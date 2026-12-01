@@ -1258,10 +1258,47 @@ export const pushMessages = pgTable('push_messages', {
 // No row = today's role-based access. Owners manage both tables.
 export const boardAccess = pgEnum('board_access', ['none', 'read', 'edit'])
 
+// Access groups (see 0154_board_access_groups_rls.sql): named limits that owners
+// give to several members at once. A member's board_member_limits row points at
+// the group (group_id); triggers copy the group's default access and entries
+// into that member's limits, so the access checks only ever read the limit
+// tables. The FK from board_member_limits (group_id, board_id) is in the SQL
+// migration: ON DELETE SET NULL (group_id), so deleting a group keeps its
+// members' limits as their own.
+export const boardAccessGroups = pgTable('board_access_groups', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  boardId: uuid('board_id').notNull().references(() => boards.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  defaultAccess: boardAccess('default_access').notNull().default('none'),
+  createdAt: createdAt(),
+}, t => [
+  unique('board_access_groups_id_board_id_unique').on(t.id, t.boardId),
+  uniqueIndex('board_access_groups_name_unique').on(t.boardId, sql`lower(${t.name})`),
+  check('board_access_groups_name_length', sql`char_length(${t.name}) between 1 and 50`),
+])
+
+export const boardAccessGroupEntries = pgTable('board_access_group_entries', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  groupId: uuid('group_id').notNull(),
+  boardId: uuid('board_id').notNull(),
+  columnId: uuid('column_id'),
+  cardId: uuid('card_id'),
+  access: boardAccess('access').notNull(),
+}, t => [
+  foreignKey({ columns: [t.groupId, t.boardId], foreignColumns: [boardAccessGroups.id, boardAccessGroups.boardId], name: 'board_access_group_entries_group_fk' }).onDelete('cascade'),
+  foreignKey({ columns: [t.columnId, t.boardId], foreignColumns: [columns.id, columns.boardId], name: 'board_access_group_entries_column_fk' }).onDelete('cascade'),
+  foreignKey({ columns: [t.cardId, t.boardId], foreignColumns: [cards.id, cards.boardId], name: 'board_access_group_entries_card_fk' }).onDelete('cascade'),
+  check('board_access_group_entries_target', sql`num_nonnulls(${t.columnId}, ${t.cardId}) = 1`),
+  uniqueIndex('board_access_group_entries_column_unique').on(t.groupId, t.columnId).where(sql`${t.columnId} is not null`),
+  uniqueIndex('board_access_group_entries_card_unique').on(t.groupId, t.cardId).where(sql`${t.cardId} is not null`),
+])
+
 export const boardMemberLimits = pgTable('board_member_limits', {
   boardId: uuid('board_id').notNull().references(() => boards.id, { onDelete: 'cascade' }),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   defaultAccess: boardAccess('default_access').notNull().default('none'),
+  /** Access group the limits come from (null = the member's own limits). */
+  groupId: uuid('group_id'),
   createdAt: createdAt(),
 }, t => [primaryKey({ columns: [t.boardId, t.userId] }), index('board_member_limits_user_idx').on(t.userId)])
 

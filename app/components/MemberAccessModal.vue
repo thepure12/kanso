@@ -1,69 +1,61 @@
 <script setup lang="ts">
-import type { BoardAccess, Card, Column, Member, MemberAccess } from '#shared/types/board'
+import type { AccessGroup, Card, Column, Member, MemberAccess } from '#shared/types/board'
 
-// Owner dialog limiting a non-owner to columns and cards: a default access plus
-// per-column and per-card overrides (none | read | edit). The server enforces it (RLS).
+// Owner dialog limiting a non-owner to columns and cards: either through an access
+// group (the group's limits, AccessGroupsModal) or with the member's own default
+// access plus per-column and per-card overrides. The server enforces it (RLS).
 const props = defineProps<{
   member: Member
   columns: Column[]
   cards: Card[]
   /** Current limits; null = not limited. */
   access: MemberAccess | null
+  groups?: AccessGroup[]
   saving?: boolean
 }>()
-const emit = defineEmits<{ save: [access: MemberAccess], remove: [] }>()
+const emit = defineEmits<{ save: [access: MemberAccess], join: [group: AccessGroup], remove: [] }>()
 const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
 
-const INHERIT = 'inherit'
-type Choice = BoardAccess | typeof INHERIT
+const OWN = 'own'
+const draft = ref<MemberAccess>({ defaultAccess: 'none', columns: {}, cards: {} })
+const groupChoice = ref<string>(OWN)
 
-const defaultAccess = ref<BoardAccess>('none')
-const columnChoice = ref<Record<string, Choice>>({})
-const cardEntries = ref<{ id: string, access: BoardAccess }[]>([])
-const pickedCard = ref<string | undefined>()
+const isViewer = computed(() => readOnlyRole(props.member.role))
+const groups = computed(() => props.groups ?? [])
+const pickedGroup = computed(() => groups.value.find(g => g.id === groupChoice.value) ?? null)
+
+function ownStart(): MemberAccess {
+  const a = props.access
+  // Not limited yet: start from what the member has now, so the dialog shows their real access.
+  return {
+    defaultAccess: a?.defaultAccess ?? (isViewer.value ? 'read' : 'edit'),
+    columns: Object.fromEntries(Object.entries(a?.columns ?? {}).filter(([id]) => props.columns.some(c => c.id === id))),
+    cards: Object.fromEntries(Object.entries(a?.cards ?? {}).filter(([id]) => props.cards.some(c => c.id === id))),
+  }
+}
 
 watch(open, (isOpen) => {
   if (!isOpen) return
-  const a = props.access
-  // Not limited yet: start from what the member has now, so the dialog shows their real access.
-  defaultAccess.value = a?.defaultAccess ?? (readOnlyRole(props.member.role) ? 'read' : 'edit')
-  columnChoice.value = Object.fromEntries(props.columns.map(c => [c.id, a?.columns[c.id] ?? INHERIT]))
-  cardEntries.value = Object.entries(a?.cards ?? {})
-    .filter(([id]) => props.cards.some(c => c.id === id))
-    .map(([id, access]) => ({ id, access }))
-  pickedCard.value = undefined
+  const groupId = props.access?.groupId
+  groupChoice.value = groupId && groups.value.some(g => g.id === groupId) ? groupId : OWN
+  draft.value = ownStart()
 }, { immediate: true })
 
-const isViewer = computed(() => readOnlyRole(props.member.role))
-const accessItems = computed(() => (['none', 'read', 'edit'] as const)
-  .filter(v => !isViewer.value || v !== 'edit')
-  .map(value => ({ label: t(`memberAccess.levels.${value}`), value })))
-const columnItems = computed(() => [
-  { label: t('memberAccess.inherit', { level: t(`memberAccess.levels.${defaultAccess.value}`) }), value: INHERIT },
-  ...accessItems.value,
+const groupItems = computed(() => [
+  { label: t('memberAccess.ownLimits'), value: OWN },
+  ...groups.value.map(g => ({ label: g.name, value: g.id, icon: 'i-lucide-shield' })),
 ])
-const cardTitle = (id: string) => props.cards.find(c => c.id === id)?.title ?? ''
-const cardColumn = (id: string) => {
-  const card = props.cards.find(c => c.id === id)
-  return props.columns.find(c => c.id === card?.columnId)?.title ?? ''
-}
-const cardItems = computed(() => props.cards
-  .filter(c => !cardEntries.value.some(e => e.id === c.id))
-  .map(c => ({ label: c.title, value: c.id, description: props.columns.find(col => col.id === c.columnId)?.title })))
 
-function addCard(id: string | undefined) {
-  if (!id) return
-  cardEntries.value.push({ id, access: isViewer.value ? 'read' : 'edit' })
-  nextTick(() => { pickedCard.value = undefined })
-}
+// The editor shows the group's limits (read-only) while a group is picked.
+const shown = computed<MemberAccess>({
+  get: () => pickedGroup.value?.access ?? draft.value,
+  set: (v) => { if (!pickedGroup.value) draft.value = v },
+})
 
 function save() {
-  emit('save', {
-    defaultAccess: defaultAccess.value,
-    columns: Object.fromEntries(Object.entries(columnChoice.value).filter(([, v]) => v !== INHERIT)) as Record<string, BoardAccess>,
-    cards: Object.fromEntries(cardEntries.value.map(e => [e.id, e.access])),
-  })
+  if (pickedGroup.value) emit('join', pickedGroup.value)
+  else emit('save', draft.value)
 }
 </script>
 
@@ -73,49 +65,11 @@ function save() {
       <div class="space-y-5">
         <UAlert v-if="isViewer" color="neutral" variant="subtle" icon="i-lucide-eye" :description="t('memberAccess.viewerNote')" />
 
-        <UFormField :label="t('memberAccess.default')" :help="t('memberAccess.defaultHelp')">
-          <USelect v-model="defaultAccess" :items="accessItems" class="w-full" />
+        <UFormField v-if="groups.length" :label="t('memberAccess.group')" :help="pickedGroup ? t('memberAccess.groupHelp') : t('memberAccess.ownHelp')">
+          <USelect v-model="groupChoice" :items="groupItems" class="w-full" />
         </UFormField>
 
-        <section class="space-y-2">
-          <h3 class="text-sm font-medium">
-            {{ t('memberAccess.columns') }}
-          </h3>
-          <div v-for="col in props.columns" :key="col.id" class="flex items-center gap-3">
-            <span class="flex-1 min-w-0 truncate text-sm">{{ col.title }}</span>
-            <USelect v-model="columnChoice[col.id]!" :items="columnItems" size="sm" class="w-48" :aria-label="col.title" />
-          </div>
-        </section>
-
-        <section class="space-y-2">
-          <h3 class="text-sm font-medium">
-            {{ t('memberAccess.cards') }}
-          </h3>
-          <p class="text-xs text-muted">
-            {{ t('memberAccess.cardsHelp') }}
-          </p>
-          <div v-for="(entry, i) in cardEntries" :key="entry.id" class="flex items-center gap-3">
-            <div class="flex-1 min-w-0">
-              <div class="truncate text-sm">
-                {{ cardTitle(entry.id) }}
-              </div>
-              <div class="truncate text-xs text-muted">
-                {{ cardColumn(entry.id) }}
-              </div>
-            </div>
-            <USelect v-model="entry.access" :items="accessItems" size="sm" class="w-36" :aria-label="cardTitle(entry.id)" />
-            <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" :aria-label="t('common.remove')" @click="cardEntries.splice(i, 1)" />
-          </div>
-          <USelectMenu
-            v-model="pickedCard"
-            :items="cardItems"
-            value-key="value"
-            :placeholder="t('memberAccess.addCard')"
-            icon="i-lucide-plus"
-            class="w-full"
-            @update:model-value="addCard"
-          />
-        </section>
+        <MemberAccessEditor v-model="shown" :columns="props.columns" :cards="props.cards" :read-only="isViewer && !pickedGroup" :disabled="!!pickedGroup" />
 
         <div class="flex justify-between gap-2">
           <UButton

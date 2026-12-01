@@ -26,6 +26,8 @@ const props = defineProps<{
   canManage: boolean
   /** Users whose access is limited to some columns/cards (boards only; badge). */
   limitedIds?: string[]
+  /** Access group name by user id, for limited members in a group. */
+  limitGroups?: Record<string, string>
   /** Whether the member's access can be limited (boards: owners, for non-owners). Shows the button. */
   canLimit?: (m: PanelMember) => boolean
   /** Where managers find the bots (default: the board menu). */
@@ -237,6 +239,7 @@ async function revoke(inviteId: string) {
         <UBadge v-if="m.note" color="neutral" variant="outline" size="sm" icon="i-lucide-users" :label="m.note" class="shrink-0" />
         <MemberLimitButton
           :limited="!!props.limitedIds?.includes(m.userId)"
+          :group="props.limitGroups?.[m.userId]"
           :can-limit="!!props.canLimit?.(m)"
           @limit="emit('limit', m.userId)"
         />
@@ -280,6 +283,7 @@ async function revoke(inviteId: string) {
           <BotBadge />
           <MemberLimitButton
             :limited="!!props.limitedIds?.includes(m.userId)"
+            :group="props.limitGroups?.[m.userId]"
             :can-limit="!!props.canLimit?.(m)"
             @limit="emit('limit', m.userId)"
           />

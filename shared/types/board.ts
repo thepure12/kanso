@@ -44,6 +44,21 @@ export interface MemberAccess {
   columns: Record<string, BoardAccess>
   /** Card id → access; wins over the card's column. */
   cards: Record<string, BoardAccess>
+  /** The access group these limits come from (see AccessGroup); absent or null = the member's own. */
+  groupId?: string | null
+}
+
+/**
+ * Named limits that owners give to several members at once: each member's limits
+ * follow the group's while they are in it. Leaving or deleting the group keeps
+ * the limits as the member's own.
+ */
+export interface AccessGroup {
+  id: string
+  name: string
+  access: MemberAccess
+  /** Members whose limits come from the group. */
+  userIds: string[]
 }
 
 export interface TeamMember extends Person {
@@ -644,6 +659,8 @@ export interface BoardDetail {
   myAccess: MemberAccess | null
   /** Limits by user id: owners get every member's, others only their own. */
   memberAccess: Record<string, MemberAccess>
+  /** Access groups by name (owners only; empty for everyone else). */
+  accessGroups: AccessGroup[]
 }
 
 export interface BoardSummary {

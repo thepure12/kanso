@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { url } from '@nuxt/test-utils/e2e'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { AssigneeGroup, Attachment, BoardActivityPage, BoardAutomation, BoardDetail, BoardRule, BoardField, BoardSummary, Card, CardDetail, CardLink, Checklist, ChecklistItem, CardRecurrence, CardReminder, Column, ColumnGroup, ColumnRule, SavedView, ScheduledCardAction, SnoozedCard, Comment, Person, TeamDetail, TimeEntry, TrashedCard } from '#shared/types/board'
+import type { AccessGroup, AssigneeGroup, Attachment, BoardActivityPage, BoardAutomation, BoardDetail, BoardRule, BoardField, BoardSummary, Card, CardDetail, CardLink, Checklist, ChecklistItem, CardRecurrence, CardReminder, Column, ColumnGroup, ColumnRule, SavedView, ScheduledCardAction, SnoozedCard, Comment, Person, TeamDetail, TimeEntry, TrashedCard } from '#shared/types/board'
 import type { Inbox } from '#shared/types/notifications'
 import type { AdminUser, AuditLogPage, InstanceSettings } from '#shared/types/admin'
 import type { Account, AccountSession } from '#shared/types/account'
@@ -2538,6 +2538,57 @@ describe('member access', () => {
     const after = (await bob.req<BoardDetail>(`/api/boards/${id}`)).data
     expect(after.myAccess).toBeNull()
     expect(after.cards).toHaveLength(3)
+  })
+  it('owners give several members the same limits through an access group', async () => {
+    const id = (await alice.req<{ id: string }>('/api/boards', { method: 'POST', body: { name: 'Access groups', template: 'scrum' } })).data.id
+    extraBoards.push(id)
+    expect((await alice.req(`/api/boards/${id}/members`, { method: 'POST', body: { email: bob.email, role: 'editor' } })).status).toBe(200)
+    const full = (await alice.req<BoardDetail>(`/api/boards/${id}`)).data
+    const [backlog, sprint, progress] = full.columns
+    await alice.req<Card>(`/api/boards/${id}/cards`, { method: 'POST', body: { columnId: backlog!.id, title: 'Open' } })
+    await alice.req<Card>(`/api/boards/${id}/cards`, { method: 'POST', body: { columnId: progress!.id, title: 'Secret' } })
+    const bobId = full.members.find(m => m.name === 'Bob')!.userId
+    const aliceId = full.members.find(m => m.name === 'Alice')!.userId
+    const access = { defaultAccess: 'none', columns: { [backlog!.id]: 'edit', [sprint!.id]: 'read' }, cards: {} }
+
+    expect((await bob.req(`/api/boards/${id}/access-groups`, { method: 'POST', body: { name: 'Clients', access } })).status).toBe(403)
+    // Owners cannot be put in a group.
+    expect((await alice.req(`/api/boards/${id}/access-groups`, { method: 'POST', body: { name: 'Clients', access, userIds: [aliceId] } })).status).toBe(403)
+    const created = await alice.req<AccessGroup>(`/api/boards/${id}/access-groups`, { method: 'POST', body: { name: 'Clients', access, userIds: [bobId] } })
+    expect(created.status).toBe(200)
+    expect(created.data).toMatchObject({ name: 'Clients', access, userIds: [bobId] })
+    const groupId = created.data.id
+    expect((await alice.req(`/api/boards/${id}/access-groups`, { method: 'POST', body: { name: 'clients', access } })).status).toBe(409)
+
+    let b = (await bob.req<BoardDetail>(`/api/boards/${id}`)).data
+    expect(b.myAccess).toEqual({ ...access, groupId })
+    expect(b.accessGroups).toEqual([])
+    expect(b.cards.map(c => c.title)).toEqual(['Open'])
+    const owner = (await alice.req<BoardDetail>(`/api/boards/${id}`)).data
+    expect(owner.accessGroups.map(g => g.id)).toEqual([groupId])
+    expect(owner.memberAccess[bobId]!.groupId).toBe(groupId)
+
+    // Changing the group changes Bob's access.
+    const patched = await alice.req<AccessGroup>(`/api/access-groups/${groupId}`, { method: 'PATCH', body: { access: { ...access, defaultAccess: 'read' } } })
+    expect(patched.status).toBe(200)
+    b = (await bob.req<BoardDetail>(`/api/boards/${id}`)).data
+    expect(b.cards.map(c => c.title).sort()).toEqual(['Open', 'Secret'])
+    expect((await bob.req(`/api/access-groups/${groupId}`, { method: 'PATCH', body: { name: 'Mine' } })).status).toBe(404)
+
+    // His own limits take him out of the group.
+    const url = `/api/boards/${id}/members/${bobId}/access`
+    expect((await alice.req(url, { method: 'PUT', body: access })).status).toBe(200)
+    expect((await alice.req<AccessGroup>(`/api/access-groups/${groupId}`, { method: 'PATCH', body: { name: 'Customers' } })).data.userIds).toEqual([])
+    b = (await bob.req<BoardDetail>(`/api/boards/${id}`)).data
+    expect(b.myAccess).toEqual(access)
+    expect(b.cards.map(c => c.title)).toEqual(['Open'])
+
+    // Deleting the group keeps the limits of its members.
+    expect((await alice.req(`/api/access-groups/${groupId}`, { method: 'PATCH', body: { userIds: [bobId] } })).status).toBe(200)
+    expect((await bob.req(`/api/access-groups/${groupId}`, { method: 'DELETE' })).status).toBe(404)
+    expect((await alice.req(`/api/access-groups/${groupId}`, { method: 'DELETE' })).status).toBe(200)
+    b = (await bob.req<BoardDetail>(`/api/boards/${id}`)).data
+    expect(b.myAccess).toEqual({ ...access, defaultAccess: 'read' })
   })
 })
 

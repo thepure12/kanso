@@ -1072,6 +1072,20 @@
       "when": 1795658142484,
       "tag": "0152_readable_board_ids",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1796150414885,
+      "tag": "0153_board_access_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1796150447195,
+      "tag": "0154_board_access_groups_rls",
+      "breakpoints": true
     }
   ]
 }

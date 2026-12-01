@@ -1,0 +1,136 @@
+<script setup lang="ts">
+import type { BoardAccess, Card, Column, MemberAccess } from '#shared/types/board'
+
+// Edits limits in place: a default access plus per-column and per-card overrides
+// (none | read | edit). Used for one member (MemberAccessModal) and for access
+// groups (AccessGroupsModal).
+const props = defineProps<{
+  columns: Column[]
+  cards: Card[]
+  /** Leave out "Can edit" (viewers and commenters at most read). */
+  readOnly?: boolean
+  disabled?: boolean
+}>()
+const access = defineModel<MemberAccess>({ required: true })
+const { t } = useI18n()
+
+const INHERIT = 'inherit'
+type Choice = BoardAccess | typeof INHERIT
+
+const pickedCard = ref<string | undefined>()
+
+const accessItems = computed(() => (['none', 'read', 'edit'] as const)
+  .filter(v => !props.readOnly || v !== 'edit')
+  .map(value => ({ label: t(`memberAccess.levels.${value}`), value })))
+const columnItems = computed(() => [
+  { label: t('memberAccess.inherit', { level: t(`memberAccess.levels.${access.value.defaultAccess}`) }), value: INHERIT },
+  ...accessItems.value,
+])
+
+function columnChoice(id: string): Choice {
+  return access.value.columns[id] ?? INHERIT
+}
+function setColumn(id: string, v: Choice) {
+  const columns = { ...access.value.columns }
+  if (v === INHERIT) delete columns[id]
+  else columns[id] = v
+  access.value = { ...access.value, columns }
+}
+
+// Entries of cards that are not on the board (archived, gone) are not shown, but kept.
+const cardEntries = computed(() => Object.entries(access.value.cards)
+  .filter(([id]) => props.cards.some(c => c.id === id))
+  .map(([id, level]) => ({ id, access: level })))
+function setCard(id: string, v: BoardAccess | null) {
+  const cards = { ...access.value.cards }
+  if (v) cards[id] = v
+  else delete cards[id]
+  access.value = { ...access.value, cards }
+}
+
+const cardTitle = (id: string) => props.cards.find(c => c.id === id)?.title ?? ''
+const cardColumn = (id: string) => {
+  const card = props.cards.find(c => c.id === id)
+  return props.columns.find(c => c.id === card?.columnId)?.title ?? ''
+}
+const cardItems = computed(() => props.cards
+  .filter(c => !(c.id in access.value.cards))
+  .map(c => ({ label: c.title, value: c.id, description: props.columns.find(col => col.id === c.columnId)?.title })))
+
+function addCard(id: string | undefined) {
+  if (!id) return
+  setCard(id, props.readOnly ? 'read' : 'edit')
+  nextTick(() => { pickedCard.value = undefined })
+}
+</script>
+
+<template>
+  <div class="space-y-5">
+    <UFormField :label="t('memberAccess.default')" :help="t('memberAccess.defaultHelp')">
+      <USelect
+        :model-value="access.defaultAccess"
+        :items="accessItems"
+        :disabled="props.disabled"
+        class="w-full"
+        @update:model-value="(v: BoardAccess) => access = { ...access, defaultAccess: v }"
+      />
+    </UFormField>
+
+    <section class="space-y-2">
+      <h3 class="text-sm font-medium">
+        {{ t('memberAccess.columns') }}
+      </h3>
+      <div v-for="col in props.columns" :key="col.id" class="flex items-center gap-3">
+        <span class="flex-1 min-w-0 truncate text-sm">{{ col.title }}</span>
+        <USelect
+          :model-value="columnChoice(col.id)"
+          :items="columnItems"
+          :disabled="props.disabled"
+          size="sm"
+          class="w-48"
+          :aria-label="col.title"
+          @update:model-value="(v: string) => setColumn(col.id, v as Choice)"
+        />
+      </div>
+    </section>
+
+    <section class="space-y-2">
+      <h3 class="text-sm font-medium">
+        {{ t('memberAccess.cards') }}
+      </h3>
+      <p class="text-xs text-muted">
+        {{ t('memberAccess.cardsHelp') }}
+      </p>
+      <div v-for="entry in cardEntries" :key="entry.id" class="flex items-center gap-3">
+        <div class="flex-1 min-w-0">
+          <div class="truncate text-sm">
+            {{ cardTitle(entry.id) }}
+          </div>
+          <div class="truncate text-xs text-muted">
+            {{ cardColumn(entry.id) }}
+          </div>
+        </div>
+        <USelect
+          :model-value="entry.access"
+          :items="accessItems"
+          :disabled="props.disabled"
+          size="sm"
+          class="w-36"
+          :aria-label="cardTitle(entry.id)"
+          @update:model-value="(v: BoardAccess) => setCard(entry.id, v)"
+        />
+        <UButton v-if="!props.disabled" color="neutral" variant="ghost" size="sm" icon="i-lucide-x" :aria-label="t('common.remove')" @click="setCard(entry.id, null)" />
+      </div>
+      <USelectMenu
+        v-if="!props.disabled"
+        v-model="pickedCard"
+        :items="cardItems"
+        value-key="value"
+        :placeholder="t('memberAccess.addCard')"
+        icon="i-lucide-plus"
+        class="w-full"
+        @update:model-value="addCard"
+      />
+    </section>
+  </div>
+</template>

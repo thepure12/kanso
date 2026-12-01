@@ -2,7 +2,7 @@
 import { VueDraggable, type SortableEvent } from 'vue-draggable-plus'
 import { DRAG_COUNT_ATTR, setStackDragImage, type Point } from '~/utils/dragStack'
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { BulkCardAction, Card, Column, MemberAccess, SavedView } from '#shared/types/board'
+import type { AccessGroup, BulkCardAction, Card, Column, MemberAccess, SavedView } from '#shared/types/board'
 import type { BoardMatrixRoom } from '#shared/types/matrix'
 import type { BoardButton } from '#shared/buttons'
 import { backgroundStyle } from '#shared/boardBackgrounds'
@@ -66,6 +66,13 @@ const limitedIds = computed(() => {
   if (!b) return []
   return b.members.filter(m => m.role !== 'owner' && b.memberAccess[m.userId]).map(m => m.userId)
 })
+const limitGroups = computed(() => {
+  const b = board.value
+  if (!b) return {}
+  const names = new Map(b.accessGroups.map(g => [g.id, g.name]))
+  return Object.fromEntries(Object.entries(b.memberAccess)
+    .flatMap(([userId, a]) => a.groupId && names.has(a.groupId) ? [[userId, names.get(a.groupId)!]] : []))
+})
 const canLimit = (m: { userId: string }) =>
   isOwner.value && !archived.value && board.value?.members.find(x => x.userId === m.userId)?.role !== 'owner'
 const limitingUserId = ref<string | null>(null)
@@ -87,6 +94,30 @@ async function saveAccess(access: MemberAccess | null) {
   finally { accessSaving.value = false }
   await refresh()
 }
+
+// Access groups (owners): named limits for several members (AccessGroupsModal).
+const accessGroupsOpen = ref(false)
+async function withAccessSaving(fn: () => Promise<unknown>, failed: string) {
+  accessSaving.value = true
+  try { await fn() }
+  catch (err) { accessError(err, failed) }
+  finally { accessSaving.value = false }
+  await refresh()
+}
+const joinAccessGroup = (group: AccessGroup) => {
+  const userId = limitingUserId.value
+  if (!userId) return
+  return withAccessSaving(async () => {
+    await api<AccessGroup>(`/api/access-groups/${group.id}`, { method: 'PATCH', body: { userIds: [...group.userIds, userId] } })
+    limitingUserId.value = null
+  }, t('memberAccess.saveFailed'))
+}
+const createAccessGroup = (group: Pick<AccessGroup, 'name' | 'access' | 'userIds'>) =>
+  withAccessSaving(() => api<AccessGroup>(`/api/boards/${id}/access-groups`, { method: 'POST', body: group }), t('accessGroups.saveFailed'))
+const updateAccessGroup = (group: AccessGroup, patch: Pick<AccessGroup, 'name' | 'access' | 'userIds'>) =>
+  withAccessSaving(() => api<AccessGroup>(`/api/access-groups/${group.id}`, { method: 'PATCH', body: patch }), t('accessGroups.saveFailed'))
+const deleteAccessGroup = (group: AccessGroup) =>
+  withAccessSaving(() => api<unknown>(`/api/access-groups/${group.id}`, { method: 'DELETE' }), t('accessGroups.deleteFailed'))
 
 // The open card is tracked by id: a board reload replaces the card objects.
 const editingCardId = ref<string | null>(null)
@@ -696,6 +727,7 @@ const boardSections = computed<BoardSettingsSection[]>(() => {
     { key: 'people', label: t('boardSettings.sections.people'), items: [
       { key: 'members', label: t('board.members'), icon: 'i-lucide-users', description: d('members'), count: b?.members.filter(m => !m.isBot).length, settingsOnly: true, onSelect: () => { membersOpen.value = true } },
       ...(owner ? [{ key: 'bots', label: t('board.menu.bots'), icon: 'i-lucide-bot', description: d('bots'), count: b?.bots.length, onSelect: () => { botsOpen.value = true } }] : []),
+      ...(editable ? [{ key: 'accessGroups', label: t('board.menu.accessGroups'), icon: 'i-lucide-shield', description: d('accessGroups'), count: b?.accessGroups.length, onSelect: () => { accessGroupsOpen.value = true } }] : []),
     ] },
     { key: 'integrations', label: t('boardSettings.sections.integrations'), items: owner
       ? [
@@ -1495,6 +1527,7 @@ const settingsOpen = computed({
       :invites-endpoint="`/api/boards/${board.id}/invites`"
       :can-manage="isOwner"
       :limited-ids="limitedIds"
+      :limit-groups="limitGroups"
       :can-limit="canLimit"
       @limit="userId => limitingUserId = userId"
       @changed="refresh"
@@ -1507,9 +1540,23 @@ const settingsOpen = computed({
       :columns="columns"
       :cards="allCards"
       :access="board.memberAccess[limitingMember.userId] ?? null"
+      :groups="board.accessGroups"
       :saving="accessSaving"
       @save="saveAccess"
+      @join="joinAccessGroup"
       @remove="saveAccess(null)"
+    />
+    <AccessGroupsModal
+      v-if="isOwner"
+      v-model:open="accessGroupsOpen"
+      :groups="board.accessGroups"
+      :members="board.members"
+      :columns="columns"
+      :cards="allCards"
+      :saving="accessSaving"
+      @create="createAccessGroup"
+      @update="updateAccessGroup"
+      @delete="deleteAccessGroup"
     />
 
     <UModal v-model:open="confirmDelete" :title="t('board.deleteTitle')" :description="t('board.deleteDescription')">
