@@ -1,9 +1,11 @@
-import { readdir } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { envFile } from '../agentInstall.ts'
 import { CliError, UsageError } from '../io.ts'
 import { tailFile } from './logFile.ts'
-import { type AgentServiceSpec, configBase, type HostContext, namesFrom, type ServiceHost } from './types.ts'
+import {
+  type AgentDefinition, type AgentServiceSpec, configBase, type HostContext, namesFrom, runArgsOf, type ServerServiceSpec, type ServiceHost,
+} from './types.ts'
 
 /**
  * Windows: a Task Scheduler task `kanso-agent[-<name>]` that starts at logon as the user (limited rights, no
@@ -45,12 +47,26 @@ export function taskUser(env: Record<string, string | undefined>): string {
 }
 
 export function taskXml(spec: AgentServiceSpec, paths: { envPath: string, logPath: string }, user: string): string {
-  const args = [spec.script, 'agent', 'run', ...spec.runArgs, '--env-file', paths.envPath, '--log-file', paths.logPath]
-    .map(a => checkTaskText(windowsArg(a), 'An argument'))
-    .join(' ')
   const name = spec.name ? ` --name ${spec.name}` : ''
-  const description = [`kanso agent run${spec.name ? ` (${spec.name})` : ''}. Written by "kanso agent install${name}"; "kanso agent uninstall${name}" removes it.`, ...spec.notes]
-    .map(n => n.replace(/[\r\n]+/g, ' ')).join('\n')
+  return taskText({
+    description: [`kanso agent run${spec.name ? ` (${spec.name})` : ''}. Written by "kanso agent install${name}"; "kanso agent uninstall${name}" removes it.`, ...spec.notes],
+    user, node: spec.node, workdir: spec.workdir,
+    args: [spec.script, 'agent', 'run', ...spec.runArgs, '--env-file', paths.envPath, '--log-file', paths.logPath],
+  })
+}
+
+/** The agents page (`kanso agent serve --service`) as a scheduled task. */
+export function serverTaskXml(spec: ServerServiceSpec, logPath: string, user: string): string {
+  return taskText({
+    description: ['kanso agent serve (agents page). Written by "kanso agent serve --install"; "kanso agent serve --uninstall" removes it, "kanso agent serve --url" prints its link.'],
+    user, node: spec.node, workdir: spec.workdir, args: [spec.script, 'agent', 'serve', '--service', '--log-file', logPath],
+  })
+}
+
+function taskText(t: { description: string[], user: string, node: string, workdir: string, args: string[] }): string {
+  const args = t.args.map(a => checkTaskText(windowsArg(a), 'An argument')).join(' ')
+  const description = t.description.map(n => n.replace(/[\r\n]+/g, ' ')).join('\n')
+  const user = t.user
   return `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
@@ -90,13 +106,53 @@ export function taskXml(spec: AgentServiceSpec, paths: { envPath: string, logPat
   </Settings>
   <Actions Context="Author">
     <Exec>
-      <Command>${xml(checkTaskText(windowsArg(spec.node), 'The node path'))}</Command>
+      <Command>${xml(checkTaskText(windowsArg(t.node), 'The node path'))}</Command>
       <Arguments>${xml(args)}</Arguments>
-      <WorkingDirectory>${xml(checkTaskText(spec.workdir, 'The working directory'))}</WorkingDirectory>
+      <WorkingDirectory>${xml(checkTaskText(t.workdir, 'The working directory'))}</WorkingDirectory>
     </Exec>
   </Actions>
 </Task>
 `
+}
+
+/** Splits a Windows command line like CommandLineToArgvW: the reverse of `windowsArg`. */
+export function parseWindowsArgs(line: string): string[] {
+  const out: string[] = []
+  let i = 0
+  while (i < line.length) {
+    while (line[i] === ' ' || line[i] === '\t') i++
+    if (i >= line.length) break
+    let arg = ''
+    let quoted = false
+    while (i < line.length && (quoted || (line[i] !== ' ' && line[i] !== '\t'))) {
+      if (line[i] === '\\') {
+        let n = 0
+        while (line[i] === '\\') { n++; i++ }
+        if (line[i] === '"') {
+          arg += '\\'.repeat(Math.floor(n / 2))
+          if (n % 2) { arg += '"'; i++ }
+        } else arg += '\\'.repeat(n)
+      } else if (line[i] === '"') {
+        quoted = !quoted
+        i++
+      } else arg += line[i++]
+    }
+    out.push(arg)
+  }
+  return out
+}
+
+const unxml = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&')
+
+/** The parts of a task definition written by `kanso agent install` (the UTF-16 file or its text). */
+export function parseTaskXml(input: string | Uint8Array): AgentDefinition {
+  const text = typeof input === 'string' ? input : Buffer.from(input).toString(input[0] === 0xFF && input[1] === 0xFE ? 'utf16le' : 'utf8').replace(/^\uFEFF/, '')
+  const tag = (name: string) => {
+    const m = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(text)
+    return m ? unxml(m[1]!) : null
+  }
+  const notes = (tag('Description') ?? '').split(/\r?\n/).slice(1).filter(Boolean)
+  return { notes, args: runArgsOf(parseWindowsArgs(tag('Arguments') ?? '')), workdir: tag('WorkingDirectory') }
 }
 
 /** schtasks reads XML files as UTF-16 (little endian, with BOM). */
@@ -169,6 +225,15 @@ export function win32Host(ctx: HostContext): ServiceHost {
       return parseTaskStatus(r.stdout)
     },
     logs: (p, lines) => tailFile(p.logPath!, lines),
+    describe: async (p) => {
+      const data = await readFile(p.definitionPath).catch(() => null)
+      return data === null ? null : parseTaskXml(data)
+    },
+    serverPaths: () => ({ id: 'kanso-serve', definitionPath: join(kansoDir, 'serve.task.xml'), envPath: join(kansoDir, 'serve.json'), logPath: join(logDir, 'serve.log') }),
+    serverFiles(spec, paths) {
+      const task = serverTaskXml(spec, paths.logPath!, taskUser(ctx.env))
+      return [{ path: paths.definitionPath, content: utf16le(task), preview: task, mode: 0o644, dirMode: 0o700 }]
+    },
     // The uninstalled agent's XML goes with it, so the XML files name the installed agents.
     installed: async () => namesFrom(await readdir(kansoDir).catch(() => []), 'agent', '.task.xml'),
     followHint: p => `powershell Get-Content -Wait -Tail 50 '${p.logPath}'`,

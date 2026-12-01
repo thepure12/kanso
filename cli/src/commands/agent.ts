@@ -1,5 +1,4 @@
 import { execFile, spawn } from 'node:child_process'
-import { createWriteStream } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -7,8 +6,8 @@ import type { BoardDetail } from '../../../shared/types/board.ts'
 import { AGENT_CLIENT_ID, type AgentDeps, type AgentOptions, type CardContext, type ExecResult, runAgent } from '../agent.ts'
 import { checkAgentName, checkWorkdir, fileExists, maskToken, parseEnvFile, unitPath, writeFileAtomic } from '../agentInstall.ts'
 import { claudeCommand, findProgram, killTree, type Platform, shellCommand } from '../processes.ts'
-import { commandText, hostFor, type ServiceCommand } from '../services/index.ts'
-import { rotateLog } from '../services/logFile.ts'
+import { commandText, hostFor, removeService, runServiceCommands } from '../services/index.ts'
+import { openLog } from '../services/logFile.ts'
 import {
   type CardWorktree, claudeArgs, downloadAttachments, type Git, localDate, prepareWorktree, timeEntry, workSection,
 } from '../claudeWork.ts'
@@ -19,6 +18,7 @@ import { type Credentials, loadConfig, profileName, resolveCredentials } from '.
 import { CliError, type Io, UsageError } from '../io.ts'
 import { json } from '../output.ts'
 import { loadBoard } from '../resolve.ts'
+import { serveAgents } from './agentServe.ts'
 import type { Command, Context } from './types.ts'
 
 
@@ -78,7 +78,9 @@ export const agent: Command = {
        kanso agent uninstall [--name <name>]
        kanso agent ls
        kanso agent status|start|stop|restart [--name <name>]
-       kanso agent logs [--name <name>] [--lines <n>]`,
+       kanso agent logs [--name <name>] [--lines <n>]
+       kanso agent serve [--port 7878] [--host 127.0.0.1] [--open]   (web page to manage the installed agents)
+       kanso agent serve --install [--port <port>] [--host <address>] [--open] [--dry-run] | --uninstall | --url [--open]`,
   options: {
     board: { type: 'string', value: '<ids|names>', description: 'Boards to follow (ids or names), comma-separated. Alone: follow the board\'s agent rules for this bot token' },
     columns: { type: 'string', value: '<ids|titles>', description: 'Only cards (now) in these columns; ids or titles, comma-separated. Default kinds then: created,moved' },
@@ -96,11 +98,18 @@ export const agent: Command = {
     timeout: { type: 'string', value: '<minutes>', description: 'Stop a run after this long (SIGTERM, then SIGKILL after 10 s; Windows: taskkill /T /F)' },
     settle: { type: 'string', value: '<seconds>', description: 'Start a run only once the card has not changed for this long (0-3600); every change restarts the wait. Agent rules: the rule\'s own value wins; default 60 for created/moved/tagged, 0 for assigned/mentioned. Else default 0' },
     'env-file': { type: 'string', value: '<file>', description: 'run: read KANSO_URL and KANSO_TOKEN (and KANSO_CLAUDE_BIN) from this file (KEY=\'value\' lines); the macOS and Windows services use it' },
-    'log-file': { type: 'string', value: '<file>', description: 'run: append the runner\'s and the runs\' output to this file (moved to <file>.1 past 10 MB at start); the Windows service uses it' },
+    'log-file': { type: 'string', value: '<file>', description: 'run: append the runner\'s and the runs\' output to this file (moved to <file>.1 past 10 MB at start); the Windows services use it' },
     name: { type: 'string', value: '<name>', description: 'install/uninstall/status/start/stop/restart/logs: the agent\'s name, for several agents (e.g. unit kanso-agent-<name>.service)' },
     workdir: { type: 'string', value: '<dir>', description: 'install: working directory of the runs (default: the current directory)' },
-    'dry-run': { type: 'boolean', description: 'install: print the files and commands, change nothing' },
+    'dry-run': { type: 'boolean', description: 'install, serve --install: print the files and commands, change nothing' },
     lines: { type: 'string', value: '<n>', description: 'logs: how many of the last lines (default 50)' },
+    port: { type: 'string', value: '<port>', description: 'serve: port of the agents page (default 7878; 0 = any free port, foreground only)' },
+    host: { type: 'string', value: '<address>', description: 'serve: address to listen on (default 127.0.0.1; anything else is reachable from the network)' },
+    open: { type: 'boolean', description: 'serve: open the page in the browser' },
+    install: { type: 'boolean', description: 'serve: run the agents page in the background, as a service that starts at login (fixed access token)' },
+    uninstall: { type: 'boolean', description: 'serve: stop and remove the agents page service' },
+    url: { type: 'boolean', description: 'serve: print the agents page service\'s link (with its access token) again' },
+    service: { type: 'boolean', description: 'serve: what the installed service runs (settings and token from serve.json)' },
   },
   details: `
 Opens GET /api/events with the token and runs the command for each event until it gets SIGINT/SIGTERM, then
@@ -136,6 +145,18 @@ and a service that starts at login and restarts after a failure, and (re)starts 
 Boards and columns are stored as ids. Run it again to change the agent; "kanso agent uninstall" removes it.
 "kanso agent ls" lists the installed agents, "status", "start", "stop", "restart" and "logs" take --name.
 
+Serve: "kanso agent serve" starts a small web server for the agents installed for this user: it lists them
+with their state, starts, stops and restarts them, shows their logs and uninstalls them, on Linux, macOS and
+Windows alike. It listens on 127.0.0.1:7878 and prints the URL with an access token in the fragment
+(#token=...); every API request needs that token, a Host of localhost, 127.0.0.1, [::1] or kanso.local (or the
+--host address), and no cross-origin Origin. In the foreground (until Ctrl+C) the token is new on every start.
+"kanso agent serve --install" runs it in the background instead, as a service like the agents' (kanso-serve:
+systemd unit, LaunchAgent org.kanso.serve or scheduled task) that starts at login, with port, address and a
+fixed token in ~/.config/kanso/serve.json (only you may read it); "--url" prints the link again,
+"--uninstall" removes it. To reach it from another machine, use an SSH tunnel
+(ssh -L 7878:127.0.0.1:7878 <host>) rather than --host 0.0.0.0: the page is plain HTTP and the token is all
+that guards it.
+
 Setup: "kanso agent setup" (or "kanso agent install" without options, on a terminal) asks for the site and
 token, boards, trigger, what runs and the limits, prints the equivalent "kanso agent install ..." command for
 scripts, then installs it (or shows a dry run).
@@ -147,9 +168,11 @@ Examples:
   kanso agent run --notifications --cmd './handle-card.sh' --concurrency 2`,
   async run(ctx) {
     const sub = ctx.positionals[0]
-    if (ctx.positionals.length !== 1 || !sub || !['run', 'install', 'uninstall', 'setup', ...manageCommands].includes(sub)) {
-      throw new UsageError('Usage: kanso agent run|install|uninstall|setup|ls|status|start|stop|restart|logs [options]. See kanso agent --help.')
+    if (ctx.positionals.length !== 1 || !sub || !['run', 'install', 'uninstall', 'setup', 'serve', ...manageCommands].includes(sub)) {
+      throw new UsageError('Usage: kanso agent run|install|uninstall|setup|ls|status|start|stop|restart|logs|serve [options]. See kanso agent --help.')
     }
+    if (sub === 'serve') return serveAgents(ctx, Object.keys(agent.options!))
+    for (const k of serveOnly) if (ctx.values[k] !== undefined) throw new UsageError(`--${k} goes with kanso agent serve.`)
     if (sub === 'uninstall') return uninstallAgent(ctx)
     if ((manageCommands as readonly string[]).includes(sub)) return manageAgent(ctx, sub as ManageCommand)
     for (const k of manageOnly) if (ctx.values[k] !== undefined) throw new UsageError(`--${k} goes with kanso agent logs.`)
@@ -294,6 +317,9 @@ async function runCommand(ctx: Context, timestamps: boolean): Promise<void> {
 /** Options only `kanso agent install` / `uninstall` take. */
 const installOnly = ['name', 'workdir', 'dry-run'] as const
 
+/** Options only `kanso agent serve` takes. */
+const serveOnly = ['port', 'host', 'open', 'install', 'uninstall', 'url', 'service'] as const
+
 /** Options only `kanso agent run` takes (install adds them to the macOS and Windows services). */
 const runOnly = ['env-file', 'log-file'] as const
 
@@ -308,21 +334,6 @@ async function withEnvFile(ctx: Context, file: string): Promise<Context> {
   const path = resolve(ctx.io.self?.cwd ?? process.cwd(), file)
   const text = await readFile(path, 'utf8').catch((err: Error) => { throw new CliError(`--env-file: cannot read ${path}: ${err.message}`) })
   return { ...ctx, io: { ...ctx.io, env: { ...ctx.io.env, ...parseEnvFile(text) } } }
-}
-
-/** `--log-file`: an append stream (moved aside past 10 MB first). */
-async function openLog(path: string): Promise<{ write: (text: string) => void, close: () => Promise<void> }> {
-  await mkdir(dirname(path), { recursive: true })
-  await rotateLog(path)
-  const stream = createWriteStream(path, { flags: 'a' })
-  await new Promise<void>((ok, fail) => {
-    stream.once('open', () => ok())
-    stream.once('error', (err: Error) => fail(new CliError(`--log-file: cannot open ${path}: ${err.message}`)))
-  })
-  return {
-    write: (text: string) => { stream.write(text) },
-    close: () => new Promise<void>(done => stream.end(done)),
-  }
 }
 
 /** Options that only go with --claude. */
@@ -445,14 +456,6 @@ function needProgramRunner(ctx: Context) {
   return { self, runProgram }
 }
 
-/** Runs service commands in order; the first required one that fails stops with its output. */
-async function runCommands(run: NonNullable<Io['runProgram']>, commands: ServiceCommand[]): Promise<void> {
-  for (const c of commands) {
-    const r = await run(c.file, c.args)
-    if (r.code !== 0 && !c.optional) throw new CliError(`${commandText(c)} failed: ${(r.stderr || r.stdout || `${c.file} not found`).trim()}`)
-  }
-}
-
 async function installAgent(ctx: Context, p: PreparedRun): Promise<void> {
   const { self, runProgram } = needProgramRunner(ctx)
   const v = ctx.values
@@ -518,7 +521,7 @@ async function installAgent(ctx: Context, p: PreparedRun): Promise<void> {
     out(`Wrote ${f.path}${f.secret ? ' (site and token, only you may read it)' : ''}\n`)
   }
   for (const d of host.dirs(paths)) await mkdir(d, { recursive: true })
-  await runCommands(runProgram, commands)
+  await runServiceCommands(runProgram, commands)
   const after = await host.afterInstall?.(runProgram)
   if (ctx.json) {
     ctx.io.stdout(json({ manager: host.manager, unit: paths.id, unitPath: paths.definitionPath, envPath: paths.envPath, logPath: paths.logPath, started: true, ...after?.json }))
@@ -564,20 +567,12 @@ async function uninstallAgent(ctx: Context): Promise<void> {
   const paths = host.paths(name)
   const [hasUnit, hasEnv] = await Promise.all([fileExists(paths.definitionPath), fileExists(paths.envPath)])
   if (!hasUnit && !hasEnv) throw new CliError(`No agent${name ? ` "${name}"` : ''} is installed (no ${paths.definitionPath}).`)
-  let stopped: { ok: boolean, error: string } | null = null
-  for (const c of host.uninstall(paths)) {
-    const r = await runProgram(c.file, c.args)
-    if (!c.optional && !stopped) stopped = { ok: r.code === 0, error: (r.stderr || r.stdout || `${c.file} not found`).trim() }
-  }
-  await rm(paths.definitionPath, { force: true })
-  await rm(paths.envPath, { force: true })
-  for (const c of host.afterUninstall(paths)) await runProgram(c.file, c.args)
-  const ok = stopped?.ok ?? true
+  const { stopped: ok, error } = await removeService(host, runProgram, paths)
   if (ctx.json) {
     ctx.io.stdout(json({ unit: paths.id, removed: [paths.definitionPath, paths.envPath], stopped: ok }))
     return
   }
-  if (!ok) ctx.io.stderr(`kanso agent: could not stop ${paths.id}: ${stopped!.error}\n`)
+  if (!ok) ctx.io.stderr(`kanso agent: could not stop ${paths.id}: ${error}\n`)
   ctx.io.stdout(`${ok ? `Stopped and removed ${paths.id}; r` : 'R'}emoved ${paths.definitionPath} and ${paths.envPath}.
 ${paths.logPath ? `The log stays in ${paths.logPath}.\n` : ''}The token still works: revoke it in Kanso if nothing else uses it.
 `)
@@ -619,7 +614,7 @@ async function manageAgent(ctx: Context, sub: ManageCommand): Promise<void> {
     ctx.io.stdout(text)
     return
   }
-  await runCommands(runProgram, host[sub](paths))
+  await runServiceCommands(runProgram, host[sub](paths))
   if (ctx.json) return ctx.io.stdout(json({ name: name ?? null, id: paths.id, action: sub, ok: true }))
   ctx.io.stdout(`${sub === 'start' ? 'Started' : sub === 'stop' ? 'Stopped' : 'Restarted'} ${paths.id}.\n`)
 }

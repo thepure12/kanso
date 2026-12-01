@@ -1,9 +1,11 @@
-import { readdir } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { envFile } from '../agentInstall.ts'
 import { CliError } from '../io.ts'
 import { tailFile } from './logFile.ts'
-import { type AgentServiceSpec, configBase, type HostContext, namesFrom, type ServiceHost } from './types.ts'
+import {
+  type AgentDefinition, type AgentServiceSpec, configBase, type HostContext, namesFrom, runArgsOf, type ServerServiceSpec, type ServiceHost,
+} from './types.ts'
 
 /**
  * macOS: a launchd LaunchAgent `~/Library/LaunchAgents/org.kanso.agent[-<name>].plist` in the user's GUI
@@ -15,25 +17,49 @@ const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const str = (s: string) => `<string>${xml(s)}</string>`
 
 export function plistFile(spec: AgentServiceSpec, label: string, envPath: string, logPath: string): string {
-  const args = [spec.node, spec.script, 'agent', 'run', ...spec.runArgs, '--env-file', envPath]
-  const env = { PATH: spec.path, ...spec.env }
   const name = spec.name ? ` --name ${spec.name}` : ''
+  return plistText({
+    comments: [`Written by "kanso agent install${name}". Run it again to change the agent, "kanso agent uninstall${name}" to remove it.`, ...spec.notes],
+    label, args: [spec.node, spec.script, 'agent', 'run', ...spec.runArgs, '--env-file', envPath], env: { PATH: spec.path, ...spec.env },
+    workdir: spec.workdir, logPath, exitTimeout: 120,
+  })
+}
+
+/** The agents page (`kanso agent serve --service`) as a LaunchAgent. */
+export function serverPlistFile(spec: ServerServiceSpec, label: string, logPath: string): string {
+  return plistText({
+    comments: ['Written by "kanso agent serve --install". "kanso agent serve --uninstall" removes it, "kanso agent serve --url" prints the page\'s link.'],
+    label, args: [spec.node, spec.script, 'agent', 'serve', '--service'], env: { PATH: spec.path }, workdir: spec.workdir, logPath, exitTimeout: 20,
+  })
+}
+
+interface PlistParts {
+  comments: string[]
+  label: string
+  args: string[]
+  env: Record<string, string>
+  workdir: string
+  logPath: string
+  exitTimeout: number
+}
+
+function plistText(p: PlistParts): string {
   // Comments may not hold "--".
   const comment = (t: string) => `<!-- ${xml(t.replace(/[\r\n]+/g, ' ')).replace(/--/g, '- -')} -->\n`
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-${comment(`Written by "kanso agent install${name}". Run it again to change the agent, "kanso agent uninstall${name}" to remove it.`)}${spec.notes.map(comment).join('')}<plist version="1.0">
+${p.comments.map(comment).join('')}<plist version="1.0">
 <dict>
   <key>Label</key>
-  ${str(label)}
+  ${str(p.label)}
   <key>ProgramArguments</key>
   <array>
-${args.map(a => `    ${str(a)}\n`).join('')}  </array>
+${p.args.map(a => `    ${str(a)}\n`).join('')}  </array>
   <key>EnvironmentVariables</key>
   <dict>
-${Object.entries(env).map(([k, v]) => `    <key>${xml(k)}</key>\n    ${str(v)}\n`).join('')}  </dict>
+${Object.entries(p.env).map(([k, v]) => `    <key>${xml(k)}</key>\n    ${str(v)}\n`).join('')}  </dict>
   <key>WorkingDirectory</key>
-  ${str(spec.workdir)}
+  ${str(p.workdir)}
   <key>RunAtLoad</key>
   <true/>
   <!-- Restarted after a failure; a clean stop (SIGTERM) stays stopped until the next login. -->
@@ -46,16 +72,29 @@ ${Object.entries(env).map(([k, v]) => `    <key>${xml(k)}</key>\n    ${str(v)}\n
   <integer>30</integer>
   <!-- The runner sends its runs SIGTERM first and waits for them. -->
   <key>ExitTimeOut</key>
-  <integer>120</integer>
+  <integer>${p.exitTimeout}</integer>
   <key>ProcessType</key>
   <string>Background</string>
   <key>StandardOutPath</key>
-  ${str(logPath)}
+  ${str(p.logPath)}
   <key>StandardErrorPath</key>
-  ${str(logPath)}
+  ${str(p.logPath)}
 </dict>
 </plist>
 `
+}
+
+const unxml = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&')
+
+/** The parts of a plist written by `kanso agent install`. */
+export function parsePlist(text: string): AgentDefinition {
+  // Comments before <plist>: the first says how it was written, the rest name the account, boards and columns.
+  const head = text.slice(0, Math.max(0, text.indexOf('<plist')))
+  const notes = [...head.matchAll(/<!-- ([\s\S]*?) -->/g)].slice(1).map(m => unxml(m[1]!).replace(/- -/g, '--'))
+  const array = /<key>ProgramArguments<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(text)?.[1] ?? ''
+  const all = [...array.matchAll(/<string>([\s\S]*?)<\/string>/g)].map(m => unxml(m[1]!))
+  const workdir = /<key>WorkingDirectory<\/key>\s*<string>([\s\S]*?)<\/string>/.exec(text)?.[1]
+  return { notes, args: runArgsOf(all), workdir: workdir === undefined ? null : unxml(workdir) }
 }
 
 /** Fields of `launchctl print gui/<uid>/<label>`: state, pid, last exit code. */
@@ -119,6 +158,17 @@ export function darwinHost(ctx: HostContext): ServiceHost {
       return { state, detail: detail.filter(Boolean).join(', ') }
     },
     logs: (p, lines) => tailFile(p.logPath!, lines),
+    describe: async p => {
+      const text = await readFile(p.definitionPath, 'utf8').catch(() => null)
+      return text === null ? null : parsePlist(text)
+    },
+    serverPaths: () => ({
+      id: 'org.kanso.serve', definitionPath: join(agentsDir, 'org.kanso.serve.plist'), envPath: join(base, 'kanso', 'serve.json'), logPath: join(logDir, 'serve.log'),
+    }),
+    serverFiles(spec, paths) {
+      const plist = serverPlistFile(spec, paths.id, paths.logPath!)
+      return [{ path: paths.definitionPath, content: plist, preview: plist, mode: 0o644, dirMode: 0o755 }]
+    },
     installed: async () => namesFrom(await readdir(agentsDir).catch(() => []), 'org.kanso.agent', '.plist'),
     followHint: p => `tail -f '${p.logPath}'`,
   }

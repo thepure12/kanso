@@ -1,4 +1,7 @@
-import { open, rename, stat } from 'node:fs/promises'
+import { createWriteStream } from 'node:fs'
+import { mkdir, open, rename, stat } from 'node:fs/promises'
+import { dirname } from 'node:path'
+import { CliError } from '../io.ts'
 import { lastLines } from './types.ts'
 
 /** Log files of the launchd and Task Scheduler hosts (systemd has the journal). */
@@ -25,4 +28,19 @@ export async function tailFile(path: string, lines: number): Promise<string> {
 export async function rotateLog(path: string, max = 10 * 1024 * 1024): Promise<void> {
   const s = await stat(path).catch(() => null)
   if (s && s.size > max) await rename(path, `${path}.1`).catch(() => {})
+}
+
+/** `--log-file`: an append stream (moved aside past 10 MB first). */
+export async function openLog(path: string): Promise<{ write: (text: string) => void, close: () => Promise<void> }> {
+  await mkdir(dirname(path), { recursive: true })
+  await rotateLog(path)
+  const stream = createWriteStream(path, { flags: 'a' })
+  await new Promise<void>((ok, fail) => {
+    stream.once('open', () => ok())
+    stream.once('error', (err: Error) => fail(new CliError(`--log-file: cannot open ${path}: ${err.message}`)))
+  })
+  return {
+    write: (text: string) => { stream.write(text) },
+    close: () => new Promise<void>(done => stream.end(done)),
+  }
 }

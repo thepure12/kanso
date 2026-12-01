@@ -1,8 +1,10 @@
-import { readdir } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { envFile } from '../agentInstall.ts'
 import { UsageError } from '../io.ts'
-import { type AgentServiceSpec, configBase, type HostContext, namesFrom, type ServiceHost } from './types.ts'
+import {
+  type AgentDefinition, type AgentServiceSpec, configBase, type HostContext, namesFrom, runArgsOf, type ServerServiceSpec, type ServiceHost,
+} from './types.ts'
 
 /** Linux: a systemd user unit `kanso-agent[-<name>].service` with an EnvironmentFile for site and token. */
 
@@ -53,6 +55,71 @@ WantedBy=default.target
 `
 }
 
+/** The agents page (`kanso agent serve --service`) as a systemd user unit. */
+export function serverUnitFile(spec: ServerServiceSpec): string {
+  const exec = [spec.node, spec.script, 'agent', 'serve', '--service'].map(systemdArg).join(' ')
+  return `# Written by "kanso agent serve --install". "kanso agent serve --uninstall" removes it,
+# "kanso agent serve --url" prints the page's link.
+
+[Unit]
+Description=kanso agent serve (agents page)
+After=network.target
+
+[Service]
+${systemdEnv('PATH', spec.path)}
+WorkingDirectory=${systemdPath(spec.workdir)}
+ExecStart=${exec}
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
+`
+}
+
+/** Splits an ExecStart= value back into arguments: the reverse of `systemdArg`. */
+export function parseExecStart(line: string): string[] {
+  const args: string[] = []
+  let i = 0
+  const unspecify = (s: string) => s.replace(/%%/g, '%').replace(/\$\$/g, '$')
+  while (i < line.length) {
+    while (line[i] === ' ' || line[i] === '\t') i++
+    if (i >= line.length) break
+    let s = ''
+    if (line[i] === '"') {
+      i++
+      while (i < line.length && line[i] !== '"') {
+        if (line[i] === '\\' && i + 1 < line.length) {
+          const c = line[++i]!
+          s += c === 'n' ? '\n' : c === 'r' ? '\r' : c === 't' ? '\t' : c
+        } else s += line[i]
+        i++
+      }
+      i++
+    } else {
+      while (i < line.length && line[i] !== ' ' && line[i] !== '\t') s += line[i++]
+    }
+    args.push(unspecify(s))
+  }
+  return args
+}
+
+/** The parts of a unit written by `kanso agent install`. */
+export function parseUnitFile(text: string): AgentDefinition {
+  const notes: string[] = []
+  let args: string[] = []
+  let workdir: string | null = null
+  let header = true
+  // The first two comment lines say how it was written; the rest of the header names the boards and columns.
+  for (const [i, line] of text.split('\n').entries()) {
+    if (line.startsWith('[')) header = false
+    if (header && i >= 2 && line.startsWith('# ')) notes.push(line.slice(2))
+    else if (line.startsWith('ExecStart=')) args = runArgsOf(parseExecStart(line.slice('ExecStart='.length)))
+    else if (line.startsWith('WorkingDirectory=')) workdir = line.slice('WorkingDirectory='.length).replace(/%%/g, '%')
+  }
+  return { notes, args, workdir }
+}
+
 export function linuxHost(ctx: HostContext): ServiceHost {
   const base = configBase(ctx, join)
   const unitDir = join(base, 'systemd', 'user')
@@ -95,6 +162,15 @@ export function linuxHost(ctx: HostContext): ServiceHost {
       const r = await run('journalctl', ['--user', '-u', p.id, '-n', String(lines), '--no-pager'])
       if (r.code !== 0) throw new Error((r.stderr || 'journalctl not found').trim())
       return r.stdout
+    },
+    describe: async p => {
+      const text = await readFile(p.definitionPath, 'utf8').catch(() => null)
+      return text === null ? null : parseUnitFile(text)
+    },
+    serverPaths: () => ({ id: 'kanso-serve.service', definitionPath: join(unitDir, 'kanso-serve.service'), envPath: join(base, 'kanso', 'serve.json'), logPath: null }),
+    serverFiles(spec, paths) {
+      const unit = serverUnitFile(spec)
+      return [{ path: paths.definitionPath, content: unit, preview: unit, mode: 0o644, dirMode: 0o755 }]
     },
     installed: async () => namesFrom(await readdir(unitDir).catch(() => []), 'kanso-agent', '.service'),
     followHint: p => `journalctl --user -u ${p.id.replace(/\.service$/, '')} -f`,

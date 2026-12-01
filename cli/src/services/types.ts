@@ -2,7 +2,7 @@ import type { ProgramResult } from '../io.ts'
 
 /**
  * One service layer for `kanso agent install` / `uninstall` / `ls` / `status` / `start` / `stop` / `restart` /
- * `logs` (and later `agent serve`): systemd user units on Linux, launchd LaunchAgents on macOS, Task Scheduler
+ * `logs` and `agent serve`: systemd user units on Linux, launchd LaunchAgents on macOS, Task Scheduler
  * on Windows. A host only builds files and program calls; `commands/agent.ts` writes and runs them through
  * `Io`, so tests drive every host with fake programs on any system.
  */
@@ -25,6 +25,24 @@ export interface AgentServiceSpec {
   notes: string[]
   url: string
   token: string
+}
+
+/** What the agents page service runs: `<node> <script> agent serve --service [--log-file]` (`agent serve --install`). */
+export interface ServerServiceSpec {
+  node: string
+  script: string
+  /** Its working directory (the home directory). */
+  workdir: string
+  path: string
+}
+
+/** An installed agent's definition read back: the `agent run` arguments and what install noted. */
+export interface AgentDefinition {
+  /** Arguments after `agent run`, without the --env-file / --log-file the host added. */
+  args: string[]
+  workdir: string | null
+  /** Install's comment lines: who it runs as, board and column names. */
+  notes: string[]
 }
 
 export interface ServicePaths {
@@ -92,6 +110,12 @@ export interface ServiceHost {
   installed: () => Promise<(string | undefined)[]>
   /** How to follow the log by hand. */
   followHint: (paths: ServicePaths) => string
+  /** Reads an installed agent's definition back (`agent serve`); null when it is missing or unreadable. */
+  describe: (paths: ServicePaths) => Promise<AgentDefinition | null>
+  /** The agents page as a service of its own; `envPath` is its settings file (port, host, access token). */
+  serverPaths: () => ServicePaths
+  /** The page service's definition (the settings file is written by the caller). */
+  serverFiles: (spec: ServerServiceSpec, paths: ServicePaths) => ServiceFile[]
   /** Extra lines after a successful install (linger on Linux), and fields for --json. */
   afterInstall?: (run: RunProgram) => Promise<{ text: string, json: Record<string, unknown> }>
 }
@@ -132,4 +156,20 @@ export function commandText(c: ServiceCommand): string {
 /** The env/config directory base: $XDG_CONFIG_HOME, else ~/.config (as config.json). */
 export function configBase(ctx: HostContext, join: (...p: string[]) => string): string {
   return ctx.env.XDG_CONFIG_HOME || join(ctx.home, '.config')
+}
+
+/** Drops the --env-file / --log-file options a host adds to `agent run`. */
+export function withoutHostArgs(args: string[]): string[] {
+  const out: string[] = []
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--env-file' || args[i] === '--log-file') i++
+    else out.push(args[i]!)
+  }
+  return out
+}
+
+/** The arguments after `agent run` in a full command line. */
+export function runArgsOf(all: string[]): string[] {
+  const at = all.findIndex((a, i) => a === 'agent' && all[i + 1] === 'run')
+  return at >= 0 ? withoutHostArgs(all.slice(at + 2)) : []
 }

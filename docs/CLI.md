@@ -277,3 +277,56 @@ so `install` refuses `%` and line breaks in the options there (put such commands
 machines: please report what does not work.
 
 `uninstall` does not revoke the token; revoke it in Kanso when nothing else uses it.
+
+### Managing agents in the browser
+
+`kanso agent serve` starts a small web page for the agents installed for your user, on Linux (systemd), macOS
+(launchd) and Windows (Task Scheduler) alike; it uses the same service layer as `kanso agent install` and
+`kanso agent ls|status|start|stop|restart|logs`:
+
+```bash
+kanso agent serve                      # http://127.0.0.1:7878/#token=...  (Ctrl+C stops it)
+kanso agent serve --port 8080 --open   # another port, and open the browser
+```
+
+The page lists every installed agent with its state (running, stopped, failed, with the manager's detail such as
+the pid or last exit code), what it runs, its trigger, boards and columns (names from the comments install wrote),
+site, working directory and log file, never the token. Per agent: Start, Stop, Restart, Logs (journald on Linux,
+the log file on macOS and Windows; 100 to 2000 lines, followed every 3 s) and Uninstall (asks first; same as
+`kanso agent uninstall`, the token stays valid). The list refreshes every 5 s. Installing and changing agents stays
+with `kanso agent install` / `setup`.
+
+#### In the background
+
+```bash
+kanso agent serve --install            # a service that starts at login; prints the link
+kanso agent serve --install --port 8080 --open
+kanso agent serve --url                # the link again (with --open: open it)
+kanso agent serve --uninstall          # stop and remove it (the agents keep running)
+```
+
+`--install` writes `~/.config/kanso/serve.json` (port, address and an access token that stays the same across
+restarts and re-installs, so a bookmark keeps working; only you may read it) and a service of the same kind as the
+agents': systemd user unit `kanso-serve.service`, LaunchAgent `org.kanso.serve` (log
+`~/Library/Logs/kanso/serve.log`) or scheduled task `kanso-serve` (log `%LOCALAPPDATA%\kanso\logs\serve.log`).
+It runs `kanso agent serve --service`, which reads that file and keeps the token out of its log. `--dry-run` shows
+the files and commands. To get a new token, delete `serve.json` and run `--install` again. On Linux the service
+stops when you log out unless linger is on (`loginctl enable-linger`).
+
+The server runs commands as you, so it is locked down:
+
+- it listens on `127.0.0.1` only (`--host` changes that, with a warning: plain HTTP, the token is all that guards it);
+- every API request needs the random access token from the printed URL (in the `#` fragment, so it never reaches a
+  request line or a log; the page keeps it in `sessionStorage` for the tab and sends it as `Authorization: Bearer`);
+  a new token every start in the foreground, a fixed one for the installed service;
+- requests with a `Host` other than `127.0.0.1`, `localhost`, `[::1]`, `kanso.local` (or the `--host` address) get
+  421, against DNS rebinding; a foreign `Origin` gets 403; there are no CORS headers;
+- the page loads nothing from elsewhere (strict `Content-Security-Policy`, no frames).
+
+From another machine, tunnel instead of opening it up:
+
+```bash
+ssh -L 7878:127.0.0.1:7878 server 'kanso agent serve'   # then open the printed URL locally
+```
+
+Stopping the agent that runs the card you are on stops that run too.
