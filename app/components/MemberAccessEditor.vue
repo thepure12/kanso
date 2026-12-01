@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import type { BoardAccess, Card, Column, MemberAccess, Tag } from '#shared/types/board'
+import type { BoardAccess, Card, Column, ColumnGroup, MemberAccess, Tag } from '#shared/types/board'
 
-// Edits limits in place: a default access plus per-column, per-card-tag and
-// per-card overrides (none | read | edit). A card: its own entry, else the most
-// generous of its card tags, else its column. Used for one member (MemberAccessModal) and for access
+// Edits limits in place: a default access plus per-column-tag, per-column,
+// per-card-tag and per-card overrides (none | read | edit). A column: its own
+// entry, else the most generous of its column tags, else the default. A card:
+// its own entry, else the most generous of its card tags, else its column. Used for one member (MemberAccessModal) and for access
 // groups (AccessGroupsModal).
 const props = defineProps<{
   columns: Column[]
   cards: Card[]
   tags?: Tag[]
+  columnGroups?: ColumnGroup[]
   /** Leave out "Can edit" (viewers and commenters at most read). */
   readOnly?: boolean
   disabled?: boolean
@@ -24,10 +26,23 @@ const pickedCard = ref<string | undefined>()
 const accessItems = computed(() => (['none', 'read', 'edit'] as const)
   .filter(v => !props.readOnly || v !== 'edit')
   .map(value => ({ label: t(`memberAccess.levels.${value}`), value })))
-const columnItems = computed(() => [
-  { label: t('memberAccess.inherit', { level: t(`memberAccess.levels.${access.value.defaultAccess}`) }), value: INHERIT },
-  ...accessItems.value,
-])
+const inheritItem = computed(() => ({ label: t('memberAccess.inherit', { level: t(`memberAccess.levels.${access.value.defaultAccess}`) }), value: INHERIT }))
+const groupItems = computed(() => [inheritItem.value, ...accessItems.value])
+// A column in a column tag that has an entry follows the tag instead of the default.
+const columnItems = (columnId: string) => {
+  const grouped = (props.columnGroups ?? []).some(g => access.value.columnGroups?.[g.id] && g.columnIds.includes(columnId))
+  return [grouped ? { label: t('memberAccess.columnTagInherit'), value: INHERIT } : inheritItem.value, ...accessItems.value]
+}
+
+function groupChoice(id: string): Choice {
+  return access.value.columnGroups?.[id] ?? INHERIT
+}
+function setGroup(id: string, v: Choice) {
+  const columnGroups = { ...access.value.columnGroups }
+  if (v === INHERIT) delete columnGroups[id]
+  else columnGroups[id] = v
+  access.value = { ...access.value, columnGroups }
+}
 
 const tagItems = computed(() => [
   { label: t('memberAccess.tagInherit'), value: INHERIT },
@@ -93,6 +108,33 @@ function addCard(id: string | undefined) {
       />
     </UFormField>
 
+    <section v-if="props.columnGroups?.length" class="space-y-2">
+      <h3 class="text-sm font-medium">
+        {{ t('memberAccess.columnTags') }}
+      </h3>
+      <p class="text-xs text-muted">
+        {{ t('memberAccess.columnTagsHelp') }}
+      </p>
+      <div v-for="group in props.columnGroups" :key="group.id" class="flex items-center gap-3">
+        <div class="flex-1 min-w-0">
+          <span
+            class="inline-flex items-center max-w-full rounded px-1.5 py-0.5 text-xs font-medium truncate"
+            :class="!group.color && 'bg-accented text-default'"
+            :style="group.color ? { backgroundColor: group.color, color: contrastText(group.color) } : undefined"
+          >{{ group.name }}</span>
+        </div>
+        <USelect
+          :model-value="groupChoice(group.id)"
+          :items="groupItems"
+          :disabled="props.disabled"
+          size="sm"
+          class="w-48"
+          :aria-label="group.name"
+          @update:model-value="(v: string) => setGroup(group.id, v as Choice)"
+        />
+      </div>
+    </section>
+
     <section class="space-y-2">
       <h3 class="text-sm font-medium">
         {{ t('memberAccess.columns') }}
@@ -101,7 +143,7 @@ function addCard(id: string | undefined) {
         <span class="flex-1 min-w-0 truncate text-sm">{{ col.title }}</span>
         <USelect
           :model-value="columnChoice(col.id)"
-          :items="columnItems"
+          :items="columnItems(col.id)"
           :disabled="props.disabled"
           size="sm"
           class="w-48"

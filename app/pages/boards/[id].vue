@@ -1540,6 +1540,7 @@ const settingsOpen = computed({
       :columns="columns"
       :cards="allCards"
       :tags="board.tags"
+      :column-groups="board.columnGroups"
       :access="board.memberAccess[limitingMember.userId] ?? null"
       :groups="board.accessGroups"
       :saving="accessSaving"

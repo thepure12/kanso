@@ -1107,6 +1107,20 @@
       "when": 1796155000132,
       "tag": "0157_member_tag_access_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 158,
+      "version": "7",
+      "when": 1796155007773,
+      "tag": "0158_member_column_group_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1796155009527,
+      "tag": "0159_member_column_group_access_rls",
+      "breakpoints": true
     }
   ]
 }

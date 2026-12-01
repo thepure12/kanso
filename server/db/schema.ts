@@ -1251,10 +1251,13 @@ export const pushMessages = pgTable('push_messages', {
 }, t => [index('push_messages_due_idx').on(t.nextAttemptAt)])
 
 // Per-member access limits on a board (see 0088_board_member_access_rls.sql,
-// tag entries 0157_member_tag_access_rls.sql).
+// tag entries 0157_member_tag_access_rls.sql, column tag entries
+// 0159_member_column_group_access_rls.sql).
 // A row here marks a non-owner as limited on the board: access to each card is
 // the card's entry in board_member_access, else the most generous entry of its
-// card tags, else its column's entry, else default_access, capped by the person's role (viewers at most read). Limited
+// card tags, else its column's entry, else the most generous entry of its
+// column's groups (column tags), else default_access, capped by the person's
+// role (viewers at most read). Limited
 // people cannot change the board's structure (app.can_edit is false for them).
 // No row = today's role-based access. Owners manage both tables.
 export const boardAccess = pgEnum('board_access', ['none', 'read', 'edit'])
@@ -1310,16 +1313,19 @@ export const boardMemberAccess = pgTable('board_member_access', {
   columnId: uuid('column_id'),
   cardId: uuid('card_id'),
   tagId: uuid('tag_id'),
+  columnGroupId: uuid('column_group_id'),
   access: boardAccess('access').notNull(),
 }, t => [
   foreignKey({ columns: [t.boardId, t.userId], foreignColumns: [boardMemberLimits.boardId, boardMemberLimits.userId], name: 'board_member_access_limit_fk' }).onDelete('cascade'),
   foreignKey({ columns: [t.columnId, t.boardId], foreignColumns: [columns.id, columns.boardId], name: 'board_member_access_column_fk' }).onDelete('cascade'),
   foreignKey({ columns: [t.cardId, t.boardId], foreignColumns: [cards.id, cards.boardId], name: 'board_member_access_card_fk' }).onDelete('cascade'),
   foreignKey({ columns: [t.tagId, t.boardId], foreignColumns: [tags.id, tags.boardId], name: 'board_member_access_tag_fk' }).onDelete('cascade'),
-  check('board_member_access_target', sql`num_nonnulls(${t.columnId}, ${t.cardId}, ${t.tagId}) = 1`),
+  foreignKey({ columns: [t.columnGroupId, t.boardId], foreignColumns: [columnGroups.id, columnGroups.boardId], name: 'board_member_access_column_group_fk' }).onDelete('cascade'),
+  check('board_member_access_target', sql`num_nonnulls(${t.columnId}, ${t.cardId}, ${t.tagId}, ${t.columnGroupId}) = 1`),
   uniqueIndex('board_member_access_column_unique').on(t.boardId, t.userId, t.columnId).where(sql`${t.columnId} is not null`),
   uniqueIndex('board_member_access_card_unique').on(t.boardId, t.userId, t.cardId).where(sql`${t.cardId} is not null`),
   uniqueIndex('board_member_access_tag_unique').on(t.boardId, t.userId, t.tagId).where(sql`${t.tagId} is not null`),
+  uniqueIndex('board_member_access_column_group_unique').on(t.boardId, t.userId, t.columnGroupId).where(sql`${t.columnGroupId} is not null`),
 ])
 
 // Custom views (see 0137_custom_views_rls.sql): a person's own named set of

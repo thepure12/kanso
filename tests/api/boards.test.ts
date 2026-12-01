@@ -2551,7 +2551,7 @@ describe('member access', () => {
     const bobId = full.members.find(m => m.name === 'Bob')!.userId
     const aliceId = full.members.find(m => m.name === 'Alice')!.userId
     const url = `/api/boards/${id}/members/${bobId}/access`
-    const access = { defaultAccess: 'none', columns: { [backlog!.id]: 'edit', [sprint!.id]: 'read' }, cards: {}, tags: {} }
+    const access = { defaultAccess: 'none', columns: { [backlog!.id]: 'edit', [sprint!.id]: 'read' }, cards: {}, tags: {}, columnGroups: {} }
 
     expect((await bob.req(url, { method: 'PUT', body: access })).status).toBe(403)
     expect((await alice.req(`/api/boards/${id}/members/${aliceId}/access`, { method: 'PUT', body: access })).status).toBe(403)
@@ -2590,10 +2590,18 @@ describe('member access', () => {
     expect((await bob.req(`/api/cards/${secret.id}`, { method: 'PATCH', body: { tagIds: [] } })).status).toBe(403)
     expect((await bob.req(`/api/cards/${secret.id}`, { method: 'PATCH', body: { tagIds: [partner] } })).status).toBe(200)
 
+    // A column tag entry gives columns without their own entry its access.
+    expect((await bob.req(`/api/boards/${id}/cards`, { method: 'POST', body: { columnId: progress!.id, title: 'Grouped' } })).status).toBe(403)
+    const group = (await alice.req<{ id: string }>(`/api/boards/${id}/column-groups`, { method: 'POST', body: { name: 'Work', columnIds: [progress!.id] } })).data.id
+    const grouped = { ...access, columnGroups: { [group]: 'edit' } }
+    expect((await alice.req(url, { method: 'PUT', body: grouped })).data).toEqual(grouped)
+    expect((await bob.req<BoardDetail>(`/api/boards/${id}`)).data.myAccess).toEqual(grouped)
+    expect((await bob.req(`/api/boards/${id}/cards`, { method: 'POST', body: { columnId: progress!.id, title: 'Grouped' } })).status).toBe(200)
+
     expect((await alice.req(url, { method: 'DELETE' })).status).toBe(204)
     const after = (await bob.req<BoardDetail>(`/api/boards/${id}`)).data
     expect(after.myAccess).toBeNull()
-    expect(after.cards).toHaveLength(3)
+    expect(after.cards).toHaveLength(4)
   })
   it('owners give several members the same limits through an access group', async () => {
     const id = (await alice.req<{ id: string }>('/api/boards', { method: 'POST', body: { name: 'Access groups', template: 'scrum' } })).data.id

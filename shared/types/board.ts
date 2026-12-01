@@ -40,12 +40,14 @@ export type BoardAccess = 'none' | 'read' | 'edit'
  */
 export interface MemberAccess {
   defaultAccess: BoardAccess
-  /** Column id → access. */
+  /** Column id → access; wins over the column's column tags. */
   columns: Record<string, BoardAccess>
   /** Card id → access; wins over the card's tags and column. */
   cards: Record<string, BoardAccess>
   /** Card tag id → access; the most generous of a card's tags wins over its column. */
   tags: Record<string, BoardAccess>
+  /** Column tag (column group) id → access; a column without its own entry follows the most generous of its column tags. */
+  columnGroups: Record<string, BoardAccess>
   /** The access group these limits come from (see AccessGroup); absent or null = the member's own. */
   groupId?: string | null
 }

@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import type { AccessGroup, Card, Column, Member, MemberAccess, Tag } from '#shared/types/board'
+import type { AccessGroup, Card, Column, ColumnGroup, Member, MemberAccess, Tag } from '#shared/types/board'
 
-// Owner dialog limiting a non-owner to columns, card tags and cards: either through an access
+// Owner dialog limiting a non-owner to column tags, columns, card tags and cards: either through an access
 // group (the group's limits, AccessGroupsModal) or with the member's own default
-// access plus per-column, per-card-tag and per-card overrides. The server enforces it (RLS).
+// access plus per-column-tag, per-column, per-card-tag and per-card overrides. The server enforces it (RLS).
 const props = defineProps<{
   member: Member
   columns: Column[]
   cards: Card[]
   tags?: Tag[]
+  columnGroups?: ColumnGroup[]
   /** Current limits; null = not limited. */
   access: MemberAccess | null
   groups?: AccessGroup[]
@@ -19,7 +20,7 @@ const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
 
 const OWN = 'own'
-const draft = ref<MemberAccess>({ defaultAccess: 'none', columns: {}, cards: {}, tags: {} })
+const draft = ref<MemberAccess>({ defaultAccess: 'none', columns: {}, cards: {}, tags: {}, columnGroups: {} })
 const groupChoice = ref<string>(OWN)
 
 const isViewer = computed(() => readOnlyRole(props.member.role))
@@ -34,6 +35,7 @@ function ownStart(): MemberAccess {
     columns: Object.fromEntries(Object.entries(a?.columns ?? {}).filter(([id]) => props.columns.some(c => c.id === id))),
     cards: Object.fromEntries(Object.entries(a?.cards ?? {}).filter(([id]) => props.cards.some(c => c.id === id))),
     tags: Object.fromEntries(Object.entries(a?.tags ?? {}).filter(([id]) => (props.tags ?? []).some(tag => tag.id === id))),
+    columnGroups: Object.fromEntries(Object.entries(a?.columnGroups ?? {}).filter(([id]) => (props.columnGroups ?? []).some(g => g.id === id))),
   }
 }
 
@@ -71,7 +73,7 @@ function save() {
           <USelect v-model="groupChoice" :items="groupItems" class="w-full" />
         </UFormField>
 
-        <MemberAccessEditor v-model="shown" :columns="props.columns" :cards="props.cards" :tags="props.tags" :read-only="isViewer && !pickedGroup" :disabled="!!pickedGroup" />
+        <MemberAccessEditor v-model="shown" :columns="props.columns" :cards="props.cards" :tags="props.tags" :column-groups="props.columnGroups" :read-only="isViewer && !pickedGroup" :disabled="!!pickedGroup" />
 
         <div class="flex justify-between gap-2">
           <UButton

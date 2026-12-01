@@ -194,13 +194,13 @@ export async function useBoard(id: string, opts: UseBoardOptions = {}) {
   const writable = computed(() => !archived.value && !offline.value && (board.value?.role === 'owner' || board.value?.role === 'editor'))
   const canEdit = computed(() => writable.value && !limited.value)
   const canEditCard = (card: { id: string, columnId: string }) =>
-    writable.value && cardAccess(board.value?.myAccess, board.value?.role, card) === 'edit'
+    writable.value && cardAccess(board.value?.myAccess, board.value?.role, card, board.value?.columnGroups) === 'edit'
   const canAddToColumn = (columnId: string) =>
-    writable.value && columnAccess(board.value?.myAccess, board.value?.role, columnId) === 'edit'
+    writable.value && columnAccess(board.value?.myAccess, board.value?.role, columnId, board.value?.columnGroups) === 'edit'
   // Comments and time entries: whoever edits the card, and commenters on cards they can read.
   const canCommentOn = (card: { id: string, columnId: string }) => {
     if (archived.value || offline.value || !board.value?.role) return false
-    const access = cardAccess(board.value.myAccess, board.value.role, card)
+    const access = cardAccess(board.value.myAccess, board.value.role, card, board.value.columnGroups)
     return access === 'edit' || (access === 'read' && board.value.role === 'commenter')
   }
   const isOwner = computed(() => !offline.value && board.value?.role === 'owner')

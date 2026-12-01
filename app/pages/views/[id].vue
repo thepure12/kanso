@@ -260,7 +260,7 @@ const noSelection = new Set<string>()
 const offline = useOffline()
 const canAddTo = (board: BoardDetail, columnId: string) =>
   !offline.value && !board.archivedAt && (board.role === 'owner' || board.role === 'editor')
-  && columnAccess(board.myAccess, board.role, columnId) === 'edit'
+  && columnAccess(board.myAccess, board.role, columnId, board.columnGroups) === 'edit'
 async function addCard(boardId: string, columnId: string, title: string, openIt: boolean) {
   try {
     // Column rules run on the server; the reload shows their result.
@@ -275,7 +275,7 @@ async function addCard(boardId: string, columnId: string, title: string, openIt:
 // useBoard.canEditCard). The server decides (RLS); a failure reloads the board.
 const canEditCard = (board: BoardDetail, card: Card) =>
   !offline.value && !board.archivedAt && (board.role === 'owner' || board.role === 'editor')
-  && cardAccess(board.myAccess, board.role, card) === 'edit'
+  && cardAccess(board.myAccess, board.role, card, board.columnGroups) === 'edit'
 
 // Undo through a toast, like the board page (no keyboard shortcut here).
 let undoToastId: string | number | undefined

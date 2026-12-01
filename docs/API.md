@@ -181,11 +181,13 @@ more tokens. A bot token is always limited to the bot's board and works like any
 on `/api/mcp`: the agent acts as the bot (activity shows its name), within the bot's role and the token's scopes.
 
 Owners can also limit a bot to some columns and cards, like any other member: `PUT /api/boards/:id/members/:botId/access
-{defaultAccess, columns, cards, tags}` (`DELETE` lifts it; in the UI the shield button in the Bots or Members panel). A
+{defaultAccess, columns, cards, tags, columnGroups}` (`DELETE` lifts it; in the UI the shield button in the Bots or Members panel). A
 limited bot sees only the columns and cards it may read and changes only those it may edit, through the API and MCP.
 `tags` maps card tag ids to an access level: a card with such a tag follows the most generous of its tags instead of its
 column (a card entry still wins), e.g. an agent bot that only works on cards tagged *Agent*. A limited member or bot
 cannot remove the tag that lets them edit a card, nor add a tag whose entry for them is not `edit` (403).
+`columnGroups` maps column tag (column group) ids to an access level: a column without its own entry in `columns`
+follows the most generous of its column tags instead of `defaultAccess`, for its cards, new cards and moves alike.
 
 ```bash
 # As a board owner in the browser session; then hand $TOKEN to the agent
