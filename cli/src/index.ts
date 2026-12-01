@@ -44,10 +44,10 @@ function ask(question: string): Promise<string | null> {
   })
 }
 
-/** Runs a program (systemctl, loginctl) without a shell; code null when it cannot be started. */
+/** Runs a program (systemctl, launchctl, schtasks, ...) without a shell; code null when it cannot be started. */
 function runProgram(file: string, args: string[]): Promise<ProgramResult> {
   return new Promise((done) => {
-    execFile(file, args, { encoding: 'utf8', timeout: 60_000 }, (err, stdout, stderr) => {
+    execFile(file, args, { encoding: 'utf8', timeout: 60_000, windowsHide: true }, (err, stdout, stderr) => {
       const code = (err as NodeJS.ErrnoException | null)?.code
       if (typeof code === 'string') done({ code: null, stdout: '', stderr: err!.message })
       else done({ code: err ? (typeof code === 'number' ? code : 1) : 0, stdout, stderr })
@@ -84,6 +84,8 @@ process.exitCode = await run(process.argv.slice(2), {
   signal: stop.signal,
   self: { node: process.execPath, script: resolve(process.argv[1] ?? ''), cwd: process.cwd() },
   runProgram,
+  platform: process.platform,
+  uid: process.getuid?.(),
 }).catch((err: unknown) => {
   process.stderr.write(`kanso: unexpected error: ${(err as Error)?.stack ?? err}\n`)
   return 1

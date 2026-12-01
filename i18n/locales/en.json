@@ -2285,7 +2285,7 @@
     "loginHelp": "Paste a token of {bot} when asked (create one under Bots, board menu).",
     "loginWithToken": "This holds the new token: run it once and do not share it.",
     "installTitle": "3. Install the agent",
-    "installHelp": "Writes a systemd user service and starts it. Run it again to change the agent; kanso agent uninstall removes it.",
+    "installHelp": "Sets up a service that starts at login (systemd on Linux, launchd on macOS, Task Scheduler on Windows) and starts it. Run it again to change the agent; kanso agent uninstall removes it.",
     "problems": {
       "profile": "Login profile: letters, digits, “_”, “-” and “.” only.",
       "name": "Service name: up to 40 letters, digits, “_” and “-”, starting with a letter or digit.",

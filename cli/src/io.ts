@@ -14,10 +14,14 @@ export interface Io {
   fetch: typeof globalThis.fetch
   /** Aborted on SIGINT/SIGTERM: long-running commands (`kanso agent run`) stop then. */
   signal?: AbortSignal
-  /** The running CLI (`kanso agent install` writes these into the systemd unit). */
+  /** The running CLI (`kanso agent install` writes these into the service definition). */
   self?: { node: string, script: string, cwd: string }
-  /** Runs a program without a shell (systemctl, loginctl); `code` is null when it could not be started. */
+  /** Runs a program without a shell (systemctl, launchctl, schtasks, ...); `code` is null when it could not be started. */
   runProgram?: (file: string, args: string[]) => Promise<ProgramResult>
+  /** The system `kanso agent install` sets the service up for (default: process.platform). */
+  platform?: NodeJS.Platform
+  /** The user id (launchd's gui/<uid> domain). */
+  uid?: number
 }
 
 export interface ProgramResult {

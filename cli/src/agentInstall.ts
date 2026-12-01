@@ -1,15 +1,8 @@
-import { access, constants, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path'
+import { access, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { delimiter, dirname, isAbsolute, resolve } from 'node:path'
 import { CliError, UsageError } from './io.ts'
 
-/** `kanso agent install` / `uninstall`: a systemd user unit that runs `kanso agent run`. */
-
-export interface AgentUnitPaths {
-  /** systemd unit name, e.g. kanso-agent-triage.service */
-  unit: string
-  unitPath: string
-  envPath: string
-}
+/** Helpers of `kanso agent install` / `uninstall` shared by the service hosts (`services/`). */
 
 /** The agent's name (--name): letters, digits, "_" and "-"; none = the plain kanso-agent unit. */
 export function checkAgentName(name: string | undefined): string | undefined {
@@ -18,86 +11,39 @@ export function checkAgentName(name: string | undefined): string | undefined {
   return name
 }
 
-/** Where the unit and its environment file go: $XDG_CONFIG_HOME (else ~/.config)/systemd/user and /kanso. */
-export function agentUnitPaths(name: string | undefined, env: Record<string, string | undefined>, home: string): AgentUnitPaths {
-  const base = env.XDG_CONFIG_HOME || join(home, '.config')
-  const suffix = name ? `-${name}` : ''
-  const unit = `kanso-agent${suffix}.service`
-  return { unit, unitPath: join(base, 'systemd', 'user', unit), envPath: join(base, 'kanso', `agent${suffix}.env`) }
-}
-
-/**
- * One argument for ExecStart=: plain when safe, else double-quoted with C escapes. systemd
- * expands %-specifiers and $VARIABLES there, so % and $ are doubled either way.
- */
-export function systemdArg(arg: string): string {
-  const escaped = arg.replace(/%/g, '%%').replace(/\$/g, '$$$$')
-  if (/^[\w@+=:,./-]+$/.test(arg)) return escaped
-  return `"${escaped.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t')}"`
-}
-
-/** A value for Environment="KEY=value": quoted with C escapes, % doubled (no $ expansion there). */
-function systemdEnv(key: string, value: string): string {
-  return `Environment="${`${key}=${value}`.replace(/%/g, '%%').replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
-}
-
-/** A path for WorkingDirectory= / EnvironmentFile= (no quoting there, only specifiers). */
-function systemdPath(path: string): string {
-  if (/[\n\r]/.test(path)) throw new UsageError(`Unusable path "${path}".`)
-  return path.replace(/%/g, '%%')
-}
-
 /** PATH for the unit: node's and claude's directories first, then the absolute entries of the current PATH. */
 export function unitPath(dirs: string[], current: string | undefined): string {
   const all = [...dirs, ...(current ?? '').split(delimiter)].filter(d => d && isAbsolute(d))
   return [...new Set(all)].join(delimiter)
 }
 
-export interface UnitSpec {
-  name: string | undefined
-  envPath: string
-  workdir: string
-  node: string
-  script: string
-  /** Arguments after `agent run`. */
-  runArgs: string[]
-  path: string
-  /** Extra Environment= lines (KANSO_CLAUDE_BIN). */
-  env: Record<string, string>
-  /** Comment lines naming the boards and columns (the arguments carry ids). */
-  notes: string[]
+/**
+ * The environment file: KANSO_URL, KANSO_TOKEN (and extra entries), single-quoted. systemd reads it without
+ * expanding anything; `agent run --env-file` reads the same lines. `backslashes`: allowed (Windows paths) when
+ * only kanso reads the file.
+ */
+export function envFile(url: string, token: string, extra: Record<string, string> = {}, backslashes = false): string {
+  const entries = { KANSO_URL: url, KANSO_TOKEN: token, ...extra }
+  for (const v of Object.values(entries)) {
+    if (/['\n\r]/.test(v) || (!backslashes && v.includes('\\'))) throw new CliError('The site URL, token or a path contains characters the environment file cannot hold.')
+  }
+  return `# kanso agent: the site and token the agent uses. Keep this file private.\n${Object.entries(entries).map(([k, v]) => `${k}='${v}'\n`).join('')}`
 }
 
-export function unitFile(spec: UnitSpec): string {
-  const exec = [spec.node, spec.script, 'agent', 'run', ...spec.runArgs].map(systemdArg).join(' ')
-  const name = spec.name ? ` --name ${spec.name}` : ''
-  return `# Written by "kanso agent install${name}". Run it again to change the agent,
-# "kanso agent uninstall${name}" to remove it.
-${spec.notes.map(n => `# ${n.replace(/[\r\n]+/g, ' ')}\n`).join('')}
-[Unit]
-Description=kanso agent run${spec.name ? ` (${spec.name})` : ''}
-After=network-online.target
+/** Keys `agent run --env-file` takes from the file. */
+const envFileKeys = new Set(['KANSO_URL', 'KANSO_TOKEN', 'KANSO_CLAUDE_BIN'])
 
-[Service]
-EnvironmentFile=${systemdPath(spec.envPath)}
-${[['PATH', spec.path] as const, ...Object.entries(spec.env)].map(([k, v]) => systemdEnv(k, v)).join('\n')}
-WorkingDirectory=${systemdPath(spec.workdir)}
-ExecStart=${exec}
-Restart=on-failure
-RestartSec=30
-# The runner sends its runs SIGTERM first and waits for them.
-KillMode=mixed
-TimeoutStopSec=120
-
-[Install]
-WantedBy=default.target
-`
-}
-
-/** The environment file: URL and token, single-quoted (systemd reads it without expanding anything). */
-export function envFile(url: string, token: string): string {
-  for (const v of [url, token]) if (/['\n\r\\]/.test(v)) throw new CliError('The site URL or token contains characters the environment file cannot hold.')
-  return `# kanso agent: the site and token the agent uses. Keep this file private (mode 600).\nKANSO_URL='${url}'\nKANSO_TOKEN='${token}'\n`
+/** Reads an environment file written by envFile: KEY='value' or KEY=value lines, # comments. */
+export function parseEnvFile(text: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line || line.startsWith('#')) continue
+    const m = /^([A-Z_][A-Z0-9_]*)=(?:'([^']*)'|"([^"]*)"|(\S*))$/.exec(line)
+    if (!m) throw new CliError(`Unreadable line in the environment file: ${line.slice(0, 40)}`)
+    if (envFileKeys.has(m[1]!)) out[m[1]!] = m[2] ?? m[3] ?? m[4] ?? ''
+  }
+  return out
 }
 
 /** kb_abcd… : enough to recognise the token in --dry-run output, never the token. */
@@ -106,7 +52,7 @@ export function maskToken(token: string): string {
 }
 
 /** Writes a file through a temp file in the same directory (dir created with `dirMode`). */
-export async function writeFileAtomic(path: string, text: string, mode: number, dirMode = 0o755): Promise<void> {
+export async function writeFileAtomic(path: string, text: string | Uint8Array, mode: number, dirMode = 0o755): Promise<void> {
   await mkdir(dirname(path), { recursive: true, mode: dirMode })
   const tmp = `${path}.${process.pid}.tmp`
   try {
@@ -124,15 +70,6 @@ export async function checkWorkdir(dir: string, cwd: string): Promise<string> {
   const s = await stat(abs).catch(() => null)
   if (!s?.isDirectory()) throw new UsageError(`--workdir ${dir}: no such directory.`)
   return abs
-}
-
-/** The absolute path of a program: as given when it has a slash, else the first executable match on PATH. */
-export async function findProgram(program: string, path: string | undefined, cwd: string): Promise<string | null> {
-  const candidates = program.includes('/') ? [resolve(cwd, program)] : (path ?? '').split(delimiter).filter(isAbsolute).map(d => join(d, program))
-  for (const c of candidates) {
-    if (await access(c, constants.X_OK).then(() => true, () => false)) return c
-  }
-  return null
 }
 
 export function fileExists(path: string): Promise<boolean> {

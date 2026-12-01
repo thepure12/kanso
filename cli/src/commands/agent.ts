@@ -1,12 +1,14 @@
 import { execFile, spawn } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createWriteStream } from 'node:fs'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import type { BoardDetail } from '../../../shared/types/board.ts'
 import { AGENT_CLIENT_ID, type AgentDeps, type AgentOptions, type CardContext, type ExecResult, runAgent } from '../agent.ts'
-import {
-  agentUnitPaths, checkAgentName, checkWorkdir, envFile, fileExists, findProgram, maskToken, unitFile, unitPath, writeFileAtomic,
-} from '../agentInstall.ts'
+import { checkAgentName, checkWorkdir, fileExists, maskToken, parseEnvFile, unitPath, writeFileAtomic } from '../agentInstall.ts'
+import { claudeCommand, findProgram, killTree, type Platform, shellCommand } from '../processes.ts'
+import { commandText, hostFor, type ServiceCommand } from '../services/index.ts'
+import { rotateLog } from '../services/logFile.ts'
 import {
   type CardWorktree, claudeArgs, downloadAttachments, type Git, localDate, prepareWorktree, timeEntry, workSection,
 } from '../claudeWork.ts'
@@ -14,7 +16,7 @@ import { agentWizard, installCommand, wizardUsable } from '../agentWizard.ts'
 import { parseCommandArgs } from '../args.ts'
 import { type Client, createClient } from '../client.ts'
 import { type Credentials, loadConfig, profileName, resolveCredentials } from '../config.ts'
-import { CliError, UsageError } from '../io.ts'
+import { CliError, type Io, UsageError } from '../io.ts'
 import { json } from '../output.ts'
 import { loadBoard } from '../resolve.ts'
 import type { Command, Context } from './types.ts'
@@ -73,13 +75,16 @@ export const agent: Command = {
   usage: `agent run (--board <ids|names> [--columns <ids|titles>] [--activity <kinds>] | --notifications) (--cmd "<command>" | --claude) [options]
        kanso agent install [--name <name>] [--workdir <dir>] [--dry-run] <agent run options>
        kanso agent setup     (asks for everything; also "kanso agent install" without options)
-       kanso agent uninstall [--name <name>]`,
+       kanso agent uninstall [--name <name>]
+       kanso agent ls
+       kanso agent status|start|stop|restart [--name <name>]
+       kanso agent logs [--name <name>] [--lines <n>]`,
   options: {
     board: { type: 'string', value: '<ids|names>', description: 'Boards to follow (ids or names), comma-separated. Alone: follow the board\'s agent rules for this bot token' },
     columns: { type: 'string', value: '<ids|titles>', description: 'Only cards (now) in these columns; ids or titles, comma-separated. Default kinds then: created,moved' },
     activity: { type: 'string', value: '<kinds>', description: 'Activity kinds that start a run (created, moved, commented, assigned, tagged, ...)' },
     notifications: { type: 'boolean', description: 'Run for unread notifications (mentions, assignments, ...) and mark them read afterwards' },
-    cmd: { type: 'string', value: '<command>', description: 'Shell command (sh -c) per event: KANSO_* variables, card JSON on stdin' },
+    cmd: { type: 'string', value: '<command>', description: 'Shell command (sh -c; Windows: cmd.exe /c) per event: KANSO_* variables, card JSON on stdin' },
     claude: { type: 'boolean', description: 'Run "claude -p" with this site\'s MCP server and a prompt built from the card' },
     prompt: { type: 'string', value: '<text>', description: 'With --claude: instructions instead of the default ("do what the card asks, then comment"); agent rules bring their own' },
     'permission-mode': { type: 'string', value: '<mode>', description: 'With --claude: claude\'s --permission-mode (e.g. auto, acceptEdits); Claude then keeps its usual tools besides the board' },
@@ -88,16 +93,19 @@ export const agent: Command = {
     'log-time': { type: 'boolean', description: 'With --claude: log each run\'s duration as a time entry on the card' },
     concurrency: { type: 'string', value: '<n>', description: 'Runs at once, 1-32 (default 1); never two on the same card' },
     comment: { type: 'string', value: '<when>', description: 'Comment the exit status on the card: never (default), failure, always (agent rules set their own)' },
-    timeout: { type: 'string', value: '<minutes>', description: 'Stop a run after this long (SIGTERM, then SIGKILL after 10 s)' },
+    timeout: { type: 'string', value: '<minutes>', description: 'Stop a run after this long (SIGTERM, then SIGKILL after 10 s; Windows: taskkill /T /F)' },
     settle: { type: 'string', value: '<seconds>', description: 'Start a run only once the card has not changed for this long (0-3600); every change restarts the wait. Agent rules: the rule\'s own value wins; default 60 for created/moved/tagged, 0 for assigned/mentioned. Else default 0' },
-    name: { type: 'string', value: '<name>', description: 'install/uninstall: the agent\'s name, for several agents (unit kanso-agent-<name>.service)' },
+    'env-file': { type: 'string', value: '<file>', description: 'run: read KANSO_URL and KANSO_TOKEN (and KANSO_CLAUDE_BIN) from this file (KEY=\'value\' lines); the macOS and Windows services use it' },
+    'log-file': { type: 'string', value: '<file>', description: 'run: append the runner\'s and the runs\' output to this file (moved to <file>.1 past 10 MB at start); the Windows service uses it' },
+    name: { type: 'string', value: '<name>', description: 'install/uninstall/status/start/stop/restart/logs: the agent\'s name, for several agents (e.g. unit kanso-agent-<name>.service)' },
     workdir: { type: 'string', value: '<dir>', description: 'install: working directory of the runs (default: the current directory)' },
     'dry-run': { type: 'boolean', description: 'install: print the files and commands, change nothing' },
+    lines: { type: 'string', value: '<n>', description: 'logs: how many of the last lines (default 50)' },
   },
   details: `
 Opens GET /api/events with the token and runs the command for each event until it gets SIGINT/SIGTERM, then
 waits for the runs in progress. Reconnects with backoff (1 s doubling to 60 s); stops on 401/403/404 or a board
-the token cannot see, so systemd's Restart= decides what happens next.
+the token cannot see, so the service manager's restart setting decides what happens next.
 
 Each run gets KANSO_URL, KANSO_TOKEN, KANSO_BOARD_ID, KANSO_CARD_ID, KANSO_CARD_URL, KANSO_EVENT (activity kind),
 KANSO_EVENT_SOURCE (activity|notification), KANSO_ACTIVITY_ID, KANSO_NOTIFICATION_ID (notifications), and the
@@ -117,10 +125,16 @@ else 60 s for card_created, card_moved and tag_added and 0 for assigned and ment
 --settle, default 0. Text typed in an open card dialog but not saved yet does not count as a change.
 
 Install: "kanso agent install" takes the same options as "agent run", checks them and the token, then
-writes a systemd user unit (~/.config/systemd/user/kanso-agent[-<name>].service) and its environment file
-with the site and token (~/.config/kanso/agent[-<name>].env, mode 600), and enables and (re)starts it. Boards
-and columns are stored as ids. Run it again to change the agent; "kanso agent uninstall" removes it. For the
-agent to run while you are logged out: loginctl enable-linger.
+writes an environment file with the site and token (~/.config/kanso/agent[-<name>].env, only you may read it)
+and a service that starts at login and restarts after a failure, and (re)starts it:
+  Linux    systemd user unit ~/.config/systemd/user/kanso-agent[-<name>].service (log: journalctl). For the
+           agent to run while you are logged out: loginctl enable-linger.
+  macOS    launchd LaunchAgent ~/Library/LaunchAgents/org.kanso.agent[-<name>].plist (log:
+           ~/Library/Logs/kanso/agent[-<name>].log).
+  Windows  Task Scheduler task kanso-agent[-<name>] at logon, no admin rights (definition
+           ~/.config/kanso/agent[-<name>].task.xml, log %LOCALAPPDATA%\\kanso\\logs\\agent[-<name>].log).
+Boards and columns are stored as ids. Run it again to change the agent; "kanso agent uninstall" removes it.
+"kanso agent ls" lists the installed agents, "status", "start", "stop", "restart" and "logs" take --name.
 
 Setup: "kanso agent setup" (or "kanso agent install" without options, on a terminal) asks for the site and
 token, boards, trigger, what runs and the limits, prints the equivalent "kanso agent install ..." command for
@@ -133,10 +147,15 @@ Examples:
   kanso agent run --notifications --cmd './handle-card.sh' --concurrency 2`,
   async run(ctx) {
     const sub = ctx.positionals[0]
-    if (ctx.positionals.length !== 1 || !sub || !['run', 'install', 'uninstall', 'setup'].includes(sub)) {
-      throw new UsageError('Usage: kanso agent run|install|uninstall|setup [options]. See kanso agent --help.')
+    if (ctx.positionals.length !== 1 || !sub || !['run', 'install', 'uninstall', 'setup', ...manageCommands].includes(sub)) {
+      throw new UsageError('Usage: kanso agent run|install|uninstall|setup|ls|status|start|stop|restart|logs [options]. See kanso agent --help.')
     }
     if (sub === 'uninstall') return uninstallAgent(ctx)
+    if ((manageCommands as readonly string[]).includes(sub)) return manageAgent(ctx, sub as ManageCommand)
+    for (const k of manageOnly) if (ctx.values[k] !== undefined) throw new UsageError(`--${k} goes with kanso agent logs.`)
+    if (sub !== 'run') {
+      for (const k of runOnly) if (ctx.values[k] !== undefined) throw new UsageError(`--${k} goes with kanso agent run (install sets it up itself).`)
+    }
     const noOptions = Object.keys(agent.options!).every(k => ctx.values[k] === undefined)
     if (sub === 'setup' || (sub === 'install' && noOptions)) {
       if (sub === 'setup' && !noOptions) throw new UsageError('kanso agent setup asks for everything; give the options to kanso agent install instead.')
@@ -144,9 +163,27 @@ Examples:
     }
     if (sub === 'run') {
       for (const k of installOnly) if (ctx.values[k] !== undefined) throw new UsageError(`--${k} goes with kanso agent install.`)
+      if (typeof ctx.values['env-file'] === 'string') ctx = await withEnvFile(ctx, ctx.values['env-file'])
     }
+    if (sub === 'install') return installAgent(ctx, await prepareRun(ctx))
+    const logFile = typeof ctx.values['log-file'] === 'string' ? resolve(ctx.io.self?.cwd ?? process.cwd(), ctx.values['log-file']) : null
+    const sink = logFile ? await openLog(logFile) : null
+    if (sink) ctx = { ...ctx, io: { ...ctx.io, stdout: sink.write, stderr: sink.write } }
+    try {
+      await runCommand(ctx, logFile !== null)
+    } catch (err) {
+      // The file is the only log of a Windows task: the reason it stopped goes there too.
+      sink?.write(`${new Date().toISOString()} kanso agent: error: ${(err as Error).message}\n`)
+      throw err
+    } finally {
+      await sink?.close()
+    }
+  },
+}
+
+/** `kanso agent run` itself (the options checked, the log file open). */
+async function runCommand(ctx: Context, timestamps: boolean): Promise<void> {
     const prepared = await prepareRun(ctx)
-    if (sub === 'install') return installAgent(ctx, prepared)
     const {
       creds, client, boards, boardIds, columnIds, activity, notifications, rulesMode, rulesFor, cmd, concurrency, comment, timeoutMs,
       settle, worktree, setup, permissionMode, logTime,
@@ -155,8 +192,11 @@ Examples:
 
     const log = (message: string, fields: Record<string, unknown> = {}) => {
       if (ctx.json) ctx.io.stdout(`${JSON.stringify({ at: new Date().toISOString(), message, ...fields })}\n`)
-      else ctx.io.stderr(`kanso agent: ${message}\n`)
+      else ctx.io.stderr(`${timestamps ? `${new Date().toISOString()} ` : ''}kanso agent: ${message}\n`)
     }
+    const platform = ctx.io.platform ?? process.platform
+    const output = { out: ctx.io.stdout, err: ctx.io.stderr }
+    const shell = (command: string, env: Record<string, string | undefined>) => shellCommand(command, platform, env)
 
     const signal = ctx.io.signal ?? new AbortController().signal
     let mcpDir: string | null = null
@@ -168,7 +208,9 @@ Examples:
         mcpDir = tmp
         const mcpConfig = join(tmp, 'mcp.json')
         await writeFile(mcpConfig, JSON.stringify({ mcpServers: { kanso: { type: 'http', url: `${creds.url}/api/mcp`, headers: { Authorization: `Bearer ${creds.token}` } } } }), { mode: 0o600 })
-        const bin = ctx.io.env.KANSO_CLAUDE_BIN || 'claude'
+        const bin = await claudeCommand(ctx.io.env.KANSO_CLAUDE_BIN || 'claude', {
+          platform, env: ctx.io.env, cwd: ctx.io.self?.cwd ?? process.cwd(), node: ctx.io.self?.node ?? process.execPath,
+        }).catch((err: Error) => { throw new CliError(err.message) })
         const prompt = typeof v.prompt === 'string' ? v.prompt : undefined
         const getBytes = async (path: string) => {
           const res = await ctx.io.fetch(creds.url + path, { headers: { 'authorization': `Bearer ${creds.token}`, 'x-client-id': AGENT_CLIENT_ID } })
@@ -192,14 +234,14 @@ Examples:
             }
             const runEnv = { ...ctx.io.env, ...env, ...(wt && { KANSO_WORKTREE: wt.dir, KANSO_BRANCH: wt.branch }) }
             const cwd = wt?.dir
-            const prepared = setup ? await execCommand('/bin/sh', ['-c', setup], runEnv, '', left(), signal, cwd) : null
+            const prepared = setup ? await execCommand(shell(setup, runEnv), runEnv, '', left(), signal, output, platform, cwd) : null
             if (prepared && (prepared.code !== 0 || prepared.timedOut)) {
               result = { ...prepared, error: `--setup failed (${prepared.timedOut ? 'timed out' : `exit ${prepared.code ?? prepared.signal}`}); Claude did not run.` }
             } else {
               const files = await downloadAttachments(context.detail.attachments ?? [], join(tmp, 'attachments', job.cardId), getBytes,
                 (a, err) => log(`could not download attachment "${a.name}" (${a.id}) of card ${job.cardId}: ${err.message}`, { card: job.cardId }))
               const args = claudeArgs(claudePrompt(context, prompt, workSection(wt, files)), mcpConfig, permissionMode)
-              result = await execCommand(bin, args, runEnv, stdin, left(), signal, cwd)
+              result = await execCommand({ file: bin.file, args: [...bin.args, ...args], verbatim: false }, runEnv, stdin, left(), signal, output, platform, cwd)
             }
           } catch (err) {
             result = { code: 1, signal: null, timedOut: false, error: (err as Error).message }
@@ -212,7 +254,10 @@ Examples:
           return result
         }
       } else {
-        exec = (_job, env, stdin) => execCommand('/bin/sh', ['-c', cmd], { ...ctx.io.env, ...env }, stdin, timeoutMs, signal)
+        exec = (_job, env, stdin) => {
+          const runEnv = { ...ctx.io.env, ...env }
+          return execCommand(shell(cmd, runEnv), runEnv, stdin, timeoutMs, signal, output, platform)
+        }
       }
 
       const options: AgentOptions = {
@@ -244,11 +289,41 @@ Examples:
     } finally {
       if (mcpDir) await rm(mcpDir, { recursive: true, force: true })
     }
-  },
 }
 
 /** Options only `kanso agent install` / `uninstall` take. */
 const installOnly = ['name', 'workdir', 'dry-run'] as const
+
+/** Options only `kanso agent run` takes (install adds them to the macOS and Windows services). */
+const runOnly = ['env-file', 'log-file'] as const
+
+/** Options only the manage commands take (besides --name). */
+const manageOnly = ['lines'] as const
+
+const manageCommands = ['ls', 'status', 'start', 'stop', 'restart', 'logs'] as const
+type ManageCommand = typeof manageCommands[number]
+
+/** `--env-file`: KANSO_URL / KANSO_TOKEN / KANSO_CLAUDE_BIN from the file, over the environment. */
+async function withEnvFile(ctx: Context, file: string): Promise<Context> {
+  const path = resolve(ctx.io.self?.cwd ?? process.cwd(), file)
+  const text = await readFile(path, 'utf8').catch((err: Error) => { throw new CliError(`--env-file: cannot read ${path}: ${err.message}`) })
+  return { ...ctx, io: { ...ctx.io, env: { ...ctx.io.env, ...parseEnvFile(text) } } }
+}
+
+/** `--log-file`: an append stream (moved aside past 10 MB first). */
+async function openLog(path: string): Promise<{ write: (text: string) => void, close: () => Promise<void> }> {
+  await mkdir(dirname(path), { recursive: true })
+  await rotateLog(path)
+  const stream = createWriteStream(path, { flags: 'a' })
+  await new Promise<void>((ok, fail) => {
+    stream.once('open', () => ok())
+    stream.once('error', (err: Error) => fail(new CliError(`--log-file: cannot open ${path}: ${err.message}`)))
+  })
+  return {
+    write: (text: string) => { stream.write(text) },
+    close: () => new Promise<void>(done => stream.end(done)),
+  }
+}
 
 /** Options that only go with --claude. */
 const claudeOnly = ['prompt', 'permission-mode', 'worktree', 'setup', 'log-time'] as const
@@ -370,21 +445,31 @@ function needProgramRunner(ctx: Context) {
   return { self, runProgram }
 }
 
+/** Runs service commands in order; the first required one that fails stops with its output. */
+async function runCommands(run: NonNullable<Io['runProgram']>, commands: ServiceCommand[]): Promise<void> {
+  for (const c of commands) {
+    const r = await run(c.file, c.args)
+    if (r.code !== 0 && !c.optional) throw new CliError(`${commandText(c)} failed: ${(r.stderr || r.stdout || `${c.file} not found`).trim()}`)
+  }
+}
+
 async function installAgent(ctx: Context, p: PreparedRun): Promise<void> {
   const { self, runProgram } = needProgramRunner(ctx)
   const v = ctx.values
   const name = checkAgentName(v.name as string | undefined)
   const dryRun = v['dry-run'] === true
   const env = ctx.io.env
+  const platform: Platform = ctx.io.platform ?? process.platform
+  const host = hostFor(ctx.io)
   if (/\.[cm]?ts$/.test(self.script)) throw new CliError(`Install from the built CLI (kanso.mjs), not ${self.script}.`)
   const workdir = await checkWorkdir(typeof v.workdir === 'string' ? v.workdir : self.cwd, self.cwd)
-  const paths = agentUnitPaths(name, env, ctx.io.home)
+  const paths = host.paths(name)
 
   const dirs = [dirname(self.node)]
   const extraEnv: Record<string, string> = {}
   if (!p.cmd) {
     const bin = env.KANSO_CLAUDE_BIN || 'claude'
-    const found = await findProgram(bin, env.PATH, self.cwd)
+    const found = await findProgram(bin, env.PATH ?? env.Path, self.cwd, platform, env.PATHEXT)
     if (!found) throw new CliError(`${bin} was not found on PATH; install Claude Code (and log in) first, or set KANSO_CLAUDE_BIN.`)
     dirs.push(dirname(found))
     if (env.KANSO_CLAUDE_BIN) extraEnv.KANSO_CLAUDE_BIN = found
@@ -395,66 +480,56 @@ async function installAgent(ctx: Context, p: PreparedRun): Promise<void> {
     ...p.boards.map(b => `Board ${b.id}: ${b.name}`),
     ...p.columnIds.map(id => `Column ${id}: ${p.boards.flatMap(b => b.columns).find(c => c.id === id)?.title ?? ''}`),
   ]
-  const unit = unitFile({
-    name, envPath: paths.envPath, workdir, node: self.node, script: self.script, runArgs: runArgsFor(p, v),
-    path: unitPath(dirs, env.PATH), env: extraEnv, notes,
-  })
-  const envText = envFile(p.creds.url, p.creds.token)
-  const short = paths.unit.replace(/\.service$/, '')
+  const files = host.files({
+    name, workdir, node: self.node, script: self.script, runArgs: runArgsFor(p, v),
+    path: unitPath(dirs, env.PATH), env: extraEnv, notes, url: p.creds.url, token: p.creds.token,
+  }, paths)
+  const commands = host.install(paths)
   const nameOpt = name ? ` --name ${name}` : ''
-  const commands = [
-    'systemctl --user daemon-reload',
-    `systemctl --user enable ${paths.unit}`,
-    `systemctl --user restart ${paths.unit}`,
-  ]
-  const user = env.USER || env.LOGNAME || ''
   const out = (text: string) => { if (!ctx.json) ctx.io.stdout(text) }
   const warn = (text: string) => ctx.io.stderr(`kanso agent: ${text}\n`)
   if (!me.isBot) warn(`the token is ${me.name}'s own: the agent will act as you. A bot's token (board menu "Bots") is safer.`)
 
+  const shown = (f: typeof files[number]) => f.secret ? f.preview.replace(p.creds.token, maskToken(p.creds.token)) : f.preview
   const preview = () => {
-    out(`# ${paths.envPath} (mode 600)\n${envText.replace(p.creds.token, maskToken(p.creds.token))}\n# ${paths.unitPath}\n${unit}\n`)
-    out(`Then:\n${commands.map(c => `  ${c}\n`).join('')}`)
+    for (const f of files) out(`# ${f.path}${f.secret ? ' (only you may read it)' : ''}\n${shown(f)}\n`)
+    out(`Then:\n${commands.map(c => `  ${commandText(c)}\n`).join('')}`)
   }
+  const definition = files.find(f => f.path === paths.definitionPath)!
   if (dryRun) {
     preview()
-    if (ctx.json) ctx.io.stdout(json({ dryRun: true, unit: paths.unit, unitPath: paths.unitPath, envPath: paths.envPath, unitFile: unit, commands }))
+    if (ctx.json) {
+      ctx.io.stdout(json({
+        dryRun: true, manager: host.manager, unit: paths.id, unitPath: paths.definitionPath, envPath: paths.envPath, logPath: paths.logPath,
+        unitFile: definition.preview, commands: commands.map(commandText),
+      }))
+    }
     return
   }
 
-  const manager = await runProgram('systemctl', ['--user', 'show', '--property=Version'])
+  const probe = host.probe()
+  const manager = await runProgram(probe.file, probe.args)
   if (manager.code !== 0) {
     preview()
-    throw new CliError(`No systemd user manager here (${(manager.stderr || 'systemctl not found').trim()}). Nothing was written; the files above show what to set up by hand.`)
+    throw new CliError(`${host.probeError} (${(manager.stderr || `${probe.file} not found`).trim()}). Nothing was written; the files above show what to set up by hand.`)
   }
-  await writeFileAtomic(paths.envPath, envText, 0o600, 0o700)
-  out(`Wrote ${paths.envPath} (site and token, mode 600)\n`)
-  await writeFileAtomic(paths.unitPath, unit, 0o644)
-  out(`Wrote ${paths.unitPath}\n`)
-  for (const c of commands) {
-    const args = c.split(' ').slice(1)
-    const r = await runProgram('systemctl', args)
-    if (r.code !== 0) throw new CliError(`${c} failed: ${(r.stderr || r.stdout).trim()}`)
+  for (const f of files) {
+    await writeFileAtomic(f.path, f.content, f.mode, f.dirMode)
+    out(`Wrote ${f.path}${f.secret ? ' (site and token, only you may read it)' : ''}\n`)
   }
-  let linger: boolean | null = null
-  if (user) {
-    const r = await runProgram('loginctl', ['show-user', user, '--property=Linger', '--value'])
-    if (r.code === 0) linger = r.stdout.trim() === 'yes'
-  }
+  for (const d of host.dirs(paths)) await mkdir(d, { recursive: true })
+  await runCommands(runProgram, commands)
+  const after = await host.afterInstall?.(runProgram)
   if (ctx.json) {
-    ctx.io.stdout(json({ unit: paths.unit, unitPath: paths.unitPath, envPath: paths.envPath, started: true, linger }))
+    ctx.io.stdout(json({ manager: host.manager, unit: paths.id, unitPath: paths.definitionPath, envPath: paths.envPath, logPath: paths.logPath, started: true, ...after?.json }))
     return
   }
-  out(`Started ${paths.unit}; it starts again when you log in.
-Logs:    journalctl --user -u ${short} -f
-Status:  systemctl --user status ${short}
+  out(`Started ${paths.id} (${host.manager}); it starts again when you log in.
+Logs:    ${host.followHint(paths)}   (or: kanso agent logs${nameOpt})
+Status:  kanso agent status${nameOpt}
 Remove:  kanso agent uninstall${nameOpt}
 `)
-  if (linger !== true) {
-    out(`${linger === false ? 'Linger is off' : 'Linger is unknown'}: the agent stops when you log out. To run it from boot and while logged out:
-  loginctl enable-linger ${user || '$USER'}
-`)
-  }
+  if (after?.text) out(after.text)
 }
 
 /** The wizard: asks, prints the equivalent command, then installs through the same checks as the flags. */
@@ -474,52 +549,109 @@ async function setupAgent(ctx: Context): Promise<void> {
   if (result.action === 'dry-run') ctx.io.stdout(`\nTo install it: ${installCommand(result.argv)}\n`)
 }
 
+/** Only --name (and the given extra options) may come with uninstall and the manage commands. */
+function onlyName(ctx: Context, sub: string, extra: readonly string[] = []): string | undefined {
+  for (const k of Object.keys(agent.options!)) {
+    if (k !== 'name' && !extra.includes(k) && ctx.values[k] !== undefined) throw new UsageError(`kanso agent ${sub} takes only --name${extra.map(e => `, --${e}`).join('')}, not --${k}.`)
+  }
+  return checkAgentName(ctx.values.name as string | undefined)
+}
+
 async function uninstallAgent(ctx: Context): Promise<void> {
   const { runProgram } = needProgramRunner(ctx)
-  const v = ctx.values
-  for (const k of Object.keys(agent.options!)) {
-    if (k !== 'name' && v[k] !== undefined) throw new UsageError(`kanso agent uninstall takes only --name, not --${k}.`)
+  const name = onlyName(ctx, 'uninstall')
+  const host = hostFor(ctx.io)
+  const paths = host.paths(name)
+  const [hasUnit, hasEnv] = await Promise.all([fileExists(paths.definitionPath), fileExists(paths.envPath)])
+  if (!hasUnit && !hasEnv) throw new CliError(`No agent${name ? ` "${name}"` : ''} is installed (no ${paths.definitionPath}).`)
+  let stopped: { ok: boolean, error: string } | null = null
+  for (const c of host.uninstall(paths)) {
+    const r = await runProgram(c.file, c.args)
+    if (!c.optional && !stopped) stopped = { ok: r.code === 0, error: (r.stderr || r.stdout || `${c.file} not found`).trim() }
   }
-  const name = checkAgentName(v.name as string | undefined)
-  const paths = agentUnitPaths(name, ctx.io.env, ctx.io.home)
-  const [hasUnit, hasEnv] = await Promise.all([fileExists(paths.unitPath), fileExists(paths.envPath)])
-  if (!hasUnit && !hasEnv) throw new CliError(`No agent${name ? ` "${name}"` : ''} is installed (no ${paths.unitPath}).`)
-  const stopped = await runProgram('systemctl', ['--user', 'disable', '--now', paths.unit])
-  await rm(paths.unitPath, { force: true })
+  await rm(paths.definitionPath, { force: true })
   await rm(paths.envPath, { force: true })
-  await runProgram('systemctl', ['--user', 'daemon-reload'])
-  await runProgram('systemctl', ['--user', 'reset-failed', paths.unit])
+  for (const c of host.afterUninstall(paths)) await runProgram(c.file, c.args)
+  const ok = stopped?.ok ?? true
   if (ctx.json) {
-    ctx.io.stdout(json({ unit: paths.unit, removed: [paths.unitPath, paths.envPath], stopped: stopped.code === 0 }))
+    ctx.io.stdout(json({ unit: paths.id, removed: [paths.definitionPath, paths.envPath], stopped: ok }))
     return
   }
-  if (stopped.code !== 0) ctx.io.stderr(`kanso agent: could not stop ${paths.unit}: ${(stopped.stderr || 'systemctl not found').trim()}\n`)
-  ctx.io.stdout(`${stopped.code === 0 ? `Stopped and disabled ${paths.unit}; r` : 'R'}emoved ${paths.unitPath} and ${paths.envPath}.
-The token still works: revoke it in Kanso if nothing else uses it.
+  if (!ok) ctx.io.stderr(`kanso agent: could not stop ${paths.id}: ${stopped!.error}\n`)
+  ctx.io.stdout(`${ok ? `Stopped and removed ${paths.id}; r` : 'R'}emoved ${paths.definitionPath} and ${paths.envPath}.
+${paths.logPath ? `The log stays in ${paths.logPath}.\n` : ''}The token still works: revoke it in Kanso if nothing else uses it.
 `)
 }
 
+/** `kanso agent ls|status|start|stop|restart|logs`. */
+async function manageAgent(ctx: Context, sub: ManageCommand): Promise<void> {
+  const { runProgram } = needProgramRunner(ctx)
+  const host = hostFor(ctx.io)
+  if (sub === 'ls') {
+    onlyName(ctx, sub)
+    if (ctx.values.name !== undefined) throw new UsageError('kanso agent ls takes no options.')
+    const names = await host.installed()
+    const rows = await Promise.all(names.map(async (name) => {
+      const paths = host.paths(name)
+      return { name: name ?? null, id: paths.id, ...await host.status(paths, runProgram) }
+    }))
+    if (ctx.json) return ctx.io.stdout(json(rows))
+    if (!rows.length) return ctx.io.stdout(`No agents are installed (${host.manager}). Set one up with kanso agent setup.\n`)
+    const width = Math.max(4, ...rows.map(r => (r.name ?? '(default)').length))
+    ctx.io.stdout(`${'NAME'.padEnd(width)}  STATE          DETAIL\n${rows.map(r => `${(r.name ?? '(default)').padEnd(width)}  ${r.state.padEnd(13)}  ${r.detail}\n`).join('')}`)
+    return
+  }
+  const name = onlyName(ctx, sub, sub === 'logs' ? manageOnly : [])
+  const paths = host.paths(name)
+  const label = `agent${name ? ` "${name}"` : ''}`
+  if (!await fileExists(paths.definitionPath)) throw new CliError(`No ${label} is installed (no ${paths.definitionPath}).`)
+  if (sub === 'status') {
+    const status = await host.status(paths, runProgram)
+    if (ctx.json) return ctx.io.stdout(json({ name: name ?? null, id: paths.id, manager: host.manager, definitionPath: paths.definitionPath, logPath: paths.logPath, ...status }))
+    ctx.io.stdout(`${paths.id} (${host.manager}): ${status.state}${status.detail ? ` – ${status.detail}` : ''}\nDefinition: ${paths.definitionPath}\n${paths.logPath ? `Log:        ${paths.logPath}\n` : ''}`)
+    return
+  }
+  if (sub === 'logs') {
+    const lines = ctx.values.lines === undefined ? 50 : Number(ctx.values.lines)
+    if (!Number.isInteger(lines) || lines < 1 || lines > 10_000) throw new UsageError('--lines takes a whole number from 1 to 10000.')
+    const text = await host.logs(paths, lines, runProgram).catch((err: Error) => { throw new CliError(err.message) })
+    if (ctx.json) return ctx.io.stdout(json({ name: name ?? null, id: paths.id, log: text }))
+    ctx.io.stdout(text)
+    return
+  }
+  await runCommands(runProgram, host[sub](paths))
+  if (ctx.json) return ctx.io.stdout(json({ name: name ?? null, id: paths.id, action: sub, ok: true }))
+  ctx.io.stdout(`${sub === 'start' ? 'Started' : sub === 'stop' ? 'Stopped' : 'Restarted'} ${paths.id}.\n`)
+}
+
 /**
- * Runs one command in its own process group (so a timeout or our own SIGTERM reaches
- * everything it started), stdin = the card JSON. Its stdout/stderr go through our own: journald
- * files a line under the process that wrote it, and a short run has exited before journald looks
- * it up, so inherited output would land outside the unit's log (journalctl -u).
+ * Runs one command, stdin = the card JSON. POSIX: in its own process group, so a timeout or our own SIGTERM
+ * reaches everything it started (SIGTERM, SIGKILL after 10 s). Windows: `taskkill /T /F` ends its process tree.
+ * Its stdout/stderr go through our own (`output`): journald files a line under the process that wrote it, and a
+ * short run has exited before journald looks it up, so inherited output would land outside the unit's log
+ * (journalctl -u); with --log-file it goes into the file.
  */
-function execCommand(file: string, args: string[], env: Record<string, string | undefined>, stdin: string, timeoutMs: number, stop: AbortSignal, cwd?: string): Promise<ExecResult> {
+function execCommand(
+  command: { file: string, args: string[], verbatim: boolean }, env: Record<string, string | undefined>, stdin: string, timeoutMs: number,
+  stop: AbortSignal, output: { out: (text: string) => void, err: (text: string) => void }, platform: Platform, cwd?: string,
+): Promise<ExecResult> {
+  const { file, args } = command
   return new Promise((resolve, reject) => {
-    const child = spawn(file, args, { env, cwd, stdio: ['pipe', 'pipe', 'pipe'], detached: true })
-    child.stdout!.on('data', (chunk: Buffer) => process.stdout.write(chunk))
-    child.stderr!.on('data', (chunk: Buffer) => process.stderr.write(chunk))
+    const child = spawn(file, args, {
+      env, cwd, stdio: ['pipe', 'pipe', 'pipe'],
+      // Windows: a detached child gets its own console window; the tree is found by taskkill instead.
+      detached: platform !== 'win32', windowsHide: true, windowsVerbatimArguments: command.verbatim,
+    })
+    child.stdout!.setEncoding('utf8').on('data', (chunk: string) => output.out(chunk))
+    child.stderr!.setEncoding('utf8').on('data', (chunk: string) => output.err(chunk))
     let timedOut = false
     let killTimer: ReturnType<typeof setTimeout> | undefined
-    const kill = (sig: NodeJS.Signals) => {
-      try {
-        process.kill(-child.pid!, sig)
-      } catch {}
+    const kill = (sig: 'SIGTERM' | 'SIGKILL') => {
+      if (child.pid !== undefined) killTree(child.pid, sig, platform)
     }
     const terminate = () => {
       kill('SIGTERM')
-      killTimer ??= setTimeout(() => kill('SIGKILL'), 10_000)
+      if (platform !== 'win32') killTimer ??= setTimeout(() => kill('SIGKILL'), 10_000)
     }
     const timer = timeoutMs > 0
       ? setTimeout(() => {

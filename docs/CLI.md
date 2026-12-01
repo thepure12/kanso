@@ -42,8 +42,8 @@ Every command takes `--json`.
 
 ## kanso agent run
 
-A long-running process that runs a command for board events, meant to run as a systemd user unit
-([`kanso agent install`](#running-it-as-a-service)). It opens the event stream (`GET /api/events`, see
+A long-running process that runs a command for board events, meant to run as a service (systemd on Linux,
+launchd on macOS, Task Scheduler on Windows: [`kanso agent install`](#running-it-as-a-service)). It opens the event stream (`GET /api/events`, see
 [API.md](API.md#event-stream)) with the token and starts a run for:
 
 - **card activity** (`--board <ids or names>` with `--activity <kinds>` and/or `--columns <ids or titles>`): for example
@@ -55,7 +55,8 @@ A long-running process that runs a command for board events, meant to run as a s
   a comment or assigned to a card. Each one is marked read after its run (also when the run failed), so it runs
   once. With `--board`, only notifications of those boards.
 
-The command is either your own (`--cmd "<shell command>"`, run with `sh -c`) or the `--claude` preset. Each run
+The command is either your own (`--cmd "<shell command>"`, run with `sh -c`; on Windows with `cmd.exe /d /s /c`,
+so write it for cmd or call `powershell -File ...` from it) or the `--claude` preset. Each run
 gets:
 
 | Variable | Value |
@@ -72,7 +73,7 @@ gets:
 and the card as JSON on stdin: `{event, board, column, card, detail, rule?}` (`card` as in `GET /api/boards/:id`,
 `detail` as `GET /api/cards/:id`: checklists, comments, links, activity; `event.notification` holds the
 notification). A card that is gone by the time the run starts (archived, deleted, snoozed) is skipped. The
-command's output goes to the runner's stdout/stderr (the journal under systemd).
+command's output goes to the runner's stdout/stderr (the journal under systemd, the log file with `--log-file`).
 
 Options:
 
@@ -80,7 +81,7 @@ Options:
 | --- | --- |
 | `--concurrency <n>` | Runs at once (1-32, default 1). Never two runs on the same card: later events of a busy card wait |
 | `--comment never\|failure\|always` | Comment the exit status on the card (default never) |
-| `--timeout <minutes>` | Stop a run after this long (SIGTERM to its process group, SIGKILL 10 s later) |
+| `--timeout <minutes>` | Stop a run after this long (SIGTERM to its process group, SIGKILL 10 s later; Windows: `taskkill /T /F` on its process tree) |
 | `--settle <seconds>` | Start a run only once the card has not changed for this long (0-3600, see [Settle](#settle)); agent rules: the rule's own wait wins, default 60 for created/moved/tag added and 0 for assigned/mentioned; otherwise default 0 |
 | `--claude` | Run `claude -p` (see below) instead of `--cmd` |
 | `--prompt <text>` | With `--claude`: the instructions part of the prompt |
@@ -89,6 +90,8 @@ Options:
 | `--setup "<command>"` | With `--claude`: shell command run in the worktree (or working directory) before Claude; when it fails, Claude does not run |
 | `--log-time` | With `--claude`: log each run's duration on the card as a time entry |
 | `--json` | Log lines as JSON on stdout instead of text on stderr |
+| `--env-file <file>` | Read `KANSO_URL`, `KANSO_TOKEN` (and `KANSO_CLAUDE_BIN`) from a file of `KEY='value'` lines, over the environment (the macOS and Windows services use it) |
+| `--log-file <file>` | Append the runner's log (with timestamps) and the runs' output to the file instead of stdout/stderr; moved to `<file>.1` when over 10 MB at start (the Windows service uses it) |
 
 The runner's own requests (status comments, marking notifications read) carry `x-client-id: kanso-agent`, and the
 stream leaves those out, so they never start a run. Changes your command makes through MCP or the API do count:
@@ -97,7 +100,7 @@ a command that moves its card into a column the runner follows starts another ru
 Reconnects: after a dropped or silent stream (no ping for 70 s) it reconnects after 1 s, doubling up to 60 s, and
 reads the unread notifications again. Card activity during a disconnect is not replayed. It stops with exit code 1
 when the token is refused (401), not allowed (403), a board is not found or not visible (404, `gone`) or the
-parameters are wrong (400); systemd's `Restart=` then decides. On SIGINT/SIGTERM it stops listening, sends SIGTERM
+parameters are wrong (400); the service manager's restart setting then decides. On SIGINT/SIGTERM it stops listening, sends SIGTERM
 to the runs in progress and waits for them (a second signal exits at once).
 
 ### Agent rules
@@ -202,14 +205,15 @@ echo "working on $title ($KANSO_EVENT)"
 
 ### Running it as a service
 
-`kanso agent install` sets the runner up as a systemd user service, so it starts by itself (at login, or at
-boot with linger) and restarts after failures. It takes the same options as `agent run`:
+`kanso agent install` sets the runner up as a service of your user, so it starts by itself at login and restarts
+after failures: a systemd user unit on Linux, a launchd LaunchAgent on macOS, a Task Scheduler task on Windows (no
+admin rights on any of them). It takes the same options as `agent run`:
 
 ```bash
 kanso login --profile triage --url https://kanso.example.org --token kb_bot...   # a bot's token is best (board → Bots)
 cd ~/work                                                     # the runs' working directory (or --workdir)
 kanso agent install --profile triage --name triage --board Kanso --claude
-loginctl enable-linger "$USER"                                # keep it running while you are logged out
+loginctl enable-linger "$USER"                                # Linux: keep it running while you are logged out
 ```
 
 The web app builds these commands for you: "Run these rules" in the board's "Agent rules" dialog, or "Run as agent"
@@ -236,23 +240,40 @@ The wizard only builds the options: the install below checks them like typed one
 
 It checks the options and the token like `agent run` (boards, columns, agent rules need a bot), then:
 
-- writes `~/.config/kanso/agent-<name>.env` (mode 600) with `KANSO_URL` and `KANSO_TOKEN` of the chosen profile
-  (or `KANSO_URL`/`KANSO_TOKEN`), so the token never appears in the unit or on a command line;
-- writes `~/.config/systemd/user/kanso-agent-<name>.service` (`$XDG_CONFIG_HOME` is honoured) with the absolute
-  paths of `node` and the `kanso` script, boards and columns as ids (names in a comment), a `PATH` with node's and
-  `claude`'s directories first, `Restart=on-failure`, `KillMode=mixed` (runs get SIGTERM from the runner first);
-- runs `systemctl --user daemon-reload`, `enable` and `restart`, and says when linger is off.
+- writes `~/.config/kanso/agent-<name>.env` (`$XDG_CONFIG_HOME` is honoured; mode 600, on Windows an ACL for you
+  alone through `icacls`) with `KANSO_URL` and `KANSO_TOKEN` of the chosen profile (or `KANSO_URL`/`KANSO_TOKEN`), so
+  the token never appears in the service definition or on a command line;
+- writes the service with the absolute paths of `node` and the `kanso` script and boards and columns as ids (names
+  in a comment), and starts it:
 
-`--name` tells several agents apart (without it: `kanso-agent.service`, `agent.env`). Run `install` again with new
-options to change an agent (it restarts it). `--dry-run` prints both files (token masked) and the commands and changes
-nothing; without a systemd user manager (macOS, most containers) it prints the same and writes nothing. With `--claude`,
-`claude` must be on `PATH` (or `KANSO_CLAUDE_BIN`) and logged in for the same user. The unit pins the current `node`
+| System | Service | Log | Commands it runs |
+| --- | --- | --- | --- |
+| Linux | `~/.config/systemd/user/kanso-agent-<name>.service`: `EnvironmentFile=` the env file, a `PATH` with node's and `claude`'s directories first, `Restart=on-failure`, `KillMode=mixed` (runs get SIGTERM from the runner first) | journal (`journalctl --user -u kanso-agent-<name>`) | `systemctl --user daemon-reload`, `enable`, `restart`; says when linger is off |
+| macOS | `~/Library/LaunchAgents/org.kanso.agent-<name>.plist`: `RunAtLoad`, `KeepAlive` while the exit is not clean (30 s apart), `PATH` as on Linux, `agent run --env-file <env file>` | `~/Library/Logs/kanso/agent-<name>.log` | `launchctl bootout` (an earlier version), `enable`, `bootstrap gui/<uid>` |
+| Windows | Task Scheduler task `kanso-agent-<name>` from `~/.config/kanso/agent-<name>.task.xml`: at your logon, as you with limited rights (`InteractiveToken`, `LeastPrivilege`), no time limit, restarted every minute after a failure, `agent run --env-file <env file> --log-file <log>` | `%LOCALAPPDATA%\kanso\logs\agent-<name>.log` | `icacls` (the env file), `schtasks /Create /XML`, `/End`, `/Run` |
+
+`--name` tells several agents apart (without it: `kanso-agent`, `agent.env`). Run `install` again with new
+options to change an agent (it restarts it). `--dry-run` prints the files (token masked) and the commands and changes
+nothing; when the service manager is not reachable (no systemd user manager in most containers, an ssh session on a
+Mac without a GUI login) it prints the same and writes nothing. With `--claude`, `claude` must be on `PATH` (or
+`KANSO_CLAUDE_BIN`) and logged in for the same user; on Windows `claude.exe` (the native install) or an npm
+`claude.cmd` (run through node and the script it names, never through cmd.exe). The service pins the current `node`
 binary: after moving to another Node version (nvm), run `install` again.
 
+Managing installed agents, on every system:
+
 ```bash
-journalctl --user -u kanso-agent-triage -f      # its output
-systemctl --user status kanso-agent-triage
-kanso agent uninstall --name triage             # stops, disables, removes both files
+kanso agent ls                                  # installed agents and their state
+kanso agent status --name triage                # running / stopped / failed, pid, last exit code
+kanso agent logs --name triage --lines 100      # the last lines of its log
+kanso agent stop|start|restart --name triage
+kanso agent uninstall --name triage             # stops, removes the service and the env file (the log stays)
+journalctl --user -u kanso-agent-triage -f      # Linux: follow the log (macOS: tail -f the log file)
 ```
+
+On Windows the task runs `node.exe` in your session; Task Scheduler expands `%VARIABLES%` in a task's arguments,
+so `install` refuses `%` and line breaks in the options there (put such commands into a script). `stop` (`schtasks
+/End`) ends the runner at once, without waiting for runs in progress. Not tried yet on real macOS and Windows
+machines: please report what does not work.
 
 `uninstall` does not revoke the token; revoke it in Kanso when nothing else uses it.

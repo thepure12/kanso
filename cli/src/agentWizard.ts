@@ -1,6 +1,7 @@
 import type { Me } from '../../shared/types/account.ts'
 import type { BoardDetail, BoardSummary } from '../../shared/types/board.ts'
-import { agentUnitPaths, checkAgentName, fileExists } from './agentInstall.ts'
+import { checkAgentName, fileExists } from './agentInstall.ts'
+import { hostFor } from './services/index.ts'
 import { type Client, createClient } from './client.ts'
 import { checkToken, defaultProfile, loadConfig, normalizeUrl, saveConfig } from './config.ts'
 import { type Io, UsageError } from './io.ts'
@@ -218,8 +219,8 @@ export async function agentWizard(input: WizardInput): Promise<WizardResult> {
     },
   })
   if (name !== 'none') argv.push('--name', name)
-  const unit = agentUnitPaths(name === 'none' ? undefined : name, io.env, io.home)
-  if (await fileExists(unit.unitPath)) p.say(`  ${unit.unit} is already installed; installing replaces it.`)
+  const unit = hostFor(io).paths(name === 'none' ? undefined : name)
+  if (await fileExists(unit.definitionPath)) p.say(`  ${unit.id} is already installed; installing replaces it.`)
   const cwd = io.self?.cwd ?? '.'
   const workdir = await p.text('Working directory of the runs', { default: cwd })
   if (workdir !== cwd) argv.push('--workdir', workdir)
