@@ -763,6 +763,7 @@
       "updateBoardRule": "Regel konnte nicht geändert werden",
       "deleteBoardRule": "Regel konnte nicht gelöscht werden",
       "addAgentRule": "Agentenregel konnte nicht hinzugefügt werden",
+      "importAgentRules": "Agentenregeln konnten nicht importiert werden",
       "updateAgentRule": "Agentenregel konnte nicht geändert werden",
       "deleteAgentRule": "Agentenregel konnte nicht gelöscht werden",
       "buttonAlign": "Position der Buttons konnte nicht geändert werden",
@@ -2217,7 +2218,26 @@
     },
     "runnerHint": "Regeln tun nichts, bis ein Runner mit einem Token des Bots läuft: kanso agent run --board BOARD_ID --claude",
     "runTitle": "Diese Regeln ausführen",
-    "runHelp": "Richte einen Runner für einen Bot auf deinem Rechner ein: kopiere die Befehle unten in ein Terminal."
+    "runHelp": "Richte einen Runner für einen Bot auf deinem Rechner ein: kopiere die Befehle unten in ein Terminal.",
+    "import": {
+      "title": "Aus einem anderen Board importieren",
+      "help": "Kopiert Agentenregeln eines anderen Boards, das du siehst. Spalten und Karten-Tags werden über den Namen zugeordnet; eine Regel, deren Spalte oder Tag hier fehlt, wird ausgelassen. Regeln behalten ihren Bot, wenn er auch auf diesem Board ist, sonst bekommen sie den gewählten Bot.",
+      "board": "Board",
+      "pickBoard": "Board wählen",
+      "noBoards": "Du siehst keine anderen Boards.",
+      "noRules": "Dieses Board hat keine Agentenregeln.",
+      "bot": "Bot für die Regeln",
+      "botHelp": "Für Regeln, deren Bot nicht auf diesem Board ist.",
+      "pickBot": "Wähle einen Bot für diese Regel.",
+      "missing": {
+        "column": "Keine Spalte „{name}“ hier",
+        "moveColumn": "Keine Spalte „{name}“ hier zum Verschieben",
+        "tag": "Kein Karten-Tag „{name}“ hier"
+      },
+      "submit": "{count} Regel importieren | {count} Regeln importieren",
+      "done": "{count} Agentenregel importiert | {count} Agentenregeln importiert",
+      "loadFailed": "Board konnte nicht geladen werden"
+    }
   },
   "agentCommand": {
     "copy": "Kopieren",

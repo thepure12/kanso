@@ -16,6 +16,7 @@ const emit = defineEmits<{
   add: [rule: NewAgentRule]
   update: [rule: AgentRule, patch: NewAgentRule | { active: boolean }]
   delete: [rule: AgentRule]
+  import: [rules: NewAgentRule[]]
 }>()
 const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
@@ -134,6 +135,8 @@ const tagLabel = computed(() => draft.value.event === 'tag_added' ? t('agentRule
 
 /** "Run these rules": the kanso agent install command builder, opened on demand. */
 const runOpen = ref(false)
+/** "Import from another board", opened on demand (it loads the user's boards). */
+const importOpen = ref(false)
 const botOptions = computed(() => bots.value.map(b => ({ id: b.userId, name: b.name })))
 
 function submit() {
@@ -277,6 +280,27 @@ function submit() {
         <p v-else class="text-xs text-muted">
           {{ t('agentRules.readOnly') }}
         </p>
+
+        <template v-if="props.canEdit && bots.length">
+          <USeparator class="my-4" />
+          <UButton
+            color="neutral"
+            variant="ghost"
+            :icon="importOpen ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'"
+            :label="t('agentRules.import.title')"
+            class="-ms-2"
+            data-testid="import-rules"
+            @click="importOpen = !importOpen"
+          />
+          <AgentRuleImport
+            v-if="importOpen"
+            :board-id="props.boardId"
+            :columns="props.columns"
+            :tags="props.tags"
+            :members="props.members"
+            @import="rules => emit('import', rules)"
+          />
+        </template>
 
         <template v-if="bots.length">
           <USeparator class="my-4" />

@@ -702,6 +702,15 @@ export async function useBoard(id: string, opts: UseBoardOptions = {}) {
       if (!agentRules.value.some(r => r.id === created.id)) agentRules.value.push(created)
     }, t('board.errors.addAgentRule')),
 
+    /** Adds rules copied from another board one by one; stops at the first refused one. */
+    importAgentRules: (list: NewAgentRule[]) => run(async () => {
+      for (const rule of list) {
+        const created = await api<AgentRule>(`/api/boards/${id}/agent-rules`, { method: 'POST', body: rule })
+        if (!agentRules.value.some(r => r.id === created.id)) agentRules.value.push(created)
+      }
+      toast.add({ title: t('agentRules.import.done', { count: list.length }, list.length), color: 'success' })
+    }, t('board.errors.importAgentRules')),
+
     /** Replaces an agent rule, or pauses/resumes it ({ active }). */
     updateAgentRule: (rule: AgentRule, patch: NewAgentRule | { active: boolean }) => run(async () => {
       Object.assign(rule, patch)

@@ -763,6 +763,7 @@
       "updateBoardRule": "Could not change rule",
       "deleteBoardRule": "Could not delete rule",
       "addAgentRule": "Could not add agent rule",
+      "importAgentRules": "Couldn't import the agent rules",
       "updateAgentRule": "Could not change agent rule",
       "deleteAgentRule": "Could not delete agent rule",
       "buttonAlign": "Could not change button position",
@@ -2217,7 +2218,26 @@
     },
     "runnerHint": "Rules do nothing until a runner is started with a token of the bot: kanso agent run --board BOARD_ID --claude",
     "runTitle": "Run these rules",
-    "runHelp": "Set up a runner for a bot on your machine: copy the commands below into a terminal."
+    "runHelp": "Set up a runner for a bot on your machine: copy the commands below into a terminal.",
+    "import": {
+      "title": "Import from another board",
+      "help": "Copies agent rules of another board you can see. Columns and card tags are matched by name; a rule whose column or tag is missing here is left out. Rules keep their bot when it is also on this board, else they take the bot you pick.",
+      "board": "Board",
+      "pickBoard": "Pick a board",
+      "noBoards": "You see no other boards.",
+      "noRules": "That board has no agent rules.",
+      "bot": "Bot for the rules",
+      "botHelp": "For rules whose bot is not on this board.",
+      "pickBot": "Pick a bot for this rule.",
+      "missing": {
+        "column": "No column “{name}” here",
+        "moveColumn": "No column “{name}” here to move cards to",
+        "tag": "No card tag “{name}” here"
+      },
+      "submit": "Import {count} rule | Import {count} rules",
+      "done": "Imported {count} agent rule | Imported {count} agent rules",
+      "loadFailed": "Couldn't load the board"
+    }
   },
   "agentCommand": {
     "copy": "Copy",
