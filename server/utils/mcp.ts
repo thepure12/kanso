@@ -4,6 +4,7 @@ import { z } from 'zod'
 import {
   AGENT_RULE_INSTRUCTIONS_MAX, AGENT_RULE_NAME_MAX, AGENT_RULE_SETTLE_MAX, agentRuleComments, agentRuleEvents, boardAutomationKinds, boardRuleEvents,
   cardLinkKinds, columnRuleKinds, fieldKinds, priorities, recurrenceRules, scheduledCardActionKinds, type AgentRule, type Attachment, type BoardDetail, type ColumnRule, type CardDetail, type FieldOption, type SavedView,
+  type TeamDetail, type TeamMember, type TeamSummary,
 } from '#shared/types/board'
 import { boardViews, dueFilters, savedViewName, type BoardView, type SavedViewConfig } from '#shared/savedViews'
 import { boardAccents } from '#shared/boardAccents'
@@ -122,12 +123,6 @@ export function createMcpServer(caller: McpCaller): McpServer {
   }, () => run(async () => (await call<{ id: string, name: string, role: string, teamId: string | null, archivedAt: string | null, starred: boolean }[]>('/api/boards'))
     .map(b => ({ id: b.id, name: b.name, role: b.role, teamId: b.teamId, archived: b.archivedAt !== null, starred: b.starred }))))
 
-  server.registerTool('list_teams', {
-    description: 'Teams you belong to, with your role. A board created, copied or imported into a team (teamId) is shared with its members.',
-    annotations: read,
-  }, () => run(async () => (await call<{ id: string, name: string, role: string | null }[]>('/api/teams'))
-    .map(t => ({ id: t.id, name: t.name, role: t.role }))))
-
   server.registerTool('export_board', {
     description: 'Export a board as the app\'s JSON export (columns with rules, card tags, column tags, assignee groups, fields, cards with checklists, '
       + 'comments, assignees by email and field values, card links; no attachment contents) or as a CSV of its cards. import_board takes the JSON back. '
@@ -213,6 +208,29 @@ export function createMcpServer(caller: McpCaller): McpServer {
     inputSchema: { boardId: id },
     annotations: read,
   }, ({ boardId }) => run(() => call(`/api/boards/${boardId}/trash`)))
+
+  /** A team member as agents see it: bots without their placeholder email. */
+  const teamMember = (m: TeamMember) => ({ userId: m.userId, name: m.name, ...(m.isBot ? { bot: true } : { email: m.email }), role: m.role })
+
+  server.registerTool('list_teams', {
+    description: 'Teams you belong to, with your role and their members (a team\'s members reach every board of the team). A board created, copied or imported into a team (teamId) is shared with its members.',
+    annotations: read,
+  }, () => run(async () => (await call<TeamSummary[]>('/api/teams'))
+    .map(t => ({ id: t.id, name: t.name, role: t.role, members: t.members.map(teamMember), invites: t.invites.length }))))
+
+  server.registerTool('get_team', {
+    description: 'One team with your role, its members, pending invites and its boards.',
+    inputSchema: { teamId: id },
+    annotations: read,
+  }, ({ teamId }) => run(async () => {
+    const t = await call<TeamDetail>(`/api/teams/${teamId}`)
+    return {
+      id: t.id, name: t.name, role: t.role,
+      members: t.members.map(teamMember),
+      invites: t.invites.map(i => ({ email: i.email, role: i.role })),
+      boards: t.boards.map(b => ({ id: b.id, name: b.name, role: b.role, archived: b.archivedAt !== null })),
+    }
+  }))
 
   server.registerTool('get_attachment', {
     description: 'Read one card attachment (ids from get_card). Text files come back as text (from character `offset`, at most `maxChars`; '
@@ -886,6 +904,21 @@ export function createMcpServer(caller: McpCaller): McpServer {
     },
     annotations: write,
   }, body => run(() => call('/api/boards/import', { method: 'POST', body })))
+
+  server.registerTool('add_board_member', {
+    description: 'Add a person to a board with a role, or change the role of someone already on it. Board owners only. '
+      + 'Only people who already share a board or team with you (e.g. from get_board, get_team or list_teams members); '
+      + 'this tool never invites unknown email addresses (ask a person to invite them in Kanso). A person new to the board gets an email.',
+    inputSchema: { boardId: id, email: z.email(), role: z.enum(['owner', 'editor', 'commenter', 'viewer']) },
+    annotations: write,
+  }, ({ boardId, email, role }) => run(() => call(`/api/boards/${boardId}/members`, { method: 'POST', body: { email, role, invite: false } })))
+
+  server.registerTool('remove_board_member', {
+    description: 'Remove a person from a board (userId from get_board members). Owners remove anyone; others only themselves (leave). '
+      + 'People on the board through its team stay until removed from the team. Bots are removed by deleting them in Kanso.',
+    inputSchema: { boardId: id, userId: id },
+    annotations: { ...write, destructiveHint: true },
+  }, ({ boardId, userId }) => run(() => call(`/api/boards/${boardId}/members/${userId}`, { method: 'DELETE' })))
 
   registerBatch(server, registry, true)
   return server

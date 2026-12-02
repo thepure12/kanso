@@ -691,6 +691,57 @@ describe('mcp endpoint', () => {
   })
 })
 
+describe('teams and members', () => {
+  it('lists teams and adds/removes board members, never inviting unknown emails', async () => {
+    const names = (token: string) => mcp(token, 'tools/list').then(r => r.body.result.tools.map((t: { name: string }) => t.name) as string[])
+    expect(await names(readToken)).toEqual(expect.arrayContaining(['list_teams', 'get_team']))
+    expect(await names(readToken)).not.toContain('add_board_member')
+    expect(await names(writeToken)).toEqual(expect.arrayContaining(['add_board_member', 'remove_board_member']))
+
+    const carol = await signUp('Carol')
+    // Carol shares nothing with Alice yet: not addable, and no invite is recorded for him or an unknown email.
+    const unknown = `nobody-${randomUUID()}@mcp.test`
+    for (const email of [carol.email, unknown]) {
+      const refused = await tool(writeToken, 'add_board_member', { boardId: board.id, email, role: 'viewer' })
+      expect(refused.text).toMatch(/^404/)
+    }
+    const before = (await alice.req<BoardDetail>(`/api/boards/${board.id}`)).data
+    expect(before.invites).toEqual([])
+    expect(before.members.map(m => m.userId)).not.toContain(carol.id)
+
+    // A team makes Carol someone Alice works with.
+    const team = (await alice.req<{ id: string }>('/api/teams', { method: 'POST', body: { name: 'Agent team' } })).data
+    try {
+      expect((await alice.req(`/api/teams/${team.id}/members`, { method: 'POST', body: { email: carol.email, role: 'viewer' } })).status).toBe(200)
+      const teams = (await tool(readToken, 'list_teams')).json()
+      expect(teams).toContainEqual({
+        id: team.id, name: 'Agent team', role: 'owner', invites: 0,
+        members: expect.arrayContaining([expect.objectContaining({ userId: carol.id, email: carol.email, role: 'viewer' })]),
+      })
+      const detail = (await tool(readToken, 'get_team', { teamId: team.id })).json()
+      expect(detail).toMatchObject({ id: team.id, role: 'owner', boards: [], invites: [] })
+      expect(detail.members.map((m: { userId: string }) => m.userId).sort()).toEqual([alice.id, carol.id].sort())
+      expect((await tool(await carol.token(['read']), 'get_team', { teamId: team.id })).json().role).toBe('viewer')
+
+      expect((await tool(readToken, 'add_board_member', { boardId: board.id, email: carol.email, role: 'editor' })).isError).toBe(true)
+      expect((await tool(writeToken, 'add_board_member', { boardId: board.id, email: carol.email, role: 'editor' })).json()).toEqual({ userId: carol.id, role: 'editor' })
+      expect((await tool(writeToken, 'add_board_member', { boardId: board.id, email: carol.email.toUpperCase(), role: 'commenter' })).json()).toEqual({ userId: carol.id, role: 'commenter' })
+      const view = (await tool(readToken, 'get_board', { boardId: board.id })).json()
+      expect(view.members).toContainEqual(expect.objectContaining({ userId: carol.id, role: 'commenter' }))
+
+      // Carol is not an owner: she cannot add people, only leave.
+      const carolWrite = await carol.token(['read', 'write'])
+      expect((await tool(carolWrite, 'add_board_member', { boardId: board.id, email: alice.email, role: 'viewer' })).text).toMatch(/^403/)
+      expect((await tool(writeToken, 'remove_board_member', { boardId: board.id, userId: carol.id })).json()).toEqual({ ok: true })
+      expect((await tool(writeToken, 'remove_board_member', { boardId: board.id, userId: carol.id })).text).toMatch(/^404/)
+      expect((await alice.req<BoardDetail>(`/api/boards/${board.id}`)).data.members.map(m => m.userId)).not.toContain(carol.id)
+    }
+    finally {
+      await alice.req(`/api/teams/${team.id}`, { method: 'DELETE' })
+    }
+  })
+})
+
 describe('board bots', () => {
   /** A bot on the board and a read+write token for it, made through the DB functions as the owner (Bots 1/4). */
   async function botToken(name: string) {
