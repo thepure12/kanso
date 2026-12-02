@@ -80,12 +80,12 @@ export function matchesFilter(card: Card, f: CardFilter, today: string, groups: 
 }
 
 /**
- * Inline style that hides a card in the board view and swimlanes (filtered out, or dragged along
- * with a group). Use `:style="shown ? undefined : HIDDEN_STYLE"` on `BoardCard`, never `v-show`:
- * a directive on a component makes Vue re-render that component whenever its parent re-renders
+ * Class that hides a card in the board view and swimlanes (filtered out, or dragged along with a
+ * group). Use `:class="shown ? undefined : HIDDEN_CLASS"` on `BoardCard`, never `v-show`: a
+ * directive on a component makes Vue re-render that component whenever its parent re-renders
  * (props are not compared), so every reload caused by someone else's change re-rendered every
  * card on the board and froze the page for a moment. A string compares equal across renders, so
- * unchanged cards skip the update. Inline, like v-show, because Sortable skips children whose
- * `style.display` is `none`.
+ * unchanged cards skip the update. Sortable reads the computed `display` when it looks for drop
+ * targets and the last card, so hidden cards are skipped there but still counted in indexes.
  */
-export const HIDDEN_STYLE = 'display: none'
+export const HIDDEN_CLASS = 'hidden'

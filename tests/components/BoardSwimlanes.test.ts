@@ -47,8 +47,9 @@ describe('BoardSwimlanes', () => {
     const before = Object.fromEntries(Object.entries(cards()).map(([id, c]) => [id, c.vm.$.subTree]))
     await w.setProps({ visibleIds: new Set(['a', 'c']) })
     const after = cards()
-    expect((after.b!.element as HTMLElement).style.display).toBe('none')
-    expect((after.a!.element as HTMLElement).style.display).toBe('')
+    expect(after.b!.classes()).toContain('hidden')
+    expect(after.a!.classes()).not.toContain('hidden')
+    expect((after.b!.element as HTMLElement).getAttribute('style') ?? '').not.toContain('display')
     // A directive (v-show) on BoardCard re-rendered every card on each parent render; a reload caused
     // by someone else's change then froze large boards. Cards whose props stayed the same keep their render.
     expect(after.a!.vm.$.subTree).toBe(before.a)

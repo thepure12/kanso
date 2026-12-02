@@ -205,7 +205,7 @@ function onCollapsedDrop(laneKey: string, columnId: string, e: SortableEvent) {
           >
             <BoardCard
               v-for="card in cells[lane.key]![col.id]"
-              :style="props.visibleIds.has(card.id) ? undefined : HIDDEN_STYLE"
+              :class="props.visibleIds.has(card.id) ? undefined : HIDDEN_CLASS"
               :key="card.id"
               :data-card-id="card.id"
               :card="card"

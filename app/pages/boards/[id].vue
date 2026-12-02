@@ -651,7 +651,7 @@ function dragCompanions(cardId: string | undefined) {
 const groupDragging = computed(() => dragCompanions(draggedCardId.value ?? undefined).length > 0)
 /**
  * Whether `cardId` travels with the card being dragged, so it leaves its place until the
- * drop. Hidden with an inline `display: none` (HIDDEN_STYLE): Sortable skips such cards when it
+ * drop. Hidden with the `hidden` class (HIDDEN_CLASS): Sortable skips such cards when it
  * looks for drop targets but still counts them in indexes, which keeps `newIndex` in step
  * with the column lists.
  */
@@ -1263,7 +1263,7 @@ const settingsOpen = computed({
               >
                 <BoardCard
                   v-for="card in lists[col.id]"
-                  :style="visibleIds.has(card.id) && !draggedAlong(card.id) ? undefined : HIDDEN_STYLE"
+                  :class="visibleIds.has(card.id) && !draggedAlong(card.id) ? undefined : HIDDEN_CLASS"
                   :key="card.id"
                   :data-card-id="card.id"
                   :card="card"
