@@ -627,6 +627,8 @@
       "rules": "Regeln",
       "automations": "Automatisierungen",
       "sortPriority": "Nach Priorität sortieren",
+      "selectAll": "Alle Karten auswählen",
+      "deselectAll": "Auswahl aufheben",
       "deleteConfirm": "„{title}“ und alle Karten darin löschen?",
       "ruleCount": "{count} Regel | {count} Regeln",
       "timeLogged": "{time} erfasst",

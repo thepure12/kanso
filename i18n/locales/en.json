@@ -627,6 +627,8 @@
       "rules": "Rules",
       "automations": "Automations",
       "sortPriority": "Sort by priority",
+      "selectAll": "Select all cards",
+      "deselectAll": "Deselect all cards",
       "deleteConfirm": "Delete “{title}” and its cards?",
       "ruleCount": "{count} rule | {count} rules",
       "timeLogged": "{time} logged",

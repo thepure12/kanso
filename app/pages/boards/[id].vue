@@ -422,6 +422,16 @@ function toggleSelected(cardId: string, range = false) {
   select([cardId], !selected.value.has(cardId))
   selectAnchor.value = cardId
 }
+/** Shown cards of a column the user may edit: what "Select all" picks. */
+function selectableInColumn(columnId: string) {
+  return (lists.value[columnId] ?? []).filter(c => visibleIds.value.has(c.id) && canEditCard(c)).map(c => c.id)
+}
+/** Selects every shown, editable card of a column, or clears them when all are selected already. */
+function toggleColumnSelection(columnId: string) {
+  const cardIds = selectableInColumn(columnId)
+  select(cardIds, !cardIds.every(cardId => selected.value.has(cardId)))
+  selectAnchor.value = null
+}
 const clearSelection = () => {
   selected.value = new Set()
   selectAnchor.value = null
@@ -716,12 +726,20 @@ function focusRenameInput(el: unknown) {
 }
 
 function columnMenu(col: Column) {
+  const selectable = selectableInColumn(col.id)
+  const allSelected = selectable.length > 0 && selectable.every(cardId => selected.value.has(cardId))
   return [[
     { label: t('board.column.edit'), icon: 'i-lucide-pencil', onSelect: () => { editingColumn.value = col } },
     { label: t('board.column.colour'), icon: 'i-lucide-palette', onSelect: () => { colouringColumn.value = col } },
     { label: t('board.column.rules'), icon: 'i-lucide-zap', onSelect: () => { rulesColumn.value = col } },
     { label: t('board.column.automations'), icon: 'i-lucide-timer', onSelect: () => openAutomations(col.id) },
     { label: t('board.column.sortPriority'), icon: 'i-lucide-arrow-down-wide-narrow', disabled: (lists.value[col.id]?.length ?? 0) < 2, onSelect: () => sortColumnByPriority(col) },
+    {
+      label: t(allSelected ? 'board.column.deselectAll' : 'board.column.selectAll'),
+      icon: allSelected ? 'i-lucide-square-x' : 'i-lucide-list-checks',
+      disabled: !selectable.length,
+      onSelect: () => toggleColumnSelection(col.id),
+    },
     {
       label: t('columnGroups.menu'),
       icon: 'i-lucide-columns-3',
