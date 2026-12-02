@@ -53,14 +53,6 @@ const targetItems = computed(() => [
   { label: t('card.conversation.comment'), value: 'comment', icon: 'i-lucide-message-square' },
   { label: t('matrix.thread.tab'), value: 'matrix', icon: 'i-lucide-message-square-share' },
 ])
-
-const draft = ref('')
-async function postComment() {
-  const body = draft.value.trim()
-  if (!body) return
-  draft.value = ''
-  await props.cd.addComment(body)
-}
 </script>
 
 <template>
@@ -76,13 +68,9 @@ async function postComment() {
 
     <div v-if="commentable || canReply" class="space-y-2" :class="order === 'oldest' ? 'order-1' : ''">
       <UTabs v-if="canReply" v-model="target" :items="targetItems" :content="false" size="xs" />
-      <form v-if="target === 'comment'" class="space-y-2" @submit.prevent="postComment">
-        <MarkdownEditor v-model="draft" :rows="3" :members="members" :upload="canEdit ? cd.upload : undefined" :placeholder="t('comments.placeholder')" />
-        <div class="flex justify-end">
-          <UButton type="submit" size="sm" :label="t('comments.submit')" :disabled="!draft.trim()" />
-        </div>
-      </form>
-      <form v-else class="space-y-2" @submit.prevent="send">
+      <!-- v-show keeps the comment draft while the Matrix reply is picked. -->
+      <CommentComposer v-show="target === 'comment'" :members="members" :upload="canEdit ? cd.upload : undefined" @submit="cd.addComment" />
+      <form v-if="target === 'matrix'" class="space-y-2" @submit.prevent="send">
         <UTextarea
           v-model="reply"
           :placeholder="t('matrix.thread.replyPlaceholder')"

@@ -521,9 +521,10 @@ async function moveFocusedCard(card: Card, step: 1 | -1) {
   await moved
 }
 function onCardKey(e: KeyboardEvent) {
-  if (e.defaultPrevented || e.metaKey || (e.ctrlKey && !e.altKey) || view.value !== 'board' || dialogOpen()) return
+  if (e.defaultPrevented || e.metaKey || (e.ctrlKey && !e.altKey) || view.value !== 'board') return
+  // Typing (a comment in the card dialog, say) leaves before dialogOpen searches the document.
   const target = e.target as HTMLElement | null
-  if (target?.closest('input, textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"]')) return
+  if (target?.closest('input, textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"]') || dialogOpen()) return
   // Only the card itself or nothing focused; not a button inside a card or anywhere else.
   const cardId = target?.dataset.cardId
   if (!cardId && target !== document.body) return

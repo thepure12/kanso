@@ -48,7 +48,11 @@ describe('CardConversation', () => {
     })
     await flushPromises()
     expect(w.findAll('[role="tab"]')).toHaveLength(2)
-    expect(w.find('textarea').attributes('placeholder')).toContain('Reply in the thread')
+    // The comment form stays mounted but hidden, so its draft survives switching targets.
+    const areas = w.findAll('textarea')
+    expect(areas.at(-1)!.attributes('placeholder')).toContain('Reply in the thread')
+    expect(areas).toHaveLength(2)
+    expect(w.findAll('form')[0]!.attributes('style')).toContain('display: none')
   })
 
   it('offers only comments as a target without a thread', async () => {

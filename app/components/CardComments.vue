@@ -19,15 +19,6 @@ const { t } = useI18n()
 
 const order = useCommentOrder()
 const shown = computed(() => props.items && order.value === 'newest' ? [...props.items].reverse() : props.items ?? [])
-
-const draft = ref('')
-
-async function post() {
-  const body = draft.value.trim()
-  if (!body) return
-  draft.value = ''
-  await props.cd.addComment(body)
-}
 </script>
 
 <template>
@@ -35,12 +26,13 @@ async function post() {
     <div class="-mb-2 flex justify-end">
       <CommentOrderToggle />
     </div>
-    <form v-if="props.canEdit" class="space-y-2" :class="order === 'oldest' ? 'order-last' : ''" @submit.prevent="post">
-      <MarkdownEditor v-model="draft" :rows="3" :members="props.members" :upload="props.canUpload ?? props.canEdit ? props.cd.upload : undefined" :placeholder="t('comments.placeholder')" />
-      <div class="flex justify-end">
-        <UButton type="submit" size="sm" :label="t('comments.submit')" :disabled="!draft.trim()" />
-      </div>
-    </form>
+    <CommentComposer
+      v-if="props.canEdit"
+      :class="order === 'oldest' ? 'order-last' : ''"
+      :members="props.members"
+      :upload="props.canUpload ?? props.canEdit ? props.cd.upload : undefined"
+      @submit="props.cd.addComment"
+    />
     <USkeleton v-if="!props.items" class="h-12 w-full" />
     <p v-else-if="!props.items.length" class="text-sm text-muted">
       {{ t('comments.empty') }}

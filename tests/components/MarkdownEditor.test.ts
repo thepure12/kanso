@@ -1,5 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import MarkdownEditor from '~/components/MarkdownEditor.vue'
 import type { Member } from '#shared/types/board'
 
@@ -56,5 +56,38 @@ describe('MarkdownEditor', () => {
     expect(empty.find('textarea').exists()).toBe(true)
     const plain = await mountSuspended(MarkdownEditor, { props: { modelValue: 'Some text' } })
     expect(plain.find('textarea').exists()).toBe(true)
+  })
+
+  it('grows with its text, measuring only when it no longer fits, and shrinks when cut', async () => {
+    let value = ''
+    const w = await mountSuspended(MarkdownEditor, {
+      props: { 'modelValue': value, 'rows': 3, 'onUpdate:modelValue': (v: string) => { value = v; w.setProps({ modelValue: v }) } },
+    })
+    const el = w.find('textarea')
+    const area = el.element as HTMLTextAreaElement
+    const computed = window.getComputedStyle
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(e => e === area ? { lineHeight: '20px', paddingTop: '0px', paddingBottom: '0px' } as CSSStyleDeclaration : computed(e))
+    // No layout in happy-dom: one 20px line per 10 characters, the box as tall as its rows.
+    let reads = 0
+    Object.defineProperty(area, 'scrollHeight', { get: () => { reads++; return Math.max(1, Math.ceil(area.value.length / 10)) * 20 } })
+    Object.defineProperty(area, 'clientHeight', { get: () => Number(area.rows) * 20 })
+    expect(Number(area.rows)).toBe(3)
+
+    const type = async (text: string) => {
+      area.value = text
+      await el.trigger('input')
+    }
+    await type('short')
+    expect(Number(area.rows)).toBe(3)
+    await type('x'.repeat(55))
+    expect(Number(area.rows)).toBe(6)
+    reads = 0
+    await type('x'.repeat(56))
+    expect(Number(area.rows)).toBe(6)
+    expect(reads).toBe(1)
+    await type('x'.repeat(12))
+    expect(Number(area.rows)).toBe(3)
+    expect(value).toBe('x'.repeat(12))
+    vi.restoreAllMocks()
   })
 })
