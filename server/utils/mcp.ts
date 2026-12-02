@@ -3,7 +3,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import {
   AGENT_RULE_INSTRUCTIONS_MAX, AGENT_RULE_NAME_MAX, AGENT_RULE_SETTLE_MAX, agentRuleComments, agentRuleEvents, boardAutomationKinds, boardRuleEvents,
-  cardLinkKinds, priorities, scheduledCardActionKinds, type AgentRule, type BoardDetail, type CardDetail, type SavedView,
+  cardLinkKinds, fieldKinds, priorities, scheduledCardActionKinds, type AgentRule, type BoardDetail, type CardDetail, type FieldOption, type SavedView,
 } from '#shared/types/board'
 import { boardViews, dueFilters, savedViewName, type BoardView, type SavedViewConfig } from '#shared/savedViews'
 import { boardAccents } from '#shared/boardAccents'
@@ -335,6 +335,62 @@ export function createMcpServer(caller: McpCaller): McpServer {
     inputSchema: { assigneeGroupId: id, name: z.string().min(1).max(50).optional(), userIds: z.array(id).max(200).optional() },
     annotations: write,
   }, ({ assigneeGroupId, ...body }) => run(() => call(`/api/assignee-groups/${assigneeGroupId}`, { method: 'PATCH', body })))
+
+  const fieldValueHelp = 'Values by kind: text a non-empty string, number a number, date YYYY-MM-DD, '
+    + 'select the id of one of the field\'s options (not its label; get_board fields lists options with ids), checkbox true/false, url an http(s) URL.'
+
+  server.registerTool('set_field_value', {
+    description: 'Set a card\'s value for one of the board\'s custom fields (ids from get_board fields), or clear it with null. ' + fieldValueHelp,
+    inputSchema: { cardId: id, fieldId: id, value: z.union([z.string(), z.number(), z.boolean()]).nullable() },
+    annotations: { ...write, idempotentHint: true },
+  }, ({ cardId, fieldId, value }) => run(() => call(`/api/cards/${cardId}/fields/${fieldId}`, { method: 'PUT', body: { value } })))
+
+  const fieldOption = z.object({
+    id: z.string().min(1).max(36).optional().describe('An existing option\'s id, to keep it (cards using it keep their value)'),
+    label: z.string().min(1).max(50),
+    color: color.optional().describe('Default: the existing option\'s colour, else slate'),
+  })
+
+  server.registerTool('create_field', {
+    description: 'Add a custom field at the end of the board\'s fields. kind is fixed once created. '
+      + 'options are the choices of a select field (ignored for other kinds); set values with set_field_value. Name unique per board.',
+    inputSchema: {
+      boardId: id,
+      name: z.string().min(1).max(50),
+      kind: z.enum(fieldKinds),
+      options: z.array(fieldOption.omit({ id: true })).max(100).optional(),
+      showOnCard: z.boolean().optional().describe('Show the value on the card\'s front'),
+    },
+    annotations: write,
+  }, ({ boardId, options, ...body }) => run(() => call(`/api/boards/${boardId}/fields`, {
+    method: 'POST', body: { ...body, options: options?.map(o => ({ ...o, color: o.color ?? DEFAULT_TAG_COLOR })) },
+  })))
+
+  server.registerTool('update_field', {
+    description: 'Rename a custom field, show it on cards or not, replace a select field\'s options, or move it: '
+      + 'aboveId/belowId are the neighbouring field ids after the move (null = start/end). '
+      + 'options replaces the whole list: pass the ids of options to keep (current ones from get_board fields); '
+      + 'options left out are removed and cards lose values that used them.',
+    inputSchema: {
+      boardId: id,
+      fieldId: id,
+      name: z.string().min(1).max(50).optional(),
+      options: z.array(fieldOption).max(100).optional(),
+      showOnCard: z.boolean().optional(),
+      aboveId: id.nullable().optional(),
+      belowId: id.nullable().optional(),
+    },
+    annotations: write,
+  }, ({ boardId, fieldId, options, ...body }) => run(async () => {
+    let current: FieldOption[] = []
+    if (options?.some(o => o.id && !o.color)) {
+      const field = (await call<BoardDetail>(`/api/boards/${boardId}`)).fields.find(f => f.id === fieldId)
+      if (!field) throw new ToolError('404 Field not found on this board')
+      current = field.options
+    }
+    const withColors = options?.map(o => ({ ...o, color: o.color ?? current.find(c => c.id === o.id)?.color ?? DEFAULT_TAG_COLOR }))
+    return await call(`/api/fields/${fieldId}`, { method: 'PATCH', body: { ...body, ...(withColors && { options: withColors }) } })
+  }))
 
   const accessLevel = z.enum(['none', 'read', 'edit'])
   const accessShape = z.object({

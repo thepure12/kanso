@@ -104,7 +104,11 @@ export function boardForAgent(board: BoardDetail) {
     })),
     scheduledActions: board.scheduledActions,
     members: board.members.map(m => ({ userId: m.userId, name: m.name, ...(m.isBot ? { bot: true } : { email: m.email }), role: m.role })),
-    fields: board.fields.map(f => ({ id: f.id, name: f.name, kind: f.kind, options: f.kind === 'select' ? f.options.map(o => o.label) : undefined })),
+    fields: board.fields.map(f => ({
+      id: f.id, name: f.name, kind: f.kind, showOnCard: f.showOnCard,
+      // Option ids are what set_field_value takes; colours so update_field can keep them.
+      options: f.kind === 'select' ? f.options.map(o => ({ id: o.id, label: o.label, color: o.color })) : undefined,
+    })),
     templates: board.templates.map(t => ({ id: t.id, title: t.title })),
   }
 }

@@ -10,7 +10,7 @@ describe('boardForAgent', () => {
     const board = {
       columns: [{ id: 'todo', title: 'To do' }, { id: 'done', title: 'Done' }],
       cards: [card('a', 'todo'), card('b', 'todo', ['a']), card('c', 'done', ['a']), card('d', 'done'), card('e', 'todo', ['d'])],
-      tags: [], members: [], agentRules: [], columnGroups: [], assigneeGroups: [], fields: [], templates: [], team: null, archivedAt: null,
+      tags: [], members: [], agentRules: [], columnGroups: [], assigneeGroups: [], accessGroups: [], fields: [], templates: [], team: null, archivedAt: null,
     } as unknown as BoardDetail
     const cards = boardForAgent(board).columns.flatMap(c => c.cards)
     const flags = Object.fromEntries(cards.map(c => [c.id, [c.blocked ?? false, c.blocks ?? false]]))

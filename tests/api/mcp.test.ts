@@ -395,6 +395,46 @@ describe('mcp endpoint', () => {
       await alice.req(`/api/boards/${made.data.id}`, { method: 'DELETE' })
     }
   })
+
+  it('creates custom fields, changes them and sets card values', async () => {
+    const size = (await tool(writeToken, 'create_field', {
+      boardId: board.id, name: 'Size', kind: 'select', showOnCard: true,
+      options: [{ label: 'Small', color: '#22c55e' }, { label: 'Large' }],
+    })).json()
+    expect(size).toMatchObject({ name: 'Size', kind: 'select', showOnCard: true })
+    const [small, large] = size.options
+    expect(small).toMatchObject({ label: 'Small', color: '#22c55e' })
+    expect(large.color).toMatch(/^#[0-9a-f]{6}$/)
+    const notes = (await tool(writeToken, 'create_field', { boardId: board.id, name: 'Notes', kind: 'text' })).json()
+
+    const card = (await tool(writeToken, 'create_card', { boardId: board.id, columnId: board.columns[0]!.id, title: 'Fielded' })).json()
+    expect((await tool(writeToken, 'set_field_value', { cardId: card.id, fieldId: size.id, value: large.id })).json()).toEqual({ value: large.id })
+    expect((await tool(writeToken, 'set_field_value', { cardId: card.id, fieldId: notes.id, value: 'hi' })).isError).toBe(false)
+    // A label is not an option id.
+    expect((await tool(writeToken, 'set_field_value', { cardId: card.id, fieldId: size.id, value: 'Large' })).text).toMatch(/^400/)
+
+    const view = (await tool(readToken, 'get_board', { boardId: board.id })).json()
+    expect(view.fields).toContainEqual({ id: size.id, name: 'Size', kind: 'select', showOnCard: true, options: [small, large] })
+    expect(view.fields).toContainEqual({ id: notes.id, name: 'Notes', kind: 'text', showOnCard: false })
+    const fieldsOf = (v: any) => v.columns.flatMap((c: any) => c.cards).find((c: any) => c.id === card.id).fields
+    expect(fieldsOf(view)).toEqual({ Size: 'Large', Notes: 'hi' })
+
+    // Renaming an option without a colour keeps its colour; dropping Small keeps the card's Large.
+    const updated = (await tool(writeToken, 'update_field', {
+      boardId: board.id, fieldId: size.id, name: 'T-shirt', showOnCard: false,
+      options: [{ id: large.id, label: 'Big' }, { label: 'Medium', color: '#0000ff' }],
+    })).json()
+    expect(updated).toMatchObject({ name: 'T-shirt', showOnCard: false })
+    expect(updated.options).toEqual([{ id: large.id, label: 'Big', color: large.color }, expect.objectContaining({ label: 'Medium', color: '#0000ff' })])
+    expect((await tool(writeToken, 'update_field', { boardId: board.id, fieldId: notes.id, aboveId: null, belowId: size.id })).isError).toBe(false)
+
+    const after = (await tool(readToken, 'get_board', { boardId: board.id })).json()
+    expect(after.fields.map((f: { id: string }) => f.id).slice(0, 2)).toEqual([notes.id, size.id])
+    expect(fieldsOf(after)).toEqual({ 'T-shirt': 'Big', 'Notes': 'hi' })
+
+    expect((await tool(writeToken, 'set_field_value', { cardId: card.id, fieldId: notes.id, value: null })).json()).toEqual({ value: null })
+    expect((await tool(readToken, 'set_field_value', { cardId: card.id, fieldId: notes.id, value: 'x' })).isError).toBe(true)
+  })
 })
 
 describe('board bots', () => {
