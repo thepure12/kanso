@@ -35,7 +35,8 @@ const instructions = `Kanso is a kanban app. Typical flow: list_boards, then get
 members and fields (ids needed by the write tools), then get_card for one card's description, checklist, comments
 and links. Use search to find cards by text across boards and my_work for cards assigned to or watched by you.
 Board structure: columns, card tags (labels on cards), column tags (named sets of columns that filter the board view),
-saved views (named view + filter presets people pick in the toolbar),
+saved views (named view + filter presets people pick in the toolbar), buttons (workflows the board's people defined;
+run_button runs one instead of chaining its steps by hand),
 time-based automations, event rules and agent rules (which bot works on which cards, list_agent_rules for their
 instructions); get_board lists them with their ids and colours.
 Everything runs as the token's user: you only see and change what they can. Dates are YYYY-MM-DD.
@@ -115,7 +116,7 @@ export function createMcpServer(caller: McpCaller): McpServer {
     .map(b => ({ id: b.id, name: b.name, role: b.role, archived: b.archivedAt !== null, starred: b.starred }))))
 
   server.registerTool('get_board', {
-    description: 'A board with its columns in order (cards in each, in order), tags, members, custom fields, card templates, saved views, automations, rules and agent rules (without instructions). The last column counts as done.',
+    description: 'A board with its columns in order (cards in each, in order), tags, members, custom fields, card templates, buttons, saved views, automations, rules and agent rules (without instructions). The last column counts as done.',
     inputSchema: { boardId: id },
     annotations: read,
   }, ({ boardId }) => run(async () => boardForAgent(await call<BoardDetail>(`/api/boards/${boardId}`))))
@@ -314,6 +315,15 @@ export function createMcpServer(caller: McpCaller): McpServer {
     inputSchema: { cardId: id },
     annotations: write,
   }, ({ cardId }) => run(() => call(`/api/cards/${cardId}/restore`, { method: 'POST' })))
+
+  server.registerTool('run_button', {
+    description: 'Run one of the board\'s buttons (get_board lists them with their steps) as you, all steps or none. '
+      + 'Card buttons need cardId, a card in one of the button\'s columnIds (null = every column) or among its cardIds; '
+      + 'board buttons take none. Moves go to the end of the column, so column rules run. '
+      + 'Returns how many steps were skipped because their column, tag or person is gone.',
+    inputSchema: { buttonId: id, cardId: id.optional() },
+    annotations: write,
+  }, ({ buttonId, cardId }) => run(() => call(`/api/buttons/${buttonId}/run`, { method: 'POST', body: { cardId } })))
 
   server.registerTool('add_comment', {
     description: 'Comment on a card (Markdown). Assignees and watchers are notified.',

@@ -1,3 +1,4 @@
+import type { BoardButton } from '#shared/buttons'
 import type { BoardDetail, Card, CardDetail, CardRecurrence, ColumnRule, FieldValue, SavedView } from '#shared/types/board'
 
 /**
@@ -127,6 +128,23 @@ export function boardForAgent(board: BoardDetail) {
       const recurrence = board.recurrences.find(r => r.templateId === t.id)
       return { id: t.id, title: t.title, column: board.columns.find(c => c.id === t.columnId)?.title, ...(recurrence ? { recurrence: recurrenceForAgent(board, recurrence) } : {}) }
     }),
+    buttons: board.buttons.map(buttonForAgent),
+  }
+}
+
+/**
+ * A button as run_button needs it: card buttons with the columns they are
+ * offered in (null = every column) and the cards they were added to one by one.
+ */
+export function buttonForAgent(b: BoardButton) {
+  return {
+    id: b.id,
+    name: b.name,
+    scope: b.scope,
+    shared: b.shared,
+    tooltip: b.tooltip ?? undefined,
+    ...(b.scope === 'card' ? { columnIds: b.columnIds, cardIds: b.cardIds.length ? b.cardIds : undefined } : {}),
+    steps: b.steps,
   }
 }
 

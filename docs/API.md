@@ -134,7 +134,7 @@ same permissions, validation and scope rules apply, and changes show up live on 
 
 - **Read tools** (every token): `list_boards`, `get_board` (columns with their cards, colours and rules, card tags, column
   tags, assignee groups, access groups (owners), saved views, automations, rules, agent rules without their instructions, scheduled card actions, accent, members, fields
-  with select options' ids, templates with their column and recurring schedule), `list_agent_rules` (a board's agent rules with instructions),
+  with select options' ids, templates with their column and recurring schedule, buttons with their scope, columns, cards and steps), `list_agent_rules` (a board's agent rules with instructions),
   `get_card` (description, checklists with their items, comments with their reactions, links, attachments, time entries and their total, recent activity),
   `get_attachment` (text files as text, paged with `offset`/`maxChars`; PNG/JPEG/GIF/WebP images up to 5 MB as image content; other files only name and size), `list_snoozed` and `list_archived` (a board's cards that `get_board` leaves out, with their column; wake or unarchive them with `update_card` `snoozedUntil: null` / `archived: false`), `search`, `my_work`,
   `list_notifications`, `list_trash` (a board's deleted cards; editors).
@@ -144,7 +144,7 @@ same permissions, validation and scope rules apply, and changes show up live on 
   `update_column_tag` (name, colour, columns), `create_assignee_group`, `update_assignee_group` (name, members), `create_access_group`, `update_access_group` (name, access per column, card, card tag or column tag, members; owners), `create_saved_view`, `update_saved_view` (personal or shared; view, swimlanes, column tag, filter; only the given parts change), `create_automation` (board, column or card), `update_automation`, `create_column_rule` (every kind; tag, assignee, button and mark-completed rules also apply to the column's cards unless `applyToExisting: false`), `delete_column_rule`, `create_rule`, `update_rule`, `create_agent_rule`, `update_agent_rule` (only the given fields change; `active` alone
   turns it on or off), `create_field`, `update_field` (name, shown on cards, select options: the list is replaced, ids keep
   options, order), `set_field_value` (a card's value, null clears; select fields take an option id, not its label),
-  `schedule_card_action`, `save_as_template` (`withAssignees`), `set_recurrence` (a template's schedule: daily, weekly with `weekdays`, monthly with `dayOfMonth`, `interval`, `dueInDays`, `active`), `remove_recurrence`, `set_board_accent`,
+  `schedule_card_action`, `save_as_template` (`withAssignees`), `set_recurrence` (a template's schedule: daily, weekly with `weekdays`, monthly with `dayOfMonth`, `interval`, `dueInDays`, `active`), `remove_recurrence`, `set_board_accent`, `run_button` (a board's card or board button, as `POST /api/buttons/:id/run`; card buttons need `cardId`),
   `mark_notifications_read` (given ids, or all). Apart from `delete_comment`, `delete_time_entry`, `delete_column_rule`, `remove_recurrence` and the checklist ones there are no delete tools.
 - `batch` (every token, with the tools that token sees): up to 200 calls of the other tools in one request,
   `{calls: [{tool, arguments}], stopOnError?}`, run in order, each exactly as when called alone and saved on its own (a

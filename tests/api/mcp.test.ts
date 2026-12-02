@@ -602,6 +602,31 @@ describe('mcp endpoint', () => {
     expect((await tool(writeToken, 'set_field_value', { cardId: card.id, fieldId: notes.id, value: null })).json()).toEqual({ value: null })
     expect((await tool(readToken, 'set_field_value', { cardId: card.id, fieldId: notes.id, value: 'x' })).isError).toBe(true)
   })
+
+  it('lists buttons in get_board and runs them', async () => {
+    const [todo, doing, done] = board.columns
+    const make = async (body: Record<string, unknown>) => (await alice.req<{ id: string }>(`/api/boards/${board.id}/buttons`, { method: 'POST', body })).data
+    const start = await make({ scope: 'card', name: 'Start', shared: true, tooltip: 'Take it', columnIds: [todo!.id], steps: [{ kind: 'move', columnId: doing!.id }, { kind: 'setPriority', priority: 'high' }] })
+    const sweep = await make({ scope: 'board', name: 'Sweep', shared: true, steps: [{ kind: 'moveColumnCards', from: doing!.id, to: done!.id }] })
+
+    const view = (await tool(readToken, 'get_board', { boardId: board.id })).json()
+    expect(view.buttons).toEqual(expect.arrayContaining([
+      { id: start.id, name: 'Start', scope: 'card', shared: true, tooltip: 'Take it', columnIds: [todo!.id], steps: [{ kind: 'move', columnId: doing!.id }, { kind: 'setPriority', priority: 'high' }] },
+      { id: sweep.id, name: 'Sweep', scope: 'board', shared: true, steps: [{ kind: 'moveColumnCards', from: doing!.id, to: done!.id }] },
+    ]))
+
+    const card = (await tool(writeToken, 'create_card', { boardId: board.id, columnId: todo!.id, title: 'Buttoned' })).json()
+    expect((await tool(readToken, 'run_button', { buttonId: start.id, cardId: card.id })).isError).toBe(true)
+    expect((await tool(writeToken, 'run_button', { buttonId: start.id })).text).toMatch(/^400/)
+    expect((await tool(writeToken, 'run_button', { buttonId: start.id, cardId: card.id })).json()).toEqual({ skipped: 0 })
+    const moved = (await alice.req<BoardDetail>(`/api/boards/${board.id}`)).data.cards.find(c => c.id === card.id)!
+    expect(moved).toMatchObject({ columnId: doing!.id, priority: 'high' })
+    // Now in Doing, where Start is not offered.
+    expect((await tool(writeToken, 'run_button', { buttonId: start.id, cardId: card.id })).text).toMatch(/^409/)
+
+    expect((await tool(writeToken, 'run_button', { buttonId: sweep.id })).json()).toEqual({ skipped: 0 })
+    expect((await alice.req<BoardDetail>(`/api/boards/${board.id}`)).data.cards.find(c => c.id === card.id)!.columnId).toBe(done!.id)
+  })
 })
 
 describe('board bots', () => {
