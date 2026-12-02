@@ -2,6 +2,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { describe, expect, it } from 'vitest'
 import { VueDraggable } from 'vue-draggable-plus'
 import BoardSwimlanes from '~/components/BoardSwimlanes.vue'
+import BoardCard from '~/components/BoardCard.vue'
 import type { Card, Column } from '#shared/types/board'
 
 const card = (id: string, over: Partial<Card> = {}): Card => ({
@@ -31,5 +32,26 @@ describe('BoardSwimlanes', () => {
     target.vm.$emit('add', { item })
     await new Promise(r => setTimeout(r))
     expect(w.emitted('move')).toEqual([[lists.c1[0], 'c2', 2, 'low']])
+  })
+
+  it('hides filtered cards and leaves unchanged cards alone when the filter changes', async () => {
+    const lists = { c1: [card('a'), card('b'), card('c')], c2: [] }
+    const w = await mountSuspended(BoardSwimlanes, {
+      props: {
+        groupBy: 'priority', columns, columnWidth: () => 288, collapsed: () => false, lists,
+        tags: [], fields: [], members: [], visibleIds: new Set(['a', 'b', 'c']), blockedIds: new Set(),
+        canEdit: true, dragDisabled: false, today: '2026-11-20',
+      },
+    })
+    const cards = () => Object.fromEntries(w.findAllComponents(BoardCard).map(c => [c.props('card').id, c]))
+    const before = Object.fromEntries(Object.entries(cards()).map(([id, c]) => [id, c.vm.$.subTree]))
+    await w.setProps({ visibleIds: new Set(['a', 'c']) })
+    const after = cards()
+    expect((after.b!.element as HTMLElement).style.display).toBe('none')
+    expect((after.a!.element as HTMLElement).style.display).toBe('')
+    // A directive (v-show) on BoardCard re-rendered every card on each parent render; a reload caused
+    // by someone else's change then froze large boards. Cards whose props stayed the same keep their render.
+    expect(after.a!.vm.$.subTree).toBe(before.a)
+    expect(after.c!.vm.$.subTree).toBe(before.c)
   })
 })
