@@ -117,7 +117,7 @@ describe('mcp endpoint', () => {
 
     const names = (token: string) => mcp(token, 'tools/list').then(r => r.body.result.tools.map((t: { name: string }) => t.name) as string[])
     const readOnly = await names(readToken)
-    expect(readOnly).toEqual(expect.arrayContaining(['list_boards', 'get_board', 'get_card', 'search', 'my_work', 'list_notifications', 'list_trash']))
+    expect(readOnly).toEqual(expect.arrayContaining(['list_boards', 'get_board', 'get_card', 'search', 'my_work', 'list_notifications', 'list_trash', 'list_snoozed', 'list_archived']))
     expect(readOnly).not.toContain('create_card')
     expect(readOnly).not.toContain('delete_card')
     expect(await names(writeToken)).toEqual(expect.arrayContaining(['create_card', 'update_card', 'move_card', 'delete_card', 'restore_card', 'add_comment']))
@@ -136,6 +136,33 @@ describe('mcp endpoint', () => {
     const denied = await tool(bobRead, 'get_board', { boardId: board.id })
     expect(denied.isError).toBe(true)
     expect(denied.text).toMatch(/^404/)
+  })
+
+  it('lists snoozed and archived cards, which update_card wakes and unarchives', async () => {
+    const [todo, doing] = board.columns
+    const snoozed = (await tool(writeToken, 'create_card', { boardId: board.id, columnId: todo!.id, title: 'Snoozed by an agent' })).json()
+    const archived = (await tool(writeToken, 'create_card', { boardId: board.id, columnId: doing!.id, title: 'Archived by an agent' })).json()
+    expect((await tool(writeToken, 'update_card', { cardId: snoozed.id, snoozedUntil: '2030-01-02' })).isError).toBe(false)
+    expect((await tool(writeToken, 'update_card', { cardId: archived.id, archived: true })).isError).toBe(false)
+
+    expect((await tool(readToken, 'list_snoozed', { boardId: board.id })).json()).toEqual([
+      { id: snoozed.id, columnId: todo!.id, column: todo!.title, title: 'Snoozed by an agent', snoozedUntil: '2030-01-02' },
+    ])
+    const archivedList = (await tool(readToken, 'list_archived', { boardId: board.id })).json()
+    expect(archivedList).toEqual([expect.objectContaining({ id: archived.id, columnId: doing!.id, column: doing!.title, title: 'Archived by an agent' })])
+    expect((await tool(readToken, 'get_card', { boardId: board.id, cardId: archived.id })).text).toMatch(/list_archived/)
+
+    expect((await tool(writeToken, 'update_card', { cardId: snoozed.id, snoozedUntil: null })).isError).toBe(false)
+    expect((await tool(writeToken, 'update_card', { cardId: archived.id, archived: false })).isError).toBe(false)
+    expect((await tool(readToken, 'list_snoozed', { boardId: board.id })).json()).toEqual([])
+    expect((await tool(readToken, 'list_archived', { boardId: board.id })).json()).toEqual([])
+    const view = (await tool(readToken, 'get_board', { boardId: board.id })).json()
+    const cardIds = view.columns.flatMap((c: { cards: { id: string }[] }) => c.cards.map(card => card.id))
+    expect(cardIds).toEqual(expect.arrayContaining([snoozed.id, archived.id]))
+
+    const bobRead = await bob.token(['read'])
+    expect((await tool(bobRead, 'list_archived', { boardId: board.id })).isError).toBe(true)
+    await Promise.all([snoozed.id, archived.id].map(cardId => alice.req(`/api/cards/${cardId}`, { method: 'DELETE' })))
   })
 
   it('writes through the REST routes with a write token, and a read token cannot', async () => {

@@ -127,9 +127,30 @@ export function createMcpServer(caller: McpCaller): McpServer {
   }, ({ boardId, cardId }) => run(async () => {
     const [board, detail] = await Promise.all([call<BoardDetail>(`/api/boards/${boardId}`), call<CardDetail>(`/api/cards/${cardId}`)])
     const card = board.cards.find(c => c.id === cardId)
-    if (!card) throw new ToolError('404 Card not found on this board (archived cards and templates are not shown)')
+    if (!card) throw new ToolError('404 Card not found on this board (archived, snoozed and template cards are not shown; see list_archived and list_snoozed)')
     return cardForAgent(board, card, detail)
   }))
+
+  /** Adds the column title to each card of a snoozed or archived list (those cards are not in get_board). */
+  async function withColumns<T extends { columnId: string }>(boardId: string, path: string) {
+    const [board, cards] = await Promise.all([call<BoardDetail>(`/api/boards/${boardId}`), call<T[]>(path)])
+    const titles = new Map(board.columns.map(c => [c.id, c.title]))
+    return cards.map(c => ({ ...c, column: titles.get(c.columnId) ?? null }))
+  }
+
+  server.registerTool('list_snoozed', {
+    description: 'A board\'s snoozed cards (hidden from get_board until their snoozedUntil date), the next to wake first. '
+      + 'To wake one now, call update_card with snoozedUntil: null.',
+    inputSchema: { boardId: id },
+    annotations: read,
+  }, ({ boardId }) => run(() => withColumns(boardId, `/api/boards/${boardId}/snoozed`)))
+
+  server.registerTool('list_archived', {
+    description: 'A board\'s archived cards (not in get_board), most recently archived first. '
+      + 'To unarchive one, call update_card with archived: false; it goes back to its column.',
+    inputSchema: { boardId: id },
+    annotations: read,
+  }, ({ boardId }) => run(() => withColumns(boardId, `/api/boards/${boardId}/archived`)))
 
   server.registerTool('search', {
     description: 'Full-text search (prefix match on words) over card titles, descriptions, comments, board names and column titles on every board you can see.',
@@ -238,7 +259,7 @@ export function createMcpServer(caller: McpCaller): McpServer {
   }, ({ templateId }) => run(() => call(`/api/cards/${templateId}/recurrence`, { method: 'DELETE' })))
 
   server.registerTool('update_card', {
-    description: 'Change a card. Only the given fields change; tagIds and assigneeIds replace the whole set (ids from get_board). null clears a value. archived: true archives the card.',
+    description: 'Change a card. Only the given fields change; tagIds and assigneeIds replace the whole set (ids from get_board). null clears a value. archived: true archives the card, false unarchives it (list_archived finds them); snoozedUntil: null wakes a snoozed card (list_snoozed).',
     inputSchema: {
       cardId: id,
       title: z.string().min(1).max(CARD_TITLE_MAX).optional(),
