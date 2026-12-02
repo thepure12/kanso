@@ -251,6 +251,16 @@ describe('mcp endpoint', () => {
     expect((await tool(writeToken, 'update_column', { columnId: col.id, color: '#ff0000', wipLimit: 3, aboveId: null, belowId: board.columns[0]!.id })).json())
       .toMatchObject({ color: '#ff0000', wipLimit: 3 })
 
+    // sort_column takes every shown card of the column once, else 409.
+    const sortCol = (await tool(writeToken, 'create_column', { boardId: board.id, title: 'Sorted' })).json()
+    const ids: string[] = []
+    for (const title of ['A', 'B', 'C']) ids.push((await tool(writeToken, 'create_card', { boardId: board.id, columnId: sortCol.id, title })).json().id)
+    const reversed = [...ids].reverse()
+    expect((await tool(writeToken, 'sort_column', { columnId: sortCol.id, cardIds: reversed })).json()).toEqual({ cardIds: reversed })
+    const sorted = (await tool(writeToken, 'get_board', { boardId: board.id })).json().columns.find((c: { id: string }) => c.id === sortCol.id)
+    expect(sorted.cards.map((c: { id: string }) => c.id)).toEqual(reversed)
+    expect((await tool(writeToken, 'sort_column', { columnId: sortCol.id, cardIds: ids.slice(1) })).text).toMatch(/^409/)
+
     const tag = (await tool(writeToken, 'create_tag', { boardId: board.id, name: 'Agent' })).json()
     expect(tag.color).toMatch(/^#[0-9a-f]{6}$/)
     expect((await tool(writeToken, 'update_tag', { tagId: tag.id, color: '#00AA00' })).json()).toMatchObject({ name: 'Agent', color: '#00aa00' })

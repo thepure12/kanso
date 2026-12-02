@@ -448,6 +448,12 @@ export function createMcpServer(caller: McpCaller): McpServer {
     annotations: write,
   }, ({ columnId, ...body }) => run(() => call(`/api/columns/${columnId}`, { method: 'PATCH', body })))
 
+  server.registerTool('sort_column', {
+    description: 'Reorder all cards of a column at once (by priority, due date or your own ranking). cardIds = every card shown in the column (get_board; not archived, snoozed or templates), each exactly once, top first; otherwise 409 (reload and retry). Column rules do not run.',
+    inputSchema: { columnId: id, cardIds: z.array(id).max(5000) },
+    annotations: write,
+  }, ({ columnId, cardIds }) => run(() => call(`/api/columns/${columnId}/order`, { method: 'PUT', body: { cardIds } })))
+
   const columnRuleHelp = 'Column rules run when a card is created in the column or moved into it (not on reorder within it): '
     + 'apply_tag / remove_tag (tagId), assign_to (userId, a board member), assign_mover (whoever creates or moves the card in; one per column), '
     + 'mark_completed (one per column), set_due (due date = today + dueDays; one per column), '
