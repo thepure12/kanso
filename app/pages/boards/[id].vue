@@ -164,6 +164,13 @@ onMounted(() => {
   watch(() => editingCard.value?.id ?? null, setCardQuery)
 })
 watch(() => route.query.card, openCardFromQuery)
+// The card dialog is a lazy chunk (LazyCardModal); fetch it once the page is idle so the
+// first card opens without waiting for it.
+onMounted(() => {
+  const preload = () => { void import('~/components/CardModal.vue') }
+  if ('requestIdleCallback' in window) requestIdleCallback(preload, { timeout: 3000 })
+  else setTimeout(preload, 1000)
+})
 /** The open card's direct link, for the dialog's "Copy link". */
 const cardLink = computed(() => editingCard.value && import.meta.client
   ? `${window.location.origin}${base}/boards/${id}?card=${editingCard.value.id}`
@@ -237,6 +244,15 @@ const visibleIds = computed(() => new Set(allCards.value.filter(c => matchesFilt
 // Limited members drag the cards they may edit (others carry .card-locked, filtered
 // out of dragging) into the columns they may edit (group put).
 const dragDisabled = computed(() => (!canEdit.value && !limited.value) || filtering.value)
+/**
+ * Cards the board view mounts per column: every card, or only the matching ones while a
+ * filter is on (drag is off then, so the rendered list may differ from the bound one).
+ * Filtered-out cards are not mounted at all, so a narrow filter on a big board stays cheap.
+ */
+function columnCards(columnId: string) {
+  const list = lists.value[columnId] ?? []
+  return filtering.value ? list.filter(c => visibleIds.value.has(c.id)) : list
+}
 /** Shown cards in board order, for the list, calendar and timeline views. */
 const visibleCards = computed(() => columns.value.flatMap(col => (lists.value[col.id] ?? []).filter(c => visibleIds.value.has(c.id))))
 
@@ -1017,7 +1033,7 @@ const settingsOpen = computed({
       @close="settingsOpen = false"
     />
     <div v-else-if="view === 'list'" class="flex-1 min-h-0 overflow-auto p-4 sm:p-6">
-      <BoardListView
+      <LazyBoardListView
         :class="panel"
         :cards="visibleCards"
         :columns="columns"
@@ -1033,7 +1049,7 @@ const settingsOpen = computed({
       />
     </div>
     <div v-else-if="view === 'calendar'" class="flex-1 min-h-0 overflow-auto p-4 sm:p-6">
-      <BoardCalendarView
+      <LazyBoardCalendarView
         :class="panel"
         :cards="visibleCards"
         :tags="tags"
@@ -1045,10 +1061,10 @@ const settingsOpen = computed({
       />
     </div>
     <div v-else-if="view === 'timeline'" class="flex-1 min-h-0 overflow-auto p-4 sm:p-6">
-      <BoardTimelineView :class="panel" :cards="visibleCards" :columns="columns" :today="today" @open="cardId => editingCardId = cardId" />
+      <LazyBoardTimelineView :class="panel" :cards="visibleCards" :columns="columns" :today="today" @open="cardId => editingCardId = cardId" />
     </div>
     <div v-else-if="groupBy !== 'none'" class="flex-1 min-h-0 overflow-auto">
-      <BoardSwimlanes
+      <LazyBoardSwimlanes
         :class="panel"
         :group-by="groupBy"
         :columns="shownColumns"
@@ -1281,7 +1297,7 @@ const settingsOpen = computed({
                 @update="onCardDrop(col.id, $event)"
               >
                 <BoardCard
-                  v-for="card in lists[col.id]"
+                  v-for="card in columnCards(col.id)"
                   :key="card.id"
                   :class="boardCardClass(card)"
                   :data-card-id="card.id"
@@ -1325,7 +1341,7 @@ const settingsOpen = computed({
       </div>
     </div>
 
-    <BulkActionsBar
+    <LazyBulkActionsBar
       v-if="selecting"
       :count="selected.size"
       :columns="columns"
@@ -1335,7 +1351,7 @@ const settingsOpen = computed({
       @apply="applyBulk"
       @clear="clearSelection"
     />
-    <CardQuickEdit
+    <LazyCardQuickEdit
       v-if="quickEdit && quickEditCard"
       v-model:open="quickEditOpen"
       :card="quickEditCard"
@@ -1344,7 +1360,7 @@ const settingsOpen = computed({
       :members="board.members"
       @update="patch => updateCard(quickEditCard!, patch)"
     />
-    <CardModal
+    <LazyCardModal
       v-if="editingCard"
       v-model:open="cardOpen"
       :card="editingCard"

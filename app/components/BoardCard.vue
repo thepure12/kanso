@@ -73,7 +73,8 @@ function selectByKey() {
 const coarsePointer = useCoarsePointer()
 // The hover controls (select box, delete, complete circle) mount only once the card has been
 // hovered or focused: most cards of a big board never are, and each control is a tooltip + button.
-// Touch screens show them all the time, so they mount at once there.
+// Touch screens show them all the time, so they mount at once there. The tooltips of tag bars,
+// field chips and card buttons (DeferredTooltip) also wait for the first hover or focus.
 const touched = ref(false)
 function touch() {
   touched.value = true
@@ -177,7 +178,7 @@ const dueAriaLabel = computed(() => {
       class="-mx-3 -mt-3 mb-2 h-32 w-[calc(100%+1.5rem)] max-w-none object-cover rounded-t-lg"
     >
     <div v-if="cardTags.length" class="flex flex-wrap gap-1 mb-2" :class="props.canEdit && 'pe-12'">
-      <TagChip v-for="t in cardTags" :key="t.id" :tag="t" :compact="!labels.tagNames" />
+      <TagChip v-for="t in cardTags" :key="t.id" :tag="t" :compact="!labels.tagNames" :tooltip="touched" />
     </div>
     <UTextarea
       v-if="editingTitle"
@@ -198,7 +199,7 @@ const dueAriaLabel = computed(() => {
     />
     <div v-else class="flex items-start gap-1" :class="props.canEdit && 'pe-12'">
       <!-- Complete toggle: always shown once complete; editors see the empty circle on hover (touch: in the dialog). -->
-      <UTooltip v-if="completed || (props.canEdit && showControls)" :text="t(completed ? 'boardCard.reopen' : 'boardCard.complete')" :disabled="!props.canEdit">
+      <DeferredTooltip v-if="completed || (props.canEdit && showControls)" :armed="touched && props.canEdit" :text="t(completed ? 'boardCard.reopen' : 'boardCard.complete')">
         <button
           type="button"
           class="card-complete shrink-0 -ms-0.5 mt-px size-4 inline-flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -213,7 +214,7 @@ const dueAriaLabel = computed(() => {
         >
           <UIcon :name="completed ? 'i-lucide-circle-check' : 'i-lucide-circle'" class="size-4" />
         </button>
-      </UTooltip>
+      </DeferredTooltip>
       <p
         class="min-w-0 flex-1 text-sm font-medium break-words"
         :class="completed && 'line-through text-muted'"
@@ -227,14 +228,14 @@ const dueAriaLabel = computed(() => {
     </div>
     <div v-if="fieldChips.length" class="flex flex-wrap gap-1 mt-2">
       <template v-for="chip in fieldChips" :key="chip.id">
-        <UTooltip v-if="chip.color" :text="`${chip.name}: ${chip.text}`">
+        <DeferredTooltip v-if="chip.color" :armed="touched" :text="`${chip.name}: ${chip.text}`">
           <span
             class="inline-flex items-center max-w-full rounded px-1.5 py-0.5 text-xs font-medium truncate"
             :style="{ backgroundColor: chip.color, color: contrastText(chip.color) }"
           >
             {{ chip.text }}
           </span>
-        </UTooltip>
+        </DeferredTooltip>
         <UBadge
           v-else-if="chip.kind === 'checkbox'"
           color="neutral"
@@ -244,7 +245,7 @@ const dueAriaLabel = computed(() => {
           :label="chip.name"
           class="max-w-full"
         />
-        <UTooltip v-else :text="`${chip.name}: ${chip.text}`">
+        <DeferredTooltip v-else :armed="touched" :text="`${chip.name}: ${chip.text}`">
           <UBadge
             color="neutral"
             variant="outline"
@@ -252,7 +253,7 @@ const dueAriaLabel = computed(() => {
             :label="`${chip.name}: ${chip.text}`"
             class="max-w-full truncate"
           />
-        </UTooltip>
+        </DeferredTooltip>
       </template>
     </div>
     <div v-if="hasMeta" class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-2 text-xs text-dimmed">
@@ -315,7 +316,7 @@ const dueAriaLabel = computed(() => {
       </UAvatarGroup>
     </div>
     <div v-if="showButtons" class="flex flex-wrap gap-1 mt-2" :class="buttonAlignClass(props.buttonAlign)" role="group" :aria-label="t('buttons.cardButtons')">
-      <UTooltip v-for="b in shownButtons" :key="b.id" :text="b.tooltip ?? undefined" :disabled="!b.tooltip">
+      <DeferredTooltip v-for="b in shownButtons" :key="b.id" :armed="touched && !!b.tooltip" :text="b.tooltip ?? undefined">
         <UButton
           :icon="b.icon ?? 'i-lucide-zap'"
           :label="b.name"
@@ -328,7 +329,7 @@ const dueAriaLabel = computed(() => {
           :ui="{ label: 'truncate' }"
           @click.stop="emit('runButton', b)"
         />
-      </UTooltip>
+      </DeferredTooltip>
     </div>
   </UCard>
 </template>

@@ -65,6 +65,15 @@ watch([() => props.lists, lanes, () => props.columns], () => {
   ]))]))
 }, { deep: true, immediate: true })
 
+/**
+ * Cards a cell mounts: all of them, or only the shown ones while drag is off (a filter is on,
+ * or the user cannot drag), so filtered-out cards are not mounted at all.
+ */
+function cellCards(laneKey: string, columnId: string) {
+  const list = cells.value[laneKey]?.[columnId] ?? []
+  return props.dragDisabled ? list.filter(c => props.visibleIds.has(c.id)) : list
+}
+
 // Multi-valued groupings drag within their lane only (see isMultiValued).
 const group = (laneKey: string) => isMultiValued(props.groupBy) ? `lane-${laneKey}` : 'lane-cards'
 const laneCount = (laneKey: string) => props.columns.reduce((n, col) =>
@@ -204,7 +213,7 @@ function onCollapsedDrop(laneKey: string, columnId: string, e: SortableEvent) {
             @update="onDrop(lane.key, col.id, $event)"
           >
             <BoardCard
-              v-for="card in cells[lane.key]![col.id]"
+              v-for="card in cellCards(lane.key, col.id)"
               :class="props.visibleIds.has(card.id) ? undefined : HIDDEN_CLASS"
               :key="card.id"
               :data-card-id="card.id"

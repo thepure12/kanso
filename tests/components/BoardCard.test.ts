@@ -52,6 +52,21 @@ describe('BoardCard', () => {
     expect(selecting.find('[aria-label="Select card"]').exists()).toBe(true)
   })
 
+  it('mounts the tooltips of tag bars, field chips and card buttons only once the card is hovered', async () => {
+    const fields: BoardField[] = [{ id: 'f1', name: 'Size', kind: 'text', options: [], position: 1, showOnCard: true }]
+    const buttons = [{ id: 'b1', boardId: 'b', userId: null, scope: 'card', name: 'Go', icon: null, color: 'accent', tooltip: 'Run it', steps: [], columnIds: null, cardIds: [], createdBy: null }]
+    const w = await mountSuspended(BoardCard, {
+      props: { card: card({ tagIds: ['t1'], fields: { f1: 'L' }, completedAt: '2026-10-01T00:00:00Z' }), tags, fields, members, canEdit: true, today: '2026-10-13', buttons: buttons as never },
+    })
+    const tooltips = () => w.findAllComponents({ name: 'UTooltipStub' }).length
+    expect(w.text()).toContain('Size: L')
+    expect(w.text()).toContain('Go')
+    expect(tooltips()).toBe(0)
+    await w.trigger('pointerenter')
+    // tag bar (when compact), field chip, card button, complete toggle, select box, delete
+    expect(tooltips()).toBeGreaterThanOrEqual(5)
+  })
+
   it('toggles completion for editors and shows completed cards to everyone', async () => {
     const w = await hovered(card())
     await w.find('button[aria-label="Mark complete"]').trigger('click')

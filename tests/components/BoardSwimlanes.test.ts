@@ -55,4 +55,23 @@ describe('BoardSwimlanes', () => {
     expect(after.a!.vm.$.subTree).toBe(before.a)
     expect(after.c!.vm.$.subTree).toBe(before.c)
   })
+  it('does not mount filtered cards while drag is off', async () => {
+    const lists = { c1: [card('a'), card('b'), card('c')], c2: [] }
+    const w = await mountSuspended(BoardSwimlanes, {
+      props: {
+        groupBy: 'priority', columns, columnWidth: () => 288, collapsed: () => false, lists,
+        tags: [], fields: [], members: [], visibleIds: new Set(['a', 'b', 'c']), blockedIds: new Set(),
+        canEdit: true, dragDisabled: true, today: '2026-11-20',
+      },
+    })
+    const cards = () => Object.fromEntries(w.findAllComponents(BoardCard).map(c => [c.props('card').id, c]))
+    const before = Object.fromEntries(Object.entries(cards()).map(([id, c]) => [id, c.vm.$.subTree]))
+    await w.setProps({ visibleIds: new Set(['a', 'c']) })
+    const after = cards()
+    expect(Object.keys(after).sort()).toEqual(['a', 'c'])
+    expect(after.a!.vm.$.subTree).toBe(before.a)
+    expect(after.c!.vm.$.subTree).toBe(before.c)
+    await w.setProps({ visibleIds: new Set(['a', 'b', 'c']) })
+    expect(Object.keys(cards()).sort()).toEqual(['a', 'b', 'c'])
+  })
 })
