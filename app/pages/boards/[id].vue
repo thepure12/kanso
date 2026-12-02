@@ -989,16 +989,6 @@ const settingsOpen = computed({
           <UButton icon="i-lucide-users" color="neutral" variant="outline" :aria-label="t('board.members')" @click="membersOpen = true">
             <span class="hidden sm:inline">{{ t('board.members') }}</span>
           </UButton>
-          <UTooltip :text="t('boardSettings.title')">
-            <UButton
-              icon="i-lucide-settings"
-              color="neutral"
-              :variant="settingsOpen ? 'soft' : 'ghost'"
-              :aria-label="t('boardSettings.title')"
-              :aria-pressed="settingsOpen"
-              @click="settingsOpen = !settingsOpen"
-            />
-          </UTooltip>
           <UDropdownMenu :items="boardMenu">
             <UButton icon="i-lucide-ellipsis" color="neutral" variant="ghost" :aria-label="t('board.actions')" />
           </UDropdownMenu>
