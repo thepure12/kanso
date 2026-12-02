@@ -689,6 +689,66 @@ describe('mcp endpoint', () => {
     expect((await tool(writeToken, 'run_button', { buttonId: sweep.id })).json()).toEqual({ skipped: 0 })
     expect((await alice.req<BoardDetail>(`/api/boards/${board.id}`)).data.cards.find(c => c.id === card.id)!.columnId).toBe(done!.id)
   })
+
+  it('serves boards, cards and my work as resources, for read tokens too', async () => {
+    const init = await mcp(readToken, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
+    expect(init.body.result.capabilities).toMatchObject({ resources: {}, prompts: {} })
+
+    const listed = (await mcp(readToken, 'resources/list')).body.result.resources as { uri: string, name: string }[]
+    expect(listed).toEqual(expect.arrayContaining([
+      expect.objectContaining({ uri: 'kanso://boards' }),
+      expect.objectContaining({ uri: 'kanso://my-work' }),
+      expect.objectContaining({ uri: `kanso://boards/${board.id}`, name: 'Agent board' }),
+    ]))
+    const templates = (await mcp(readToken, 'resources/templates/list')).body.result.resourceTemplates.map((t: { uriTemplate: string }) => t.uriTemplate)
+    expect(templates).toEqual(expect.arrayContaining(['kanso://boards/{boardId}', 'kanso://boards/{boardId}/cards/{cardId}']))
+
+    const read = async (uri: string, token = readToken) => (await mcp(token, 'resources/read', { uri })).body
+    const boards = await read('kanso://boards')
+    expect(JSON.parse(boards.result.contents[0].text)).toContainEqual(expect.objectContaining({ id: board.id, role: 'owner' }))
+
+    const view = await read(`kanso://boards/${board.id}`)
+    expect(view.result.contents[0]).toMatchObject({ uri: `kanso://boards/${board.id}`, mimeType: 'application/json' })
+    expect(JSON.parse(view.result.contents[0].text)).toEqual((await tool(readToken, 'get_board', { boardId: board.id })).json())
+
+    const card = (await tool(writeToken, 'create_card', { boardId: board.id, columnId: board.columns[0]!.id, title: 'Resource card' })).json()
+    const cardView = JSON.parse((await read(`kanso://boards/${board.id}/cards/${card.id}`)).result.contents[0].text)
+    expect(cardView).toMatchObject({ id: card.id, title: 'Resource card', column: board.columns[0]!.title })
+
+    const work = JSON.parse((await read('kanso://my-work')).result.contents[0].text)
+    expect(work.cards.map((c: { id: string }) => c.id)).toContain(card.id)
+
+    // Bob does not see Alice's board: a resource-not-found error, and it is not listed.
+    const bobRead = await bob.token(['read'])
+    expect((await read(`kanso://boards/${board.id}`, bobRead)).error).toMatchObject({ code: -32002, message: expect.stringMatching(/404/) })
+    expect((await read(`kanso://boards/${board.id}/cards/${card.id}`, bobRead)).error.code).toBe(-32002)
+    const bobListed = (await mcp(bobRead, 'resources/list')).body.result.resources.map((r: { uri: string }) => r.uri)
+    expect(bobListed).not.toContain(`kanso://boards/${board.id}`)
+  })
+
+  it('offers triage_board and standup prompts with the data embedded', async () => {
+    const names = (await mcp(readToken, 'prompts/list')).body.result.prompts.map((p: { name: string }) => p.name)
+    expect(names).toEqual(expect.arrayContaining(['triage_board', 'standup']))
+
+    const completion = await mcp(readToken, 'completion/complete', { ref: { type: 'ref/prompt', name: 'triage_board' }, argument: { name: 'boardId', value: 'agent' } })
+    expect(completion.body.result.completion.values).toContain(board.id)
+
+    const triage = (await mcp(readToken, 'prompts/get', { name: 'triage_board', arguments: { boardId: board.id, focus: 'the To do column' } })).body.result
+    expect(triage.messages[0].content).toMatchObject({ type: 'resource', resource: { uri: `kanso://boards/${board.id}`, mimeType: 'application/json' } })
+    expect(JSON.parse(triage.messages[0].content.resource.text).id).toBe(board.id)
+    expect(triage.messages[1].content.text).toContain('Agent board')
+    expect(triage.messages[1].content.text).toContain('Focus on: the To do column.')
+
+    const card = (await tool(writeToken, 'create_card', { boardId: board.id, columnId: board.columns[0]!.id, title: 'Standup card' })).json()
+    const standup = (await mcp(readToken, 'prompts/get', { name: 'standup', arguments: { boardId: board.id } })).body.result
+    expect(standup.messages[0].content.resource.uri).toBe('kanso://my-work')
+    expect(JSON.parse(standup.messages[0].content.resource.text).cards.map((c: { id: string }) => c.id)).toContain(card.id)
+    expect(standup.messages[1].content.text).toContain('"Agent board"')
+    expect((await mcp(readToken, 'prompts/get', { name: 'standup', arguments: {} })).body.result.messages).toHaveLength(2)
+
+    const bobRead = await bob.token(['read'])
+    expect((await mcp(bobRead, 'prompts/get', { name: 'triage_board', arguments: { boardId: board.id } })).body.error.code).toBe(-32002)
+  })
 })
 
 describe('teams and members', () => {

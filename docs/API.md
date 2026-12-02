@@ -155,6 +155,14 @@ same permissions, validation and scope rules apply, and changes show up live on 
   `create_card`. The result is `{succeeded, failed, skipped, results: [{tool, ok, result} | {tool, ok: false, error}]}`,
   with `isError` when any call did not succeed.
 - API errors come back as tool results with `isError` and the status, e.g. `404 Board not found`.
+- **Resources** (every token, read as the token's user, JSON): `kanso://boards` (as `list_boards`),
+  `kanso://boards/{boardId}` (as `get_board`; `resources/list` lists one per board you can see),
+  `kanso://boards/{boardId}/cards/{cardId}` (as `get_card`) and `kanso://my-work` (as `my_work`). A board or card you
+  cannot see is error `-32002` (resource not found). The server is stateless, so there are no subscriptions.
+- **Prompts** (every token): `triage_board {boardId, focus?}` (review a board and propose fixes: missing owners, dates or
+  priorities, overdue, blocked and stale cards, full columns, duplicates; changes only once you confirm) and
+  `standup {boardId?}` (done, doing, next and blockers from your cards). Each embeds the board or your cards as a
+  resource; `boardId` completes from board names.
 
 ```bash
 # Claude Code (the Account page shows this command when you create a token)

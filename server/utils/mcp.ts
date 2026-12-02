@@ -44,7 +44,9 @@ run_button runs one instead of chaining its steps by hand),
 time-based automations, event rules and agent rules (which bot works on which cards, list_agent_rules for their
 instructions); get_board lists them with their ids and colours.
 Everything runs as the token's user: you only see and change what they can. Dates are YYYY-MM-DD.
-To do many things at once (e.g. create dozens of cards with checklists), send them as one batch call instead of one call each.`
+To do many things at once (e.g. create dozens of cards with checklists), send them as one batch call instead of one call each.
+Boards, cards and your work are also resources (kanso://boards, kanso://boards/{boardId}, kanso://boards/{boardId}/cards/{cardId},
+kanso://my-work), and the prompts triage_board and standup start those tasks.`
 
 const id = z.uuid()
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/).describe('#rrggbb')
@@ -120,8 +122,7 @@ export function createMcpServer(caller: McpCaller): McpServer {
   server.registerTool('list_boards', {
     description: 'Boards you can see, with your role (viewer, commenter, editor, owner) and whether they are archived.',
     annotations: read,
-  }, () => run(async () => (await call<{ id: string, name: string, role: string, teamId: string | null, archivedAt: string | null, starred: boolean }[]>('/api/boards'))
-    .map(b => ({ id: b.id, name: b.name, role: b.role, teamId: b.teamId, archived: b.archivedAt !== null, starred: b.starred }))))
+  }, () => run(async () => boardsForAgent(await call('/api/boards'))))
 
   server.registerTool('export_board', {
     description: 'Export a board as the app\'s JSON export (columns with rules, card tags, column tags, assignee groups, fields, cards with checklists, '
@@ -154,10 +155,9 @@ export function createMcpServer(caller: McpCaller): McpServer {
     inputSchema: { boardId: id, cardId: id },
     annotations: read,
   }, ({ boardId, cardId }) => run(async () => {
-    const [board, detail] = await Promise.all([call<BoardDetail>(`/api/boards/${boardId}`), call<CardDetail>(`/api/cards/${cardId}`)])
-    const card = board.cards.find(c => c.id === cardId)
+    const card = await loadCardForAgent(call, boardId, cardId)
     if (!card) throw new ToolError('404 Card not found on this board (archived, snoozed and template cards are not shown; see list_archived and list_snoozed)')
-    return cardForAgent(board, card, detail)
+    return card
   }))
 
   /** Adds the column title to each card of a snoozed or archived list (those cards are not in get_board). */
@@ -250,6 +250,9 @@ export function createMcpServer(caller: McpCaller): McpServer {
     const data = Buffer.from(res._data ?? new ArrayBuffer(0))
     return new RawResult(attachmentContent(attachmentId, attachmentName(res.headers.get('content-disposition')), data, offset ?? 0, maxChars ?? TEXT_DEFAULT_CHARS))
   }))
+
+  // Read-only views for every token: boards, cards and my work as resources, plus prompts.
+  registerResourcesAndPrompts(server, path => call(path))
 
   if (!caller.canWrite) {
     registerBatch(server, registry, false)
