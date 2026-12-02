@@ -195,6 +195,15 @@ describe('mcp endpoint', () => {
     expect((await tool(readToken, 'list_trash', { boardId: board.id })).json()).toEqual([])
     expect((await tool(writeToken, 'restore_card', { cardId: doomed.id })).text).toMatch(/^404/)
 
+    // unlink_cards: removes it by the id get_card lists; read tokens do not get the tool.
+    expect(await mcp(readToken, 'tools/list').then(r => r.body.result.tools.map((t: { name: string }) => t.name))).not.toContain('unlink_cards')
+    const linkId = blocked.links[0].id
+    expect((await tool(writeToken, 'unlink_cards', { linkId })).isError).toBe(false)
+    expect((await tool(readToken, 'get_card', { boardId: board.id, cardId: card.id })).json().links).toEqual([])
+    const unlinked = await tool(writeToken, 'unlink_cards', { linkId })
+    expect(unlinked.isError).toBe(true)
+    expect(unlinked.text).toMatch(/^404/)
+
     // Time entries: log, change, list in get_card, delete.
     const entry = (await tool(writeToken, 'log_time', { cardId: card.id, minutes: 30, spentOn: '2030-01-01', note: 'Review' })).json()
     expect(entry).toMatchObject({ minutes: 30, spentOn: '2030-01-01', note: 'Review', userName: 'Alice' })

@@ -259,6 +259,12 @@ export function createMcpServer(caller: McpCaller): McpServer {
     annotations: write,
   }, ({ fromCardId, toCardId, kind }) => run(() => call(`/api/cards/${fromCardId}/links`, { method: 'POST', body: { toCardId, kind } })))
 
+  server.registerTool('unlink_cards', {
+    description: 'Remove a link between two cards (the link id from get_card\'s links, listed on both cards). Returns 404 when the link is gone or you may not edit the board.',
+    inputSchema: { linkId: id },
+    annotations: { ...write, destructiveHint: true },
+  }, ({ linkId }) => run(() => call(`/api/card-links/${linkId}`, { method: 'DELETE' })))
+
   server.registerTool('watch_card', {
     description: 'Watch a card: you get notifications for its comments, moves, due dates and archiving like its assignees (bots never start watching on their own). Already watching is fine. get_card lists watchers.',
     inputSchema: { cardId: id },
