@@ -29,7 +29,7 @@ const RESOURCE_NOT_FOUND = -32002
 
 const JSON_TYPE = 'application/json'
 
-interface BoardSummary { id: string, name: string, role: string, archivedAt: string | null, starred: boolean }
+interface BoardSummary { id: string, name: string, role: string, teamId: string | null, archivedAt: string | null, starred: boolean }
 
 export function boardsForAgent(boards: BoardSummary[]) {
   return boards.map(b => ({ id: b.id, name: b.name, role: b.role, teamId: b.teamId, archived: b.archivedAt !== null, starred: b.starred }))

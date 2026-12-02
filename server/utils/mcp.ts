@@ -3,7 +3,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import {
   AGENT_RULE_INSTRUCTIONS_MAX, AGENT_RULE_NAME_MAX, AGENT_RULE_SETTLE_MAX, agentRuleComments, agentRuleEvents, boardAutomationKinds, boardRuleEvents,
-  cardLinkKinds, columnRuleKinds, fieldKinds, priorities, recurrenceRules, scheduledCardActionKinds, type AgentRule, type Attachment, type BoardDetail, type ColumnRule, type CardDetail, type FieldOption, type SavedView,
+  cardLinkKinds, columnRuleKinds, fieldKinds, priorities, recurrenceRules, scheduledCardActionKinds, type AgentRule, type Attachment, type BoardDetail, type ColumnRule, type FieldOption, type SavedView,
   type TeamDetail, type TeamMember, type TeamSummary,
 } from '#shared/types/board'
 import { boardViews, dueFilters, savedViewName, type BoardView, type SavedViewConfig } from '#shared/savedViews'
