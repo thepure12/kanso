@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Attachment, Member } from '#shared/types/board'
+import type { MentionRange, MentionText } from '~/utils/mentions'
 
 /**
  * With `members`, typing `@` suggests people and inserts mention tokens (app/utils/mentions.ts).
@@ -24,6 +25,22 @@ const textarea = useTemplateRef<{ textareaRef: HTMLTextAreaElement | null }>('te
 const mention = ref<{ start: number, query: string } | null>(null)
 const highlighted = ref(0)
 
+// The textarea shows picked mentions as `@Name` and remembers where they are; the model keeps
+// the stored tokens (`@[Name](user:<id>)`, app/utils/mentions.ts), which the database reads.
+const state = shallowRef<MentionText>(parseMentionText(model.value))
+// Mention ranges per recent text, so the browser's own undo/redo brings picked mentions back.
+const history = new Map<string, MentionRange[]>()
+function setState(next: MentionText) {
+  state.value = next
+  history.delete(next.text)
+  history.set(next.text, next.mentions)
+  if (history.size > 200) history.delete(history.keys().next().value!)
+  model.value = serializeMentionText(next)
+}
+watch(model, (v) => {
+  if (v !== serializeMentionText(state.value)) state.value = parseMentionText(v)
+})
+
 const suggestions = computed(() => {
   if (!mention.value || !props.members?.length) return []
   const q = mention.value.query.toLowerCase()
@@ -38,23 +55,111 @@ function updateMention() {
     mention.value = null
     return
   }
-  // The textarea's own value: on `input` the model has not caught up with the keystroke yet.
-  mention.value = mentionQuery(el.value, el.selectionStart)
+  const at = mentionQuery(el.value, el.selectionStart)
+  // Right after a picked `@Name`: that is a mention already, not a new query.
+  mention.value = at && !state.value.mentions.some(m => m.start === at.start) ? at : null
   highlighted.value = 0
+}
+
+let caretBefore: number | null = null
+function onBeforeInput() {
+  caretBefore = textarea.value?.textareaRef?.selectionStart ?? null
+}
+
+function onInput(e: Event) {
+  const el = textarea.value?.textareaRef
+  if (!el) return
+  const kind = (e as InputEvent).inputType
+  const remembered = kind === 'historyUndo' || kind === 'historyRedo' ? history.get(el.value) : undefined
+  setState(remembered ? { text: el.value, mentions: remembered } : mentionTextAfterEdit(state.value, el.value, caretBefore))
+  caretBefore = null
+  updateMention()
 }
 
 async function pick(m: Member) {
   const el = textarea.value?.textareaRef
   const at = mention.value
   if (!el || !at) return
-  const token = `${mentionToken(m)} `
-  const caret = at.start + 1 + at.query.length
-  model.value = el.value.slice(0, at.start) + token + el.value.slice(caret)
+  const name = m.name.replace(/[[\]()]/g, '')
+  const shown = `@${name}`
+  const next = replaceMentionText(state.value, at.start, at.start + 1 + at.query.length, `${shown} `)
+  next.mentions = [...next.mentions, { start: at.start, end: at.start + shown.length, userId: m.userId, name }]
+  setState(next)
   mention.value = null
   await nextTick()
   el.focus()
-  el.setSelectionRange(at.start + token.length, at.start + token.length)
+  el.setSelectionRange(at.start + shown.length + 1, at.start + shown.length + 1)
 }
+
+// Backspace/Delete next to or inside a mention select the whole mention first, so the browser
+// deletes it as one unit (and its undo brings it back).
+function deleteMentionWhole(e: KeyboardEvent, el: HTMLTextAreaElement) {
+  const { selectionStart: s, selectionEnd: end } = el
+  const [a, b] = s !== end ? [s, end] : e.key === 'Backspace' ? [s - 1, s] : [s, s + 1]
+  const [wa, wb] = widenToMentions(state.value.mentions, a, b)
+  if (wa !== a || wb !== b) el.setSelectionRange(wa, wb)
+}
+
+// The caret never rests inside a mention: arrows jump over it, clicks go to the nearer edge.
+function snapCaret(e?: KeyboardEvent | MouseEvent) {
+  const el = textarea.value?.textareaRef
+  if (!el || el.selectionStart !== el.selectionEnd || (e && 'shiftKey' in e && e.shiftKey)) return
+  const c = el.selectionStart
+  const m = mentionAround(state.value.mentions, c)
+  if (!m) return
+  const key = e && 'key' in e ? e.key : ''
+  const to = key === 'ArrowLeft' ? m.start : key === 'ArrowRight' ? m.end : c - m.start < m.end - c ? m.start : m.end
+  el.setSelectionRange(to, to)
+}
+
+function onKeyup(e: KeyboardEvent) {
+  if (!e.key.startsWith('Arrow') && e.key !== 'Home' && e.key !== 'End') return
+  snapCaret(e)
+  updateMention()
+}
+
+function onClick(e: MouseEvent) {
+  snapCaret(e)
+  updateMention()
+}
+
+// Highlight boxes drawn over the textarea, in a copy of its text with the same box and font.
+const overlayStyle = ref<Record<string, string>>({})
+const scrollTop = ref(0)
+const segments = computed(() => {
+  const { text, mentions } = state.value
+  const out: { text: string, mention: boolean }[] = []
+  let last = 0
+  for (const m of [...mentions].sort((a, b) => a.start - b.start)) {
+    out.push({ text: text.slice(last, m.start), mention: false }, { text: text.slice(m.start, m.end), mention: true })
+    last = m.end
+  }
+  out.push({ text: `${text.slice(last)}\u200b`, mention: false })
+  return out
+})
+const copied = ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing', 'wordSpacing', 'textIndent', 'textTransform', 'tabSize',
+  'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'boxSizing'] as const
+function measureOverlay() {
+  const el = textarea.value?.textareaRef
+  if (!el || !state.value.mentions.length) return
+  const cs = getComputedStyle(el)
+  const style: Record<string, string> = Object.fromEntries(copied.map(k => [k, cs[k]]))
+  style.top = `${el.offsetTop}px`
+  style.left = `${el.offsetLeft}px`
+  style.width = `${el.offsetWidth}px`
+  style.height = `${el.offsetHeight}px`
+  overlayStyle.value = style
+  scrollTop.value = el.scrollTop
+}
+watch([state, preview], () => nextTick(measureOverlay))
+onMounted(() => {
+  measureOverlay()
+  const el = textarea.value?.textareaRef
+  if (!el || typeof ResizeObserver === 'undefined') return
+  const ro = new ResizeObserver(measureOverlay)
+  ro.observe(el)
+  onBeforeUnmount(() => ro.disconnect())
+})
 
 let uploads = 0
 
@@ -69,14 +174,15 @@ async function insertFiles(files: File[]) {
 
   const marker = `[${t('editor.uploading', { name: ok.map(f => f.name).join(', ') })}](uploading:${++uploads})`
   const { selectionStart: start, selectionEnd: end } = el
-  model.value = el.value.slice(0, start) + marker + el.value.slice(end)
+  setState(replaceMentionText(state.value, start, end, marker))
   await nextTick()
   el.focus()
   el.setSelectionRange(start + marker.length, start + marker.length)
 
   const added: Attachment[] = []
   for (let i = 0; i < ok.length; i += 5) added.push(...await props.upload(ok.slice(i, i + 5)))
-  model.value = model.value.replace(marker, added.map(attachmentMarkdown).join('\n'))
+  const at = state.value.text.indexOf(marker)
+  if (at >= 0) setState(replaceMentionText(state.value, at, at + marker.length, added.map(attachmentMarkdown).join('\n')))
 }
 
 // preventDefault also tells CardAttachments' document listener to leave the paste alone.
@@ -121,6 +227,8 @@ const hint = computed(() => {
 })
 
 function onKeydown(e: KeyboardEvent) {
+  const el = textarea.value?.textareaRef
+  if (el && (e.key === 'Backspace' || e.key === 'Delete')) deleteMentionWhole(e, el)
   if (!suggestions.value.length) return
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault()
@@ -175,19 +283,33 @@ function onKeydown(e: KeyboardEvent) {
     >
       <UTextarea
         ref="textarea"
-        v-model="model"
+        :model-value="state.text"
         class="w-full"
         :rows="props.rows ?? 6"
         autoresize
         :placeholder="props.placeholder"
         :disabled="props.disabled"
-        @input="updateMention"
-        @click="updateMention"
-        @keyup.left.right="updateMention"
+        @beforeinput="onBeforeInput"
+        @input="onInput"
+        @click="onClick"
+        @keyup="onKeyup"
         @keydown="onKeydown"
         @blur="mention = null"
         @paste="onPaste"
-      />
+        @scroll="scrollTop = ($event.target as HTMLTextAreaElement).scrollTop"
+      >
+        <div
+          v-if="state.mentions.length"
+          aria-hidden="true"
+          class="pointer-events-none absolute overflow-hidden border-solid border-transparent whitespace-pre-wrap break-words text-transparent"
+          :style="overlayStyle"
+        >
+          <div :style="{ transform: `translateY(-${scrollTop}px)` }">
+            <!-- One line: whitespace between these would shift the boxes. -->
+            <component :is="seg.mention ? 'mark' : 'span'" v-for="(seg, i) in segments" :key="i" :class="seg.mention && 'mention-mark'">{{ seg.text }}</component>
+          </div>
+        </div>
+      </UTextarea>
       <ul
         v-if="suggestions.length"
         role="listbox"

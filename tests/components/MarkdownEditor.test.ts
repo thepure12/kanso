@@ -19,6 +19,33 @@ describe('MarkdownEditor', () => {
     }
     await w.find('[role="option"]').trigger('mousedown')
     expect(value).toBe(`Hi @[Greg Beeley](user:${greg.userId}) `)
+    const area = el.element as HTMLTextAreaElement
+    expect(area.value).toBe('Hi @Greg Beeley ')
+    expect(w.find('mark.mention-mark').text()).toBe('@Greg Beeley')
+
+    // Typing on keeps the token; Backspace at the mention's end deletes all of it.
+    area.value = 'Hi @Greg Beeley ok'
+    area.setSelectionRange(18, 18)
+    await el.trigger('input')
+    expect(value).toBe(`Hi @[Greg Beeley](user:${greg.userId}) ok`)
+    area.setSelectionRange(15, 15)
+    await el.trigger('keydown', { key: 'Backspace' })
+    expect([area.selectionStart, area.selectionEnd]).toEqual([3, 15])
+  })
+
+  it('shows stored tokens as @Name and suggests nothing right after one', async () => {
+    const short = { ...greg, name: 'Greg' }
+    let value = `Ask @[Greg](user:${greg.userId})`
+    const w = await mountSuspended(MarkdownEditor, {
+      props: { 'modelValue': value, 'members': [short], 'onUpdate:modelValue': (v: string) => { value = v } },
+    })
+    const el = w.find('textarea')
+    const area = el.element as HTMLTextAreaElement
+    expect(area.value).toBe('Ask @Greg')
+    area.setSelectionRange(9, 9)
+    await el.trigger('click')
+    expect(w.find('[role="option"]').exists()).toBe(false)
+    expect(value).toBe(`Ask @[Greg](user:${greg.userId})`)
   })
 
   it('opens on Preview with previewWhenFilled unless the text is empty', async () => {

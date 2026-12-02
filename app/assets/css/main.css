@@ -45,6 +45,8 @@
 .markdown img { @apply block my-1 max-h-80 max-w-full rounded; }
 .markdown img:not(a img) { @apply cursor-zoom-in; }
 .markdown .mention { @apply rounded bg-primary/10 px-1 font-medium text-primary; }
+/* Picked mentions in MarkdownEditor: boxes drawn over the textarea's own text. */
+.mention-mark { @apply rounded-sm bg-primary/20 text-transparent; box-shadow: 0 0 0 1px color-mix(in oklab, var(--ui-primary) 35%, transparent); }
 
 /* Slightly shorter app header than the Nuxt UI default (4rem). */
 :root { --ui-header-height: 3.5rem; }
