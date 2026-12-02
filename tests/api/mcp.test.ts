@@ -117,9 +117,10 @@ describe('mcp endpoint', () => {
 
     const names = (token: string) => mcp(token, 'tools/list').then(r => r.body.result.tools.map((t: { name: string }) => t.name) as string[])
     const readOnly = await names(readToken)
-    expect(readOnly).toEqual(expect.arrayContaining(['list_boards', 'get_board', 'get_card', 'search', 'my_work', 'list_notifications']))
+    expect(readOnly).toEqual(expect.arrayContaining(['list_boards', 'get_board', 'get_card', 'search', 'my_work', 'list_notifications', 'list_trash']))
     expect(readOnly).not.toContain('create_card')
-    expect(await names(writeToken)).toEqual(expect.arrayContaining(['create_card', 'update_card', 'move_card', 'add_comment']))
+    expect(readOnly).not.toContain('delete_card')
+    expect(await names(writeToken)).toEqual(expect.arrayContaining(['create_card', 'update_card', 'move_card', 'delete_card', 'restore_card', 'add_comment']))
   })
 
   it('reads boards and cards as the token user', async () => {
@@ -181,6 +182,18 @@ describe('mcp endpoint', () => {
     const cycle = await tool(writeToken, 'link_cards', { fromCardId: card.id, toCardId: blocker.id, kind: 'blocks' })
     expect(cycle.isError).toBe(true)
     expect(cycle.text).toMatch(/^409/)
+
+    // Trash: delete_card moves a card to the trash, list_trash shows it, restore_card brings it back.
+    const doomed = (await tool(writeToken, 'create_card', { boardId: board.id, columnId: todo!.id, title: 'Delete me' })).json()
+    expect((await tool(writeToken, 'delete_card', { cardId: doomed.id })).isError).toBe(false)
+    expect((await tool(readToken, 'get_card', { boardId: board.id, cardId: doomed.id })).text).toMatch(/^404/)
+    expect((await tool(readToken, 'list_trash', { boardId: board.id })).json())
+      .toEqual([expect.objectContaining({ id: doomed.id, title: 'Delete me', columnId: todo!.id, deletedBy: 'Alice' })])
+    expect((await tool(writeToken, 'delete_card', { cardId: doomed.id })).text).toMatch(/^404/)
+    expect((await tool(writeToken, 'restore_card', { cardId: doomed.id })).isError).toBe(false)
+    expect((await tool(readToken, 'get_card', { boardId: board.id, cardId: doomed.id })).json()).toMatchObject({ title: 'Delete me' })
+    expect((await tool(readToken, 'list_trash', { boardId: board.id })).json()).toEqual([])
+    expect((await tool(writeToken, 'restore_card', { cardId: doomed.id })).text).toMatch(/^404/)
 
     // Time entries: log, change, list in get_card, delete.
     const entry = (await tool(writeToken, 'log_time', { cardId: card.id, minutes: 30, spentOn: '2030-01-01', note: 'Review' })).json()

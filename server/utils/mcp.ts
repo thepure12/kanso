@@ -139,6 +139,12 @@ export function createMcpServer(caller: McpCaller): McpServer {
     annotations: read,
   }, () => run(() => call('/api/notifications')))
 
+  server.registerTool('list_trash', {
+    description: 'Cards (and templates) deleted from a board in the last 30 days, newest first, with their column id and who deleted them. Editors only. restore_card brings one back.',
+    inputSchema: { boardId: id },
+    annotations: read,
+  }, ({ boardId }) => run(() => call(`/api/boards/${boardId}/trash`)))
+
   if (!caller.canWrite) {
     registerBatch(server, registry, false)
     return server
@@ -210,6 +216,18 @@ export function createMcpServer(caller: McpCaller): McpServer {
     },
     annotations: write,
   }, ({ boardId, ...body }) => run(() => call(`/api/boards/${boardId}/cards/bulk`, { method: 'POST', body })))
+
+  server.registerTool('delete_card', {
+    description: 'Move a card (or template) to the board\'s trash. It can be brought back with restore_card for 30 days, then it is deleted for good. To only take a card off the board, update_card {archived: true} keeps it searchable.',
+    inputSchema: { cardId: id },
+    annotations: { ...write, destructiveHint: true },
+  }, ({ cardId }) => run(() => call(`/api/cards/${cardId}`, { method: 'DELETE' })))
+
+  server.registerTool('restore_card', {
+    description: 'Bring a card back from the trash (ids from list_trash) to its old column and position.',
+    inputSchema: { cardId: id },
+    annotations: write,
+  }, ({ cardId }) => run(() => call(`/api/cards/${cardId}/restore`, { method: 'POST' })))
 
   server.registerTool('add_comment', {
     description: 'Comment on a card (Markdown). Assignees and watchers are notified.',
