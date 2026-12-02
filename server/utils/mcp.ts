@@ -9,6 +9,7 @@ import { boardViews, dueFilters, savedViewName, type BoardView, type SavedViewCo
 import { boardAccents } from '#shared/boardAccents'
 import { CARD_TITLE_MAX } from '#shared/cards'
 import { COLUMN_DESCRIPTION_MAX } from '#shared/columns'
+import { reactionEmojis } from '#shared/reactions'
 import { STICKERS_MAX, stickerEmojis } from '#shared/stickers'
 
 /**
@@ -215,6 +216,24 @@ export function createMcpServer(caller: McpCaller): McpServer {
     inputSchema: { cardId: id, body: z.string().min(1).max(10_000) },
     annotations: write,
   }, ({ cardId, body }) => run(() => call(`/api/cards/${cardId}/comments`, { method: 'POST', body: { body } })))
+
+  server.registerTool('update_comment', {
+    description: 'Replace the text of one of your own comments (Markdown; comment ids from get_card). Newly mentioned people are notified.',
+    inputSchema: { commentId: id, body: z.string().min(1).max(10_000) },
+    annotations: write,
+  }, ({ commentId, body }) => run(() => call(`/api/comments/${commentId}`, { method: 'PATCH', body: { body } })))
+
+  server.registerTool('delete_comment', {
+    description: 'Delete a comment: your own, or any on a board you own (comment ids from get_card). Cannot be undone.',
+    inputSchema: { commentId: id },
+    annotations: { ...write, destructiveHint: true },
+  }, ({ commentId }) => run(() => call(`/api/comments/${commentId}`, { method: 'DELETE' })))
+
+  server.registerTool('react_to_comment', {
+    description: 'Add your emoji reaction to a comment, e.g. 👀 as a "seen" marker; remove: true takes it off again. Nobody is notified. Returns the comment\'s reactions.',
+    inputSchema: { commentId: id, emoji: z.enum(reactionEmojis), remove: z.boolean().optional() },
+    annotations: write,
+  }, ({ commentId, emoji, remove }) => run(() => call(`/api/comments/${commentId}/reactions`, { method: remove ? 'DELETE' : 'PUT', body: { emoji } })))
 
   server.registerTool('link_cards', {
     description: 'Link two cards of the same board. kind "blocks": fromCardId blocks toCardId (toCardId is blocked by fromCardId until fromCardId reaches the last column); "relates" and "duplicates" (fromCardId duplicates toCardId) likewise. Blocking cycles and duplicate links are refused (409). Existing links are in get_card.',

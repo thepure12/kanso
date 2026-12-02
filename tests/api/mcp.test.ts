@@ -153,6 +153,20 @@ describe('mcp endpoint', () => {
     const detail = (await tool(readToken, 'get_card', { boardId: board.id, cardId: card.id })).json()
     expect(detail).toMatchObject({ title: 'Written by an agent', priority: 'high', dueDate: '2030-01-02', column: doing!.title })
     expect(detail.comments[0]).toMatchObject({ author: 'Alice', body: 'Looks good' })
+
+    // Comments: edit, react (seen marker), un-react and delete; the read token may not.
+    const commentId = detail.comments[0].id
+    expect((await tool(readToken, 'update_comment', { commentId, body: 'nope' })).isError).toBe(true)
+    expect((await tool(writeToken, 'update_comment', { commentId, body: 'Looks great' })).json()).toMatchObject({ id: commentId, body: 'Looks great' })
+    expect((await tool(writeToken, 'react_to_comment', { commentId, emoji: '👀' })).json()).toMatchObject([{ emoji: '👀', count: 1, mine: true }])
+    const reacted = (await tool(readToken, 'get_card', { boardId: board.id, cardId: card.id })).json()
+    expect(reacted.comments[0]).toMatchObject({ body: 'Looks great', reactions: [{ emoji: '👀', count: 1 }] })
+    expect(reacted.comments[0].updatedAt).toBeDefined()
+    expect((await tool(writeToken, 'react_to_comment', { commentId, emoji: '👀', remove: true })).json()).toEqual([])
+    expect((await tool(writeToken, 'react_to_comment', { commentId, emoji: '🙃' })).isError).toBe(true)
+    const extra = (await tool(writeToken, 'add_comment', { cardId: card.id, body: 'Status: running' })).json()
+    expect((await tool(writeToken, 'delete_comment', { commentId: extra.id })).isError).toBe(false)
+    expect((await tool(writeToken, 'delete_comment', { commentId: extra.id })).text).toMatch(/^404/)
     expect(detail.checklists).toEqual([
       { id: item.checklistId, name: 'Checklist', items: [{ id: item.id, text: 'Check it', done: true }] },
       { id: later.id, name: 'Later', items: [{ id: laterItem.id, text: 'Then this', done: false }] },

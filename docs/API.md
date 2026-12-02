@@ -86,6 +86,7 @@ Errors come back as JSON with `statusCode` and `statusMessage`: `400` invalid in
 | GET | `/api/boards/:id/trash` | Trashed cards, newest first (editors) |
 | DELETE | `/api/boards/:id/trash` | Empty the trash; `/api/boards/:id/trash/:cardId` deletes one card for good |
 | POST | `/api/cards/:id/comments` | Comment `{ body }` (Markdown) |
+| PATCH / DELETE | `/api/comments/:id` | Edit `{ body }` (author only) or delete (author or board owner) a comment |
 | PUT / DELETE | `/api/comments/:id/reactions` | Add or remove your reaction `{ emoji }` (one of 👍 👎 😄 🎉 😕 ❤️ 🚀 👀); returns the comment's reactions |
 | POST | `/api/cards/:id/checklists` | Add a named checklist `{ name }` (1-100 characters) at the end |
 | PATCH / DELETE | `/api/checklists/:id` | Rename `{ name }` or reorder `{ aboveId, belowId }` a checklist; delete it with its items |
@@ -134,10 +135,10 @@ same permissions, validation and scope rules apply, and changes show up live on 
 - **Read tools** (every token): `list_boards`, `get_board` (columns with their cards and colours, card tags, column
   tags, assignee groups, access groups (owners), saved views, automations, rules, agent rules without their instructions, scheduled card actions, accent, members, fields,
   templates), `list_agent_rules` (a board's agent rules with instructions),
-  `get_card` (description, checklists with their items, comments, links, attachments, time entries and their total, recent activity), `search`, `my_work`,
+  `get_card` (description, checklists with their items, comments with their reactions, links, attachments, time entries and their total, recent activity), `search`, `my_work`,
   `list_notifications`.
 - **Write tools** (listed only for read and write tokens): `create_card`, `update_card`, `move_card`,
-  `bulk_update_cards`, `add_comment`, `link_cards` (blocks, relates, duplicates), `create_checklist`, `add_checklist_item`, `update_checklist_item`, `log_time`, `update_time_entry`, `delete_time_entry`; board structure:
+  `bulk_update_cards`, `add_comment`, `update_comment` (your own), `delete_comment` (your own, or any as board owner), `react_to_comment` (add or `remove` an emoji reaction, e.g. 👀 as "seen"), `link_cards` (blocks, relates, duplicates), `create_checklist`, `add_checklist_item`, `update_checklist_item`, `log_time`, `update_time_entry`, `delete_time_entry`; board structure:
   `create_column`, `update_column` (title, description, colour, WIP limit, order), `create_tag`, `update_tag`, `create_column_tag`,
   `update_column_tag` (name, colour, columns), `create_assignee_group`, `update_assignee_group` (name, members), `create_access_group`, `update_access_group` (name, access per column, card, card tag or column tag, members; owners), `create_saved_view`, `update_saved_view` (personal or shared; view, swimlanes, column tag, filter; only the given parts change), `create_automation` (board, column or card), `update_automation`, `create_rule`, `update_rule`, `create_agent_rule`, `update_agent_rule` (only the given fields change; `active` alone
   turns it on or off), `schedule_card_action`, `set_board_accent`,
