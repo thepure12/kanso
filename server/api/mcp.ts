@@ -1,7 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 
-/** JSON-RPC bodies are small; the largest tool input is a 10 000 character description or comment. */
-const MAX_BODY = 256 * 1024
+/** The largest tool input is add_attachment's 10 MB file as base64 (about 13.4 MB) plus the JSON around it. */
+const MAX_BODY = 15 * 1024 * 1024
 
 /**
  * MCP endpoint for AI agents (Streamable HTTP, stateless, JSON responses).

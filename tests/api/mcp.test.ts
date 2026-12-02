@@ -352,6 +352,50 @@ describe('mcp endpoint', () => {
     expect(refused.body.result?.isError ?? refused.body.error).toBeTruthy()
   })
 
+  it('adds attachments and reads them back as text or image content', async () => {
+    const card = (await tool(writeToken, 'create_card', { boardId: board.id, columnId: board.columns[0]!.id, title: 'Has files' })).json()
+    const log = 'line one\nzweite Zeile ü\n'.repeat(3)
+    const text = (await tool(writeToken, 'add_attachment', { cardId: card.id, name: 'build ü.log', text: log })).json()
+    expect(text).toMatchObject({ name: 'build ü.log', contentType: 'text/plain; charset=utf-8', size: Buffer.byteLength(log) })
+
+    // A 1x1 PNG sent as base64 with a wrong content type: the type is detected.
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+    const image = (await tool(writeToken, 'add_attachment', { cardId: card.id, name: 'shot.png', contentBase64: png, contentType: 'text/plain' })).json()
+    expect(image.contentType).toBe('image/png')
+    const zip = (await tool(writeToken, 'add_attachment', { cardId: card.id, name: 'a.bin', contentBase64: Buffer.from([0, 1, 2, 255]).toString('base64') })).json()
+    expect(zip.contentType).toBe('application/octet-stream')
+    // Large files fit through the MCP body limit; above 10 MB they are refused.
+    const big = Buffer.alloc(9 * 1024 * 1024, 7)
+    expect((await tool(writeToken, 'add_attachment', { cardId: card.id, name: 'big.bin', contentBase64: big.toString('base64') })).json().size).toBe(big.length)
+    const tooBig = Buffer.alloc(10 * 1024 * 1024 + 1, 7).toString('base64')
+    expect((await tool(writeToken, 'add_attachment', { cardId: card.id, name: 'big.bin', contentBase64: tooBig })).text).toMatch(/^(400|413)/)
+
+    expect((await tool(writeToken, 'add_attachment', { cardId: card.id, name: 'x', text: 'a', contentBase64: 'YQ==' })).text).toMatch(/^400/)
+    expect((await tool(writeToken, 'add_attachment', { cardId: card.id, name: 'x' })).text).toMatch(/^400/)
+    expect((await tool(readToken, 'add_attachment', { cardId: card.id, name: 'x', text: 'a' })).isError).toBe(true)
+
+    const detail = (await tool(readToken, 'get_card', { boardId: board.id, cardId: card.id })).json()
+    expect(detail.attachments).toHaveLength(4)
+    expect(detail.attachments).toContainEqual(expect.objectContaining({ id: image.id, contentType: 'image/png' }))
+
+    const read = (await tool(readToken, 'get_attachment', { attachmentId: text.id })).json()
+    expect(read).toMatchObject({ kind: 'text', name: 'build ü.log', text: log, length: log.length })
+    expect(read.truncated).toBeUndefined()
+    const page = (await tool(readToken, 'get_attachment', { attachmentId: text.id, offset: 5, maxChars: 10 })).json()
+    expect(page).toMatchObject({ text: log.slice(5, 15), truncated: true, nextOffset: 15 })
+
+    const { body } = await mcp(readToken, 'tools/call', { name: 'get_attachment', arguments: { attachmentId: image.id } })
+    expect(JSON.parse(body.result.content[0].text)).toMatchObject({ kind: 'image', contentType: 'image/png', name: 'shot.png' })
+    expect(body.result.content[1]).toEqual({ type: 'image', mimeType: 'image/png', data: png })
+    expect((await tool(readToken, 'get_attachment', { attachmentId: zip.id })).json()).toMatchObject({ kind: 'binary', size: 4 })
+
+    // Not visible to Bob; unknown ids are 404; batch keeps the JSON part.
+    expect((await tool(await bob.token(['read']), 'get_attachment', { attachmentId: text.id })).text).toMatch(/^404/)
+    expect((await tool(readToken, 'get_attachment', { attachmentId: randomUUID() })).text).toMatch(/^404/)
+    const batch = (await tool(readToken, 'batch', { calls: [{ tool: 'get_attachment', arguments: { attachmentId: image.id } }] })).json()
+    expect(batch.results[0].result).toMatchObject({ kind: 'image', size: image.size })
+  })
+
   it('works with a bot token on the bot\'s board, acting as the bot', async () => {
     const bot = (await alice.req<{ id: string }>(`/api/boards/${board.id}/bots`, { method: 'POST', body: { name: 'Claude', role: 'editor' } })).data
     const { token } = (await alice.req<{ token: string }>(`/api/bots/${bot.id}/tokens`, { method: 'POST', body: { name: 'agent', scopes: ['read', 'write'] } })).data

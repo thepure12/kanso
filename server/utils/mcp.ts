@@ -3,7 +3,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import {
   AGENT_RULE_INSTRUCTIONS_MAX, AGENT_RULE_NAME_MAX, AGENT_RULE_SETTLE_MAX, agentRuleComments, agentRuleEvents, boardAutomationKinds, boardRuleEvents,
-  cardLinkKinds, columnRuleKinds, fieldKinds, priorities, scheduledCardActionKinds, type AgentRule, type BoardDetail, type ColumnRule, type CardDetail, type FieldOption, type SavedView,
+  cardLinkKinds, columnRuleKinds, fieldKinds, priorities, scheduledCardActionKinds, type AgentRule, type Attachment, type BoardDetail, type ColumnRule, type CardDetail, type FieldOption, type SavedView,
 } from '#shared/types/board'
 import { boardViews, dueFilters, savedViewName, type BoardView, type SavedViewConfig } from '#shared/savedViews'
 import { boardAccents } from '#shared/boardAccents'
@@ -49,6 +49,19 @@ const DEFAULT_TAG_COLOR = '#64748b'
 const agentRuleHelp = 'Agent rules are followed by `kanso agent run --board <id>` started with the bot\'s token; the database only stores them. '
   + 'Events: card_created, card_moved, tag_added, assigned (the bot was assigned), mentioned (the bot was mentioned in a comment).'
 
+/** Upload limit of POST /api/cards/:id/attachments. */
+const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024
+/** Largest image get_attachment returns as image content (the Claude API's limit per image). */
+const IMAGE_MAX_BYTES = 5 * 1024 * 1024
+/** Text get_attachment returns per call by default, and at most. */
+const TEXT_DEFAULT_CHARS = 100_000
+const TEXT_MAX_CHARS = 1_000_000
+
+/** A tool result with its own content parts (e.g. an image), returned by run as it is. */
+class RawResult {
+  constructor(readonly result: CallToolResult) {}
+}
+
 /** A failure the agent should read, e.g. a lookup that came back empty. */
 class ToolError extends Error {}
 
@@ -70,6 +83,7 @@ export function createMcpServer(caller: McpCaller): McpServer {
   async function run(fn: () => Promise<unknown>): Promise<CallToolResult> {
     try {
       const result = await fn()
+      if (result instanceof RawResult) return result.result
       return { content: [{ type: 'text', text: result === undefined ? 'OK' : JSON.stringify(result) }] }
     }
     catch (err) {
@@ -144,6 +158,25 @@ export function createMcpServer(caller: McpCaller): McpServer {
     inputSchema: { boardId: id },
     annotations: read,
   }, ({ boardId }) => run(() => call(`/api/boards/${boardId}/trash`)))
+
+  server.registerTool('get_attachment', {
+    description: 'Read one card attachment (ids from get_card). Text files come back as text (from character `offset`, at most `maxChars`; '
+      + `\`truncated\` and \`nextOffset\` tell you when there is more), PNG/JPEG/GIF/WebP images up to ${IMAGE_MAX_BYTES / 1024 / 1024} MB as image content; `
+      + 'other files (PDF, archives, ...) only as name and size.',
+    inputSchema: {
+      attachmentId: id,
+      offset: z.number().int().min(0).optional(),
+      maxChars: z.number().int().min(1).max(TEXT_MAX_CHARS).optional().describe(`Default ${TEXT_DEFAULT_CHARS}`),
+    },
+    annotations: read,
+  }, ({ attachmentId, offset, maxChars }) => run(async () => {
+    const res = await $fetch.raw<ArrayBuffer>(`/api/attachments/${attachmentId}`, {
+      responseType: 'arrayBuffer',
+      headers: { 'authorization': caller.authorization, 'x-forwarded-for': caller.ip, 'x-client-id': 'mcp' },
+    })
+    const data = Buffer.from(res._data ?? new ArrayBuffer(0))
+    return new RawResult(attachmentContent(attachmentId, attachmentName(res.headers.get('content-disposition')), data, offset ?? 0, maxChars ?? TEXT_DEFAULT_CHARS))
+  }))
 
   if (!caller.canWrite) {
     registerBatch(server, registry, false)
@@ -234,6 +267,35 @@ export function createMcpServer(caller: McpCaller): McpServer {
     inputSchema: { cardId: id, body: z.string().min(1).max(10_000) },
     annotations: write,
   }, ({ cardId, body }) => run(() => call(`/api/cards/${cardId}/comments`, { method: 'POST', body: { body } })))
+
+  server.registerTool('add_attachment', {
+    description: 'Attach a file to a card (at most 10 MB), e.g. a log or a screenshot. Give `text` for text files or `contentBase64` for any file. '
+      + 'The content type is detected for images, else taken from `contentType` (default text/plain for text, application/octet-stream otherwise).',
+    inputSchema: {
+      cardId: id,
+      name: z.string().trim().min(1).max(255).describe('File name, e.g. build.log or screenshot.png'),
+      text: z.string().max(ATTACHMENT_MAX_BYTES).optional(),
+      contentBase64: z.base64().max(Math.ceil(ATTACHMENT_MAX_BYTES / 3) * 4).optional(),
+      contentType: z.string().regex(/^[\w.+-]+\/[\w.+-]+(;\s*[\w.+-]+=[\w.+-]+)*$/).max(255).optional(),
+    },
+    annotations: write,
+  }, ({ cardId, name, text, contentBase64, contentType }) => run(async () => {
+    if ((text === undefined) === (contentBase64 === undefined)) throw new ToolError('400 Give either text or contentBase64')
+    const data = text !== undefined ? Buffer.from(text, 'utf8') : Buffer.from(contentBase64!, 'base64')
+    if (!data.length) throw new ToolError('400 The file is empty')
+    if (data.length > ATTACHMENT_MAX_BYTES) throw new ToolError('413 The file is larger than 10 MB')
+    const type = imageType(data) ?? contentType ?? (text !== undefined ? 'text/plain; charset=utf-8' : 'application/octet-stream')
+    const { body, boundary } = multipartFile(name, type, data)
+    const [attachment] = await $fetch<Attachment[]>(`/api/cards/${cardId}/attachments`, {
+      method: 'POST',
+      body,
+      headers: {
+        'authorization': caller.authorization, 'x-forwarded-for': caller.ip, 'x-client-id': 'mcp',
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+      },
+    })
+    return { id: attachment!.id, name: attachment!.name, contentType: attachment!.contentType, size: attachment!.size }
+  }))
 
   server.registerTool('update_comment', {
     description: 'Replace the text of one of your own comments (Markdown; comment ids from get_card). Newly mentioned people are notified.',
@@ -778,4 +840,64 @@ Promise<{ ok: true, result: unknown } | { ok: false, error: string }> {
     if (err instanceof ToolError) return { ok: false, error: err.message }
     throw err
   }
+}
+
+/** The file name from the attachment route's `content-disposition` (`filename*=UTF-8''...`). */
+function attachmentName(disposition: string | null): string | undefined {
+  const m = disposition?.match(/filename\*=UTF-8''([^;]+)/i)
+  if (!m) return undefined
+  try {
+    return decodeURIComponent(m[1]!)
+  }
+  catch {
+    return undefined
+  }
+}
+
+/** UTF-8 text without NUL bytes, else null (binary). */
+function decodeText(data: Buffer): string | null {
+  if (data.includes(0)) return null
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(data)
+  }
+  catch {
+    return null
+  }
+}
+
+/**
+ * get_attachment's result: a JSON text part with what the file is (plus the
+ * text itself for text files, paged by character offset) and, for images, an
+ * image part. Batch keeps only the text parts, so the JSON comes first.
+ */
+function attachmentContent(id: string, name: string | undefined, data: Buffer, offset: number, maxChars: number): CallToolResult {
+  const info = { id, ...(name ? { name } : {}), size: data.length }
+  const json = (value: unknown) => ({ type: 'text' as const, text: JSON.stringify(value) })
+  const image = imageType(data)
+  if (image) {
+    if (data.length > IMAGE_MAX_BYTES) {
+      return { content: [json({ ...info, kind: 'image', contentType: image, note: `Image larger than ${IMAGE_MAX_BYTES / 1024 / 1024} MB, not returned` })] }
+    }
+    return { content: [json({ ...info, kind: 'image', contentType: image }), { type: 'image', data: data.toString('base64'), mimeType: image }] }
+  }
+  const text = decodeText(data)
+  if (text === null) return { content: [json({ ...info, kind: 'binary', note: 'Not text or a PNG/JPEG/GIF/WebP image; content not returned' })] }
+  const part = text.slice(offset, offset + maxChars)
+  const end = offset + part.length
+  return {
+    content: [json({
+      ...info, kind: 'text', length: text.length, offset,
+      ...(end < text.length ? { truncated: true, nextOffset: end } : {}),
+      text: part,
+    })],
+  }
+}
+
+/** A multipart/form-data body with one `file` part, as the attachment upload route reads it. */
+function multipartFile(name: string, contentType: string, data: Buffer): { body: Buffer, boundary: string } {
+  const boundary = `kanso-mcp-${crypto.randomUUID()}`
+  // Quotes and line breaks would end the header value; the route keeps the name as given otherwise.
+  const filename = name.replace(/["\r\n\\]/g, '_')
+  const head = `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: ${contentType}\r\n\r\n`
+  return { body: Buffer.concat([Buffer.from(head, 'utf8'), data, Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8')]), boundary }
 }
