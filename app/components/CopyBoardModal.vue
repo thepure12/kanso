@@ -7,7 +7,8 @@ const open = defineModel<boolean>('open', { required: true })
 const showError = useApiError()
 const { t, te } = useI18n()
 
-const { data: teams } = useFetch<TeamSummary[]>('/api/teams', { default: () => [], lazy: true, server: false })
+// Loaded the first time the dialog opens, not with every board page.
+const { data: teams, status: teamsStatus, execute: loadTeams } = useFetch<TeamSummary[]>('/api/teams', { default: () => [], lazy: true, server: false, immediate: false })
 const teamItems = computed(() => [
   { label: t('copyBoard.personal'), value: null },
   ...teams.value.filter(t => t.role === 'owner' || t.role === 'editor').map(t => ({ label: t.name, value: t.id })),
@@ -17,6 +18,7 @@ const form = reactive({ name: '', teamId: null as string | null })
 const include = reactive<BoardCopyInclude>({ ...defaultBoardCopyInclude })
 watch(open, (isOpen) => {
   if (!isOpen) return
+  if (teamsStatus.value === 'idle') loadTeams()
   Object.assign(form, { name: t('copyBoard.defaultName', { name: props.boardName }), teamId: props.teamId })
   Object.assign(include, defaultBoardCopyInclude)
 }, { immediate: true })
