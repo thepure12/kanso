@@ -56,7 +56,7 @@ interface ApiError { statusCode?: number, statusMessage?: string, data?: { statu
 export function createMcpServer(caller: McpCaller): McpServer {
   const server = new McpServer({ name: 'kanso', version: '1.0.0' }, { instructions })
 
-  async function call<T>(path: string, init: { method?: 'GET' | 'POST' | 'PATCH' | 'PUT', body?: unknown, query?: Query } = {}): Promise<T> {
+  async function call<T>(path: string, init: { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', body?: unknown, query?: Query } = {}): Promise<T> {
     return await $fetch<T>(path, {
       method: init.method ?? 'GET',
       body: init.body as Record<string, unknown> | undefined,
@@ -106,7 +106,7 @@ export function createMcpServer(caller: McpCaller): McpServer {
   }, ({ boardId }) => run(async () => boardForAgent(await call<BoardDetail>(`/api/boards/${boardId}`))))
 
   server.registerTool('get_card', {
-    description: 'One card with description, checklist, comments, links, attachments and recent activity.',
+    description: 'One card with description, checklist, comments, links, attachments, time entries (with their total in minutes) and recent activity.',
     inputSchema: { boardId: id, cardId: id },
     annotations: read,
   }, ({ boardId, cardId }) => run(async () => {
@@ -242,6 +242,24 @@ export function createMcpServer(caller: McpCaller): McpServer {
     },
     annotations: write,
   }, ({ itemId, ...body }) => run(() => call(`/api/checklist-items/${itemId}`, { method: 'PATCH', body })))
+
+  server.registerTool('log_time', {
+    description: 'Log time spent on a card as you (editors; commenters too). minutes 1-10080; spentOn defaults to today. get_card lists the card\'s time entries and total.',
+    inputSchema: { cardId: id, minutes: z.number().int().min(1).max(7 * 24 * 60), spentOn: z.iso.date().optional(), note: z.string().max(500).optional() },
+    annotations: write,
+  }, ({ cardId, ...body }) => run(() => call(`/api/cards/${cardId}/time`, { method: 'POST', body })))
+
+  server.registerTool('update_time_entry', {
+    description: 'Change minutes, day or note of a time entry you logged (entry ids from get_card).',
+    inputSchema: { entryId: id, minutes: z.number().int().min(1).max(7 * 24 * 60).optional(), spentOn: z.iso.date().optional(), note: z.string().max(500).optional() },
+    annotations: write,
+  }, ({ entryId, ...body }) => run(() => call(`/api/time-entries/${entryId}`, { method: 'PATCH', body })))
+
+  server.registerTool('delete_time_entry', {
+    description: 'Delete a time entry: your own, or anyone\'s on a board you own (entry ids from get_card).',
+    inputSchema: { entryId: id },
+    annotations: { ...write, destructiveHint: true },
+  }, ({ entryId }) => run(() => call(`/api/time-entries/${entryId}`, { method: 'DELETE' })))
 
   server.registerTool('create_column', {
     description: 'Add a column at the right end of a board. columnTagId also puts it in that column tag.',

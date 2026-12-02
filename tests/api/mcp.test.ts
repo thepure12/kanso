@@ -168,6 +168,23 @@ describe('mcp endpoint', () => {
     expect(cycle.isError).toBe(true)
     expect(cycle.text).toMatch(/^409/)
 
+    // Time entries: log, change, list in get_card, delete.
+    const entry = (await tool(writeToken, 'log_time', { cardId: card.id, minutes: 30, spentOn: '2030-01-01', note: 'Review' })).json()
+    expect(entry).toMatchObject({ minutes: 30, spentOn: '2030-01-01', note: 'Review', userName: 'Alice' })
+    const other = (await tool(writeToken, 'log_time', { cardId: card.id, minutes: 15 })).json()
+    expect((await tool(writeToken, 'update_time_entry', { entryId: entry.id, minutes: 45 })).json()).toMatchObject({ minutes: 45 })
+    const timed = (await tool(readToken, 'get_card', { boardId: board.id, cardId: card.id })).json()
+    expect(timed.timeMinutes).toBe(60)
+    expect(timed.timeEntries).toEqual(expect.arrayContaining([
+      { id: entry.id, user: 'Alice', minutes: 45, spentOn: '2030-01-01', note: 'Review' },
+      expect.objectContaining({ id: other.id, minutes: 15 }),
+    ]))
+    expect((await tool(writeToken, 'delete_time_entry', { entryId: other.id })).isError).toBe(false)
+    const gone = await tool(writeToken, 'delete_time_entry', { entryId: other.id })
+    expect(gone.isError).toBe(true)
+    expect(gone.text).toMatch(/^404/)
+    expect((await tool(readToken, 'get_card', { boardId: board.id, cardId: card.id })).json().timeMinutes).toBe(45)
+
     // Write tools are not listed for read tokens, and calling one anyway fails.
     const refused = await mcp(readToken, 'tools/call', { name: 'create_card', arguments: { boardId: board.id, columnId: todo!.id, title: 'x' } })
     expect(refused.body.result?.isError ?? refused.body.error).toBeTruthy()

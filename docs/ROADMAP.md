@@ -11,7 +11,7 @@ history; the board's last column counts as "done", as for blocked cards.
 Builds on the MCP endpoint (`POST /api/mcp`, see `docs/API.md`). Candidates:
 - **OAuth for MCP clients**: let agents sign in through the MCP authorization flow (protected resource metadata,
   dynamic client registration) instead of a pasted API token; tokens issued per client, revocable on `/account`.
-- **More MCP tools**: card links, tags and columns, time entries, watch/unwatch; MCP resources (boards as readable
+- **More MCP tools**: watch/unwatch; MCP resources (boards as readable
   resources) and prompts (e.g. "triage this board", "write a standup from my work").
 - **Built-in assistant**: an AI panel in the app using the Claude API with a server-side key (opt-in per instance):
   summarise a board or a card's history, turn pasted notes into cards, suggest tags and assignees. Runs as the user

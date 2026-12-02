@@ -129,6 +129,7 @@ export function cardForAgent(board: BoardDetail, card: Card, detail: CardDetail)
     links: detail.links.map(l => ({ id: l.id, kind: l.kind, direction: l.direction, card: { id: l.card.id, title: l.card.title, column: l.card.columnTitle, completed: l.card.completed || undefined } })),
     attachments: detail.attachments.map(a => ({ id: a.id, name: a.name, size: a.size })),
     timeMinutes: detail.timeTotal,
+    timeEntries: detail.timeEntries.map(t => ({ id: t.id, user: t.userName, minutes: t.minutes, spentOn: t.spentOn, ...(t.note ? { note: t.note } : {}) })),
     watchers: detail.watchers.map(w => w.name),
     recentActivity: detail.activity.slice(0, ACTIVITY_LIMIT).map(a => ({ kind: a.kind, actor: a.actorName, data: a.data, at: a.createdAt })),
   }
