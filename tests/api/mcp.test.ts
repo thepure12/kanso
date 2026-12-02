@@ -314,6 +314,40 @@ describe('mcp endpoint', () => {
     expect((await tool(bobWrite, 'update_agent_rule', { boardId: board.id, agentRuleId: rule.id, active: true })).text).toMatch(/^404/)
     expect((await alice.req(`/api/bots/${bot.id}`, { method: 'DELETE' })).status).toBe(200)
   })
+  it('manages access groups as the board owner', async () => {
+    // Own board with Bob as editor, so the other tests keep Bob outside Alice's board.
+    const made = await alice.req<{ id: string }>('/api/boards', { method: 'POST', body: { name: 'Access board', template: 'basic' } })
+    try {
+      expect((await alice.req(`/api/boards/${made.data.id}/members`, { method: 'POST', body: { email: bob.email, role: 'editor' } })).status).toBe(200)
+      const detail = (await alice.req<BoardDetail>(`/api/boards/${made.data.id}`)).data
+      const [todo, doing] = detail.columns
+      const tag = (await tool(writeToken, 'create_tag', { boardId: detail.id, name: 'Secret' })).json()
+      const flow = (await tool(writeToken, 'create_column_tag', { boardId: detail.id, name: 'Flow', columnIds: [doing!.id] })).json()
+
+      const group = (await tool(writeToken, 'create_access_group', {
+        boardId: detail.id, name: 'Guests', userIds: [bob.id],
+        access: { defaultAccess: 'read', columns: { [todo!.id]: 'edit' }, tags: { [tag.id]: 'none' }, columnTags: { [flow.id]: 'none' } },
+      })).json()
+      expect(group).toMatchObject({ name: 'Guests', userIds: [bob.id], access: { defaultAccess: 'read', columns: { [todo!.id]: 'edit' }, columnGroups: { [flow.id]: 'none' } } })
+
+      const updated = (await tool(writeToken, 'update_access_group', { accessGroupId: group.id, name: 'Visitors', access: { defaultAccess: 'none' } })).json()
+      expect(updated).toMatchObject({ name: 'Visitors', userIds: [bob.id], access: { defaultAccess: 'none', columns: {}, tags: {}, columnGroups: {} } })
+      expect((await tool(writeToken, 'update_access_group', { accessGroupId: group.id, userIds: [] })).json().userIds).toEqual([])
+
+      const view = (await tool(readToken, 'get_board', { boardId: detail.id })).json()
+      expect(view.accessGroups).toEqual([{ id: group.id, name: 'Visitors', userIds: [], access: { defaultAccess: 'none', columns: {}, cards: {}, tags: {}, columnTags: {} } }])
+
+      // Bob, an editor, neither sees nor changes them.
+      const bobWrite = await bob.token(['read', 'write'])
+      expect((await tool(bobWrite, 'get_board', { boardId: detail.id })).json().accessGroups).toBeUndefined()
+      expect((await tool(bobWrite, 'update_access_group', { accessGroupId: group.id, name: 'Mine' })).text).toMatch(/^404/)
+      expect((await tool(bobWrite, 'create_access_group', { boardId: detail.id, name: 'Mine', access: { defaultAccess: 'read' } })).isError).toBe(true)
+      expect((await mcp(readToken, 'tools/list')).body.result.tools.map((t: { name: string }) => t.name)).not.toContain('create_access_group')
+    }
+    finally {
+      await alice.req(`/api/boards/${made.data.id}`, { method: 'DELETE' })
+    }
+  })
 })
 
 describe('board bots', () => {

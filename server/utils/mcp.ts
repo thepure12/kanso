@@ -297,6 +297,34 @@ export function createMcpServer(caller: McpCaller): McpServer {
     annotations: write,
   }, ({ assigneeGroupId, ...body }) => run(() => call(`/api/assignee-groups/${assigneeGroupId}`, { method: 'PATCH', body })))
 
+  const accessLevel = z.enum(['none', 'read', 'edit'])
+  const accessShape = z.object({
+    defaultAccess: accessLevel.describe('Access to everything without an entry below'),
+    columns: z.record(id, accessLevel).optional().describe('Column id -> access; wins over column tags'),
+    cards: z.record(id, accessLevel).optional().describe('Card id -> access; wins over everything else'),
+    tags: z.record(id, accessLevel).optional().describe('Card tag id -> access; the most generous of a card\'s tags wins over its column'),
+    columnTags: z.record(id, accessLevel).optional().describe('Column tag id -> access; for columns without their own entry, the most generous of their column tags'),
+  })
+  /** The route calls column tags column groups. */
+  const toMemberAccess = ({ columnTags, ...access }: z.infer<typeof accessShape>) => ({ ...access, columnGroups: columnTags })
+  const accessHelp = 'An access group gives several non-owner members the same limits (none, read or edit per column, card, card tag or column tag; '
+    + 'roles still cap it: viewers at most read). Members\' limits follow the group while they are in it; people taken out keep their current limits. '
+    + 'Board owners only; get_board lists them as accessGroups.'
+
+  server.registerTool('create_access_group', {
+    description: 'Add an access group (name unique per board) with its access and members (non-owner user ids from get_board members). ' + accessHelp,
+    inputSchema: { boardId: id, name: z.string().min(1).max(50), access: accessShape, userIds: z.array(id).max(200).optional() },
+    annotations: write,
+  }, ({ boardId, access, ...body }) => run(() => call(`/api/boards/${boardId}/access-groups`, { method: 'POST', body: { ...body, access: toMemberAccess(access) } })))
+
+  server.registerTool('update_access_group', {
+    description: 'Rename an access group, replace its access (default and every entry) or its members (userIds replaces the whole set). ' + accessHelp,
+    inputSchema: { accessGroupId: id, name: z.string().min(1).max(50).optional(), access: accessShape.optional(), userIds: z.array(id).max(200).optional() },
+    annotations: write,
+  }, ({ accessGroupId, access, ...body }) => run(() => call(`/api/access-groups/${accessGroupId}`, {
+    method: 'PATCH', body: { ...body, ...(access && { access: toMemberAccess(access) }) },
+  })))
+
   server.registerTool('create_automation', {
     description: 'Add a time-based automation (runs hourly on open cards: not archived, not in the last column; '
       + 'with columnId only on the cards in that column, the last column included; with cardId only on that card, '

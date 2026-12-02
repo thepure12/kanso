@@ -88,6 +88,9 @@ export function boardForAgent(board: BoardDetail) {
     tags: board.tags.map(t => ({ id: t.id, name: t.name, color: t.color })),
     columnTags: board.columnGroups.map(g => ({ id: g.id, name: g.name, color: g.color, columnIds: g.columnIds })),
     assigneeGroups: board.assigneeGroups.map(g => ({ id: g.id, name: g.name, userIds: g.userIds })),
+    accessGroups: board.accessGroups.length
+      ? board.accessGroups.map(({ access: { columnGroups, groupId: _groupId, ...access }, ...g }) => ({ ...g, access: { ...access, columnTags: columnGroups } }))
+      : undefined,
     automations: board.automations,
     rules: board.rules,
     agentRules: board.agentRules.map(({ instructions: _instructions, ...r }) => ({
