@@ -172,6 +172,21 @@ describe('mcp endpoint', () => {
       { id: item.checklistId, name: 'Checklist', items: [{ id: item.id, text: 'Check it', done: true }] },
       { id: later.id, name: 'Later', items: [{ id: laterItem.id, text: 'Then this', done: false }] },
     ])
+
+    // Checklist cleanup: delete an item, rename and delete a checklist; the read token may not.
+    const spare = (await tool(writeToken, 'add_checklist_item', { cardId: card.id, checklistId: later.id, text: 'Not needed' })).json()
+    expect((await tool(readToken, 'delete_checklist_item', { itemId: spare.id })).isError).toBe(true)
+    expect((await tool(writeToken, 'delete_checklist_item', { itemId: spare.id })).isError).toBe(false)
+    expect((await tool(writeToken, 'delete_checklist_item', { itemId: spare.id })).text).toMatch(/^404/)
+    expect((await tool(readToken, 'update_checklist', { checklistId: later.id, name: 'Nope' })).isError).toBe(true)
+    expect((await tool(writeToken, 'update_checklist', { checklistId: later.id, name: 'Afterwards' })).json()).toMatchObject({ id: later.id, name: 'Afterwards' })
+    const renamed = (await tool(readToken, 'get_card', { boardId: board.id, cardId: card.id })).json()
+    expect(renamed.checklists[1]).toEqual({ id: later.id, name: 'Afterwards', items: [{ id: laterItem.id, text: 'Then this', done: false }] })
+    expect((await tool(readToken, 'delete_checklist', { checklistId: later.id })).isError).toBe(true)
+    expect((await tool(writeToken, 'delete_checklist', { checklistId: later.id })).isError).toBe(false)
+    expect((await tool(writeToken, 'delete_checklist', { checklistId: later.id })).text).toMatch(/^404/)
+    const pruned = (await tool(readToken, 'get_card', { boardId: board.id, cardId: card.id })).json()
+    expect(pruned.checklists.map((c: { id: string }) => c.id)).toEqual([item.checklistId])
     expect(detail.recentActivity.map((a: { kind: string }) => a.kind)).toEqual(expect.arrayContaining(['created', 'moved', 'commented']))
 
     // link_cards: the other card blocks this one, so get_card shows it as an incoming block.

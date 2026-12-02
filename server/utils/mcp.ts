@@ -392,6 +392,24 @@ export function createMcpServer(caller: McpCaller): McpServer {
     annotations: write,
   }, ({ itemId, ...body }) => run(() => call(`/api/checklist-items/${itemId}`, { method: 'PATCH', body })))
 
+  server.registerTool('delete_checklist_item', {
+    description: 'Delete a checklist item (item ids from get_card). Cannot be undone.',
+    inputSchema: { itemId: id },
+    annotations: { ...write, destructiveHint: true },
+  }, ({ itemId }) => run(() => call(`/api/checklist-items/${itemId}`, { method: 'DELETE' })))
+
+  server.registerTool('update_checklist', {
+    description: 'Rename one of a card\'s checklists (checklist ids from get_card).',
+    inputSchema: { checklistId: id, name: z.string().min(1).max(100) },
+    annotations: write,
+  }, ({ checklistId, name }) => run(() => call(`/api/checklists/${checklistId}`, { method: 'PATCH', body: { name } })))
+
+  server.registerTool('delete_checklist', {
+    description: 'Delete one of a card\'s checklists together with all its items (checklist ids from get_card). Cannot be undone.',
+    inputSchema: { checklistId: id },
+    annotations: { ...write, destructiveHint: true },
+  }, ({ checklistId }) => run(() => call(`/api/checklists/${checklistId}`, { method: 'DELETE' })))
+
   server.registerTool('log_time', {
     description: 'Log time spent on a card as you (editors; commenters too). minutes 1-10080; spentOn defaults to today. get_card lists the card\'s time entries and total.',
     inputSchema: { cardId: id, minutes: z.number().int().min(1).max(7 * 24 * 60), spentOn: z.iso.date().optional(), note: z.string().max(500).optional() },
