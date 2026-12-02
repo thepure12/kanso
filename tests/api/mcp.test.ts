@@ -563,6 +563,68 @@ describe('mcp endpoint', () => {
     expect(after.templates.find((t: { id: string }) => t.id === template.id).recurrence).toBeUndefined()
   })
 
+  it('creates, copies, exports and imports boards; limited tokens cannot create', async () => {
+    const made: string[] = []
+    try {
+      const teams = (await tool(readToken, 'list_teams')).json()
+      expect(Array.isArray(teams)).toBe(true)
+      expect((await tool(readToken, 'list_boards')).json()).toContainEqual(expect.objectContaining({ id: board.id, teamId: null }))
+
+      const created = (await tool(writeToken, 'create_board', { name: 'MCP made', template: 'scrum' })).json()
+      made.push(created.id)
+      expect(created.name).toBe('MCP made')
+      const view = (await tool(writeToken, 'get_board', { boardId: created.id })).json()
+      expect(view.columns.map((c: { title: string }) => c.title)).toContain('Sprint')
+      const card = (await tool(writeToken, 'create_card', { boardId: created.id, columnId: view.columns[0].id, title: 'Carry me' })).json()
+
+      const copy = (await tool(writeToken, 'copy_board', { boardId: created.id, name: 'MCP copy', include: { cards: false } })).json()
+      made.push(copy.id)
+      const copyView = (await tool(writeToken, 'get_board', { boardId: copy.id })).json()
+      expect(copyView.columns).toHaveLength(view.columns.length)
+      expect(copyView.columns.flatMap((c: { cards: unknown[] }) => c.cards)).toHaveLength(0)
+      expect((await tool(writeToken, 'copy_board', { boardId: created.id, name: 'Bad', include: { nope: true } })).isError).toBe(true)
+
+      // A small export comes back whole; a small maxChars pages it.
+      const exported = (await tool(readToken, 'export_board', { boardId: created.id })).json()
+      expect(exported).toMatchObject({ version: 1, name: 'MCP made' })
+      expect(exported.cards.map((c: { title: string }) => c.title)).toEqual(['Carry me'])
+      const whole = JSON.stringify(exported)
+      let text = ''
+      let offset: number | undefined = 0
+      while (offset !== undefined) {
+        const page = (await tool(readToken, 'export_board', { boardId: created.id, offset, maxChars: 500 })).json()
+        expect(page.length).toBe(whole.length)
+        text += page.text
+        offset = page.nextOffset
+      }
+      expect(JSON.parse(text)).toEqual({ ...exported, exportedAt: JSON.parse(text).exportedAt })
+      const csv = (await tool(readToken, 'export_board', { boardId: created.id, format: 'csv' })).json()
+      expect(csv.text).toContain('Carry me')
+
+      const preview = (await tool(writeToken, 'import_board', { name: 'MCP import', data: exported, dryRun: true })).json()
+      expect(preview).toMatchObject({ id: null, counts: { cards: 1 } })
+      const imported = (await tool(writeToken, 'import_board', { name: 'MCP import', data: exported })).json()
+      made.push(imported.id)
+      const importedView = (await tool(writeToken, 'get_board', { boardId: imported.id })).json()
+      expect(importedView.columns.flatMap((c: { cards: { title: string }[] }) => c.cards.map(x => x.title))).toEqual(['Carry me'])
+      const fromCsv = (await tool(writeToken, 'import_board', { name: 'MCP csv', data: 'Title,Status\nFrom CSV,Doing\n' })).json()
+      made.push(fromCsv.id)
+      expect(fromCsv.counts.cards).toBe(1)
+
+      // Read tokens do not see the write tools; board-limited tokens cannot create boards.
+      const names = (await mcp(readToken, 'tools/list')).body.result.tools.map((t: { name: string }) => t.name)
+      expect(names).toContain('export_board')
+      expect(names).not.toContain('create_board')
+      const limited = (await alice.req<{ token: string }>('/api/account/tokens', { method: 'POST', body: { name: 'limited', scopes: ['read', 'write'], boardIds: [created.id] } })).data.token
+      expect((await tool(limited, 'create_board', { name: 'Nope' })).text).toMatch(/^403/)
+      expect((await tool(limited, 'copy_board', { boardId: created.id, name: 'Nope' })).text).toMatch(/^403/)
+      expect(card.id).toBeTruthy()
+    }
+    finally {
+      for (const b of made) await alice.req(`/api/boards/${b}`, { method: 'DELETE' })
+    }
+  })
+
   it('creates custom fields, changes them and sets card values', async () => {
     const size = (await tool(writeToken, 'create_field', {
       boardId: board.id, name: 'Size', kind: 'select', showOnCard: true,

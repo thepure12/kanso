@@ -7,6 +7,9 @@ import {
 } from '#shared/types/board'
 import { boardViews, dueFilters, savedViewName, type BoardView, type SavedViewConfig } from '#shared/savedViews'
 import { boardAccents } from '#shared/boardAccents'
+import { boardCopyIncludeSchema, boardCopyParts } from '#shared/boardCopy'
+import { importFormats } from '#shared/import'
+import { boardTemplates } from '#shared/boardTemplates'
 import { CARD_TITLE_MAX } from '#shared/cards'
 import { COLUMN_DESCRIPTION_MAX } from '#shared/columns'
 import { reactionEmojis } from '#shared/reactions'
@@ -57,6 +60,10 @@ const IMAGE_MAX_BYTES = 5 * 1024 * 1024
 /** Text get_attachment returns per call by default, and at most. */
 const TEXT_DEFAULT_CHARS = 100_000
 const TEXT_MAX_CHARS = 1_000_000
+/** Export text export_board returns per call by default (more is paged with offset). */
+const EXPORT_DEFAULT_CHARS = 200_000
+
+const limitedNote = 'Board, team and bot tokens cannot create boards (403); this needs a person\'s own token without a board limit.'
 
 /** A tool result with its own content parts (e.g. an image), returned by run as it is. */
 class RawResult {
@@ -112,8 +119,34 @@ export function createMcpServer(caller: McpCaller): McpServer {
   server.registerTool('list_boards', {
     description: 'Boards you can see, with your role (viewer, commenter, editor, owner) and whether they are archived.',
     annotations: read,
-  }, () => run(async () => (await call<{ id: string, name: string, role: string, archivedAt: string | null, starred: boolean }[]>('/api/boards'))
-    .map(b => ({ id: b.id, name: b.name, role: b.role, archived: b.archivedAt !== null, starred: b.starred }))))
+  }, () => run(async () => (await call<{ id: string, name: string, role: string, teamId: string | null, archivedAt: string | null, starred: boolean }[]>('/api/boards'))
+    .map(b => ({ id: b.id, name: b.name, role: b.role, teamId: b.teamId, archived: b.archivedAt !== null, starred: b.starred }))))
+
+  server.registerTool('list_teams', {
+    description: 'Teams you belong to, with your role. A board created, copied or imported into a team (teamId) is shared with its members.',
+    annotations: read,
+  }, () => run(async () => (await call<{ id: string, name: string, role: string | null }[]>('/api/teams'))
+    .map(t => ({ id: t.id, name: t.name, role: t.role }))))
+
+  server.registerTool('export_board', {
+    description: 'Export a board as the app\'s JSON export (columns with rules, card tags, column tags, assignee groups, fields, cards with checklists, '
+      + 'comments, assignees by email and field values, card links; no attachment contents) or as a CSV of its cards. import_board takes the JSON back. '
+      + `Returns the export itself when it fits in maxChars; larger ones come as text pages (\`text\`, \`length\`, \`nextOffset\` while there is more).`,
+    inputSchema: {
+      boardId: id,
+      format: z.enum(['json', 'csv']).optional().describe('Default json'),
+      offset: z.number().int().min(0).optional(),
+      maxChars: z.number().int().min(1).max(TEXT_MAX_CHARS).optional().describe(`Default ${EXPORT_DEFAULT_CHARS}`),
+    },
+    annotations: read,
+  }, ({ boardId, format, offset, maxChars }) => run(async () => {
+    const raw = await $fetch<string>(`/api/boards/${boardId}/export`, {
+      query: { format: format ?? 'json' },
+      responseType: 'text',
+      headers: { 'authorization': caller.authorization, 'x-forwarded-for': caller.ip, 'x-client-id': 'mcp' },
+    })
+    return exportPage(format === 'csv' ? raw : JSON.stringify(JSON.parse(raw)), format ?? 'json', offset ?? 0, maxChars ?? EXPORT_DEFAULT_CHARS)
+  }))
 
   server.registerTool('get_board', {
     description: 'A board with its columns in order (cards in each, in order), tags, members, custom fields, card templates, buttons, saved views, automations, rules and agent rules (without instructions). The last column counts as done.',
@@ -813,8 +846,57 @@ export function createMcpServer(caller: McpCaller): McpServer {
     annotations: write,
   }, ({ boardId, accent }) => run(() => call(`/api/boards/${boardId}/accent`, { method: 'PUT', body: { accent } })))
 
+  const teamId = id.nullable().optional().describe('Team to create it in (list_teams); default a personal board')
+
+  server.registerTool('create_board', {
+    description: `Create a board from a template (${boardTemplates.map(t => `${t.key}: ${t.description}`).join('; ')}); you become its owner. Returns its id and name. ${limitedNote}`,
+    inputSchema: {
+      name: z.string().trim().min(1).max(100),
+      teamId,
+      template: z.enum(boardTemplates.map(t => t.key) as [string, ...string[]]).optional().describe('Default basic'),
+    },
+    annotations: write,
+  }, body => run(() => call<{ id: string, name: string }>('/api/boards', { method: 'POST', body })))
+
+  server.registerTool('copy_board', {
+    description: 'Copy a board you can see into a new board (columns always). `include` picks the parts; left out = on, except members '
+      + `(${boardCopyParts.join(', ')}). assignees and checklists need cards or templates; members (direct members with their roles) only when you own the copy; `
+      + `appearance = background, accent, column outline, button alignment. Returns the new board's id and name. ${limitedNote}`,
+    inputSchema: {
+      boardId: id,
+      name: z.string().trim().min(1).max(100),
+      teamId,
+      include: boardCopyIncludeSchema.optional(),
+    },
+    annotations: write,
+  }, ({ boardId, ...body }) => run(() => call<{ id: string, name: string }>(`/api/boards/${boardId}/copy`, { method: 'POST', body })))
+
+  server.registerTool('import_board', {
+    description: 'Create a board from an export: the JSON of export_board, a Trello JSON export, or CSV text (one card per row; Jira CSV works). '
+      + 'Assignees and rule users are matched by email among people with access to the new board; the rest come back as `unmatched`. '
+      + 'Attachments are not imported; `skipped` counts what was left out. dryRun: true runs the whole import and rolls it back (id null), as a preview. '
+      + `At most 5 MB. ${limitedNote}`,
+    inputSchema: {
+      name: z.string().trim().min(1).max(100),
+      teamId,
+      data: z.union([z.string().min(1).describe('CSV text'), z.record(z.string(), z.unknown()).describe('Parsed JSON (our export or Trello)')]),
+      format: z.enum(importFormats).optional().describe('Detected when left out'),
+      issueKeys: z.boolean().optional().describe('CSV: put the issue key (Jira) in front of card titles'),
+      dryRun: z.boolean().optional(),
+    },
+    annotations: write,
+  }, body => run(() => call('/api/boards/import', { method: 'POST', body })))
+
   registerBatch(server, registry, true)
   return server
+}
+
+/** export_board's result: the export itself when it fits from the start, else a page of its text. */
+function exportPage(text: string, format: 'json' | 'csv', offset: number, maxChars: number): unknown {
+  if (offset === 0 && text.length <= maxChars) return format === 'json' ? new RawResult({ content: [{ type: 'text', text }] }) : { format, length: text.length, text }
+  const part = text.slice(offset, offset + maxChars)
+  const end = offset + part.length
+  return { format, length: text.length, offset, ...(end < text.length ? { truncated: true, nextOffset: end } : {}), text: part }
 }
 
 /** Most calls one batch runs; the request body limit (256 KB) also caps it. */
