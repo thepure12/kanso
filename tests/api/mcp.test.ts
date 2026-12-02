@@ -198,6 +198,21 @@ describe('mcp endpoint', () => {
     expect((await tool(writeToken, 'update_assignee_group', { assigneeGroupId: people.id, name: 'Team A', userIds: [] })).json())
       .toMatchObject({ name: 'Team A', userIds: [] })
 
+    const saved = (await tool(writeToken, 'create_saved_view', {
+      boardId: board.id, name: 'Mine', view: 'list', columnTagId: group.id, filter: { tagIds: [tag.id], due: 'overdue' },
+    })).json()
+    expect(saved).toMatchObject({
+      name: 'Mine', shared: false, view: 'list', groupBy: 'none', columnTagId: group.id,
+      filter: { text: '', tagIds: [tag.id], assigneeIds: [], priorities: [], due: 'overdue', fields: {} },
+    })
+    // Only the given parts change, filter parts included.
+    expect((await tool(writeToken, 'update_saved_view', { boardId: board.id, savedViewId: saved.id, name: 'Overdue', filter: { priorities: ['high', 'none'] } })).json())
+      .toMatchObject({ name: 'Overdue', view: 'list', columnTagId: group.id, filter: { tagIds: [tag.id], due: 'overdue', priorities: ['high', 'none'] } })
+    expect((await tool(writeToken, 'update_saved_view', { boardId: board.id, savedViewId: saved.id, columnTagId: null })).json().columnTagId).toBeNull()
+    const shared = (await tool(writeToken, 'create_saved_view', { boardId: board.id, name: 'Team', shared: true, groupBy: 'assignee' })).json()
+    expect(shared).toMatchObject({ shared: true, view: 'board', groupBy: 'assignee' })
+    expect((await tool(writeToken, 'create_saved_view', { boardId: board.id, name: 'team', shared: true })).text).toMatch(/^409/)
+
     const auto = (await tool(writeToken, 'create_automation', { boardId: board.id, kind: 'tag_stale', days: 7, tagId: tag.id })).json()
     expect(auto).toMatchObject({ kind: 'tag_stale', days: 7, tagId: tag.id, active: true })
     expect((await tool(writeToken, 'update_automation', { automationId: auto.id, active: false })).json().active).toBe(false)
@@ -223,6 +238,7 @@ describe('mcp endpoint', () => {
     expect(view.tags).toContainEqual({ id: tag.id, name: 'Agent', color: '#00aa00' })
     expect(view.columnTags).toEqual([{ id: group.id, name: 'Flow', color: '#123456', columnIds: [col.id, done] }])
     expect(view.assigneeGroups).toEqual([{ id: people.id, name: 'Team A', userIds: [] }])
+    expect(view.savedViews.map((v: { name: string }) => v.name)).toEqual(['Overdue', 'Team'])
     expect(view.automations).toEqual([expect.objectContaining({ id: auto.id, active: false })])
     expect(view.scheduledActions).toEqual([expect.objectContaining({ id: action.id })])
     expect(view.columns[0].cards[0]).toMatchObject({ id: card.id, skipAutomations: true })

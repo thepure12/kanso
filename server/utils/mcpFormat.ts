@@ -1,4 +1,4 @@
-import type { BoardDetail, Card, CardDetail, FieldValue } from '#shared/types/board'
+import type { BoardDetail, Card, CardDetail, FieldValue, SavedView } from '#shared/types/board'
 
 /**
  * Compact views of API responses for MCP tools: names instead of ids where an
@@ -68,6 +68,11 @@ function cardSummary(board: BoardDetail, card: Card, { blocked, blocking }: Bloc
   }
 }
 
+/** A saved view flattened, with the column group called a column tag as everywhere in MCP. */
+export function savedViewForAgent({ config: { columnGroupId, ...config }, ...view }: SavedView) {
+  return { ...view, ...config, columnTagId: columnGroupId }
+}
+
 export function boardForAgent(board: BoardDetail) {
   const blocked = blockState(board)
   return {
@@ -91,6 +96,7 @@ export function boardForAgent(board: BoardDetail) {
     accessGroups: board.accessGroups.length
       ? board.accessGroups.map(({ access: { columnGroups, groupId: _groupId, ...access }, ...g }) => ({ ...g, access: { ...access, columnTags: columnGroups } }))
       : undefined,
+    savedViews: board.savedViews.map(savedViewForAgent),
     automations: board.automations,
     rules: board.rules,
     agentRules: board.agentRules.map(({ instructions: _instructions, ...r }) => ({

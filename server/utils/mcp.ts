@@ -3,8 +3,9 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import {
   AGENT_RULE_INSTRUCTIONS_MAX, AGENT_RULE_NAME_MAX, AGENT_RULE_SETTLE_MAX, agentRuleComments, agentRuleEvents, boardAutomationKinds, boardRuleEvents,
-  cardLinkKinds, priorities, scheduledCardActionKinds, type AgentRule, type BoardDetail, type CardDetail,
+  cardLinkKinds, priorities, scheduledCardActionKinds, type AgentRule, type BoardDetail, type CardDetail, type SavedView,
 } from '#shared/types/board'
+import { boardViews, dueFilters, savedViewName, type BoardView, type SavedViewConfig } from '#shared/savedViews'
 import { boardAccents } from '#shared/boardAccents'
 import { CARD_TITLE_MAX } from '#shared/cards'
 import { COLUMN_DESCRIPTION_MAX } from '#shared/columns'
@@ -33,6 +34,7 @@ const instructions = `Kanso is a kanban app. Typical flow: list_boards, then get
 members and fields (ids needed by the write tools), then get_card for one card's description, checklist, comments
 and links. Use search to find cards by text across boards and my_work for cards assigned to or watched by you.
 Board structure: columns, card tags (labels on cards), column tags (named sets of columns that filter the board view),
+saved views (named view + filter presets people pick in the toolbar),
 time-based automations, event rules and agent rules (which bot works on which cards, list_agent_rules for their
 instructions); get_board lists them with their ids and colours.
 Everything runs as the token's user: you only see and change what they can. Dates are YYYY-MM-DD.
@@ -98,7 +100,7 @@ export function createMcpServer(caller: McpCaller): McpServer {
     .map(b => ({ id: b.id, name: b.name, role: b.role, archived: b.archivedAt !== null, starred: b.starred }))))
 
   server.registerTool('get_board', {
-    description: 'A board with its columns in order (cards in each, in order), tags, members, custom fields, card templates, automations, rules and agent rules (without instructions). The last column counts as done.',
+    description: 'A board with its columns in order (cards in each, in order), tags, members, custom fields, card templates, saved views, automations, rules and agent rules (without instructions). The last column counts as done.',
     inputSchema: { boardId: id },
     annotations: read,
   }, ({ boardId }) => run(async () => boardForAgent(await call<BoardDetail>(`/api/boards/${boardId}`))))
@@ -324,6 +326,61 @@ export function createMcpServer(caller: McpCaller): McpServer {
   }, ({ accessGroupId, access, ...body }) => run(() => call(`/api/access-groups/${accessGroupId}`, {
     method: 'PATCH', body: { ...body, ...(access && { access: toMemberAccess(access) }) },
   })))
+
+  const viewShape = {
+    view: z.enum(boardViews).optional().describe('Which view opens (default board)'),
+    groupBy: z.string().max(80).optional()
+      .describe('Board view swimlanes: none (default), assignee, priority, tag, or field:<select field id>'),
+    columnTagId: id.nullable().optional().describe('Show only the columns of this column tag (board view); null = all columns'),
+    filter: z.object({
+      text: z.string().max(200).optional().describe('Text in title or description'),
+      tagIds: z.array(id).max(200).optional().describe('Cards with any of these card tags'),
+      assigneeIds: z.array(z.string().max(64)).max(200).optional()
+        .describe('Cards assigned to any of these: user ids, "group:<assignee group id>" (anyone in it), "none" (unassigned)'),
+      priorities: z.array(z.enum([...priorities, 'none'])).max(5).optional().describe('"none" = no priority'),
+      due: z.enum(dueFilters).optional()
+        .describe('any (default), overdue, today, week (due within 7 days), none (no due date), started (start date reached), upcoming (start date later)'),
+      fields: z.record(id, z.array(z.string().max(64)).max(200)).optional()
+        .describe('Field id -> values it must have: select option ids, "true" (checkbox ticked), "none" (empty / unticked)'),
+    }).optional().describe('Cards shown; given parts replace those of the view, the rest stay'),
+  }
+  const viewHelp = 'A saved view is a named board view (board/list/calendar/timeline), swimlane grouping, column tag and card filter that people pick in the board toolbar. '
+    + 'Personal views only you see; shared ones everyone on the board sees and editors manage. Names are unique per person and among shared views. '
+    + 'get_board lists savedViews (shared ones and your own).'
+  type ViewInput = { view?: BoardView, groupBy?: string, columnTagId?: string | null, filter?: Partial<SavedViewConfig['filter']> }
+  const viewConfig = (base: SavedViewConfig, input: ViewInput): SavedViewConfig => ({
+    view: input.view ?? base.view,
+    groupBy: input.groupBy ?? base.groupBy,
+    columnGroupId: input.columnTagId === undefined ? base.columnGroupId : input.columnTagId,
+    filter: { ...base.filter, ...Object.fromEntries(Object.entries(input.filter ?? {}).filter(([, v]) => v !== undefined)) },
+  })
+  const emptyView: SavedViewConfig = {
+    view: 'board', groupBy: 'none', columnGroupId: null,
+    filter: { text: '', tagIds: [], assigneeIds: [], priorities: [], due: 'any', fields: {} },
+  }
+
+  server.registerTool('create_saved_view', {
+    description: 'Save a view on a board. ' + viewHelp,
+    inputSchema: { boardId: id, name: savedViewName, shared: z.boolean().optional().describe('Shared on the board (editors only); default personal'), ...viewShape },
+    annotations: write,
+  }, ({ boardId, name, shared, ...input }) => run(async () =>
+    savedViewForAgent(await call<SavedView>(`/api/boards/${boardId}/saved-views`, { method: 'POST', body: { name, shared: shared ?? false, config: viewConfig(emptyView, input) } }))))
+
+  server.registerTool('update_saved_view', {
+    description: 'Rename a saved view or change its settings: only the given fields change (filter parts too). Whether it is shared is fixed. ' + viewHelp,
+    inputSchema: { boardId: id, savedViewId: id, name: savedViewName.optional(), ...viewShape },
+    annotations: write,
+  }, ({ boardId, savedViewId, name, ...input }) => run(async () => {
+    const changesConfig = Object.values(input).some(v => v !== undefined)
+    let config: SavedViewConfig | undefined
+    if (changesConfig) {
+      // The route replaces the whole config, so merge the changes into the current one.
+      const current = (await call<BoardDetail>(`/api/boards/${boardId}`)).savedViews.find(v => v.id === savedViewId)
+      if (!current) throw new ToolError('404 Saved view not found on this board')
+      config = viewConfig(current.config, input)
+    }
+    return savedViewForAgent(await call<SavedView>(`/api/saved-views/${savedViewId}`, { method: 'PATCH', body: { name, config } }))
+  }))
 
   server.registerTool('create_automation', {
     description: 'Add a time-based automation (runs hourly on open cards: not archived, not in the last column; '
