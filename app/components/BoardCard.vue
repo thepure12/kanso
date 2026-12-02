@@ -26,7 +26,7 @@ const props = withDefaults(defineProps<{
   /** Where the card buttons sit in their row (board setting); null = left. */
   buttonAlign?: ButtonAlign | null
 }>(), { fields: () => [], selectable: true, buttons: () => [] })
-const emit = defineEmits<{ open: [], delete: [], select: [], rename: [title: string], runButton: [button: BoardButton], complete: [completed: boolean] }>()
+const emit = defineEmits<{ open: [], delete: [], select: [range: boolean], rename: [title: string], runButton: [button: BoardButton], complete: [completed: boolean] }>()
 const { t, locale } = useI18n()
 const i18n = useI18nContext()
 
@@ -53,15 +53,18 @@ const fieldChips = computed(() => props.fields.flatMap((f) => {
   const color = f.kind === 'select' ? f.options.find(o => o.id === value)?.color : undefined
   return [{ id: f.id, kind: f.kind, name: f.name, text, color }]
 }))
-/** Ctrl/Cmd/Shift+click (or any click while selecting) toggles selection; editors only. */
+/**
+ * Ctrl/Cmd/Shift+click (or any click while selecting) toggles selection; editors only.
+ * With Shift the board selects the cards between the last picked one and this one instead (same column).
+ */
 function onClick(e: MouseEvent | KeyboardEvent) {
-  if (props.canEdit && props.selectable && (props.selecting || e.ctrlKey || e.metaKey || e.shiftKey)) emit('select')
+  if (props.canEdit && props.selectable && (props.selecting || e.ctrlKey || e.metaKey || e.shiftKey)) emit('select', e.shiftKey)
   else emit('open')
 }
 
 /** `x` on the focused card toggles its selection (same rules as Ctrl/Cmd+click). */
 function selectByKey() {
-  if (props.canEdit && props.selectable) emit('select')
+  if (props.canEdit && props.selectable) emit('select', false)
 }
 
 // Inline title edit: double-click the title (or F2 / `e` on the focused card), Enter or blur saves, Escape cancels.
@@ -142,7 +145,7 @@ const dueAriaLabel = computed(() => {
         :aria-pressed="props.selected"
         class="absolute z-10 top-1 right-7 transition"
         :class="props.selected || props.selecting ? 'opacity-100' : 'pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus-visible:opacity-100'"
-        @click.stop="emit('select')"
+        @click.stop="e => emit('select', e.shiftKey)"
       />
     </UTooltip>
     <UTooltip v-if="props.canEdit" :text="t('boardCard.delete')">

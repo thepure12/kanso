@@ -73,3 +73,15 @@ export function savedNeighbours(ids: string[], index: number, skip: Set<string>)
   for (let i = index + 1; i < ids.length; i++) if (!skip.has(ids[i]!)) { below = ids[i]!; break }
   return { aboveId: above, belowId: below }
 }
+
+/**
+ * Cards from `anchorId` to `targetId` (both included) in `ids` order, keeping
+ * only those `pick` allows: the range a Shift+click selects. Null when either
+ * card is not in `ids`, e.g. they sit in different columns.
+ */
+export function selectionRange(ids: string[], anchorId: string, targetId: string, pick: (id: string) => boolean = () => true): string[] | null {
+  const from = ids.indexOf(anchorId)
+  const to = ids.indexOf(targetId)
+  if (from < 0 || to < 0) return null
+  return ids.slice(Math.min(from, to), Math.max(from, to) + 1).filter(pick)
+}

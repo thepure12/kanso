@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bulkInverse, bulkLabel, gatherGroup, savedNeighbours } from '../../app/utils/bulkCards'
+import { bulkInverse, bulkLabel, gatherGroup, savedNeighbours, selectionRange } from '../../app/utils/bulkCards'
 
 const card = (id: string, over: { tagIds?: string[], assigneeIds?: string[], priority?: 'high' | 'low' | null, dueDate?: string | null } = {}) =>
   ({ id, tagIds: [], assigneeIds: [], priority: null, dueDate: null, ...over })
@@ -69,5 +69,23 @@ describe('savedNeighbours', () => {
     expect(savedNeighbours(ids, 1, new Set(['b', 'c']))).toEqual({ aboveId: 'x', belowId: 'y' })
     expect(savedNeighbours(ids, 2, new Set(['c']))).toEqual({ aboveId: 'a', belowId: 'y' })
     expect(savedNeighbours(['a'], 0, new Set())).toEqual({ aboveId: null, belowId: null })
+  })
+})
+
+describe('selectionRange', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e']
+
+  it('takes the cards between anchor and target, both included, in list order', () => {
+    expect(selectionRange(ids, 'b', 'd')).toEqual(['b', 'c', 'd'])
+    expect(selectionRange(ids, 'e', 'c')).toEqual(['c', 'd', 'e'])
+  })
+
+  it('keeps only the cards pick allows', () => {
+    expect(selectionRange(ids, 'a', 'e', id => id !== 'c')).toEqual(['a', 'b', 'd', 'e'])
+  })
+
+  it('is null when a card is not in the list (another column)', () => {
+    expect(selectionRange(ids, 'a', 'x')).toBeNull()
+    expect(selectionRange(ids, 'x', 'a')).toBeNull()
   })
 })

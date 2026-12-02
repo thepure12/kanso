@@ -132,6 +132,7 @@
     "escape": "Close the dialog, cancel editing or clear the selection",
     "myWork": "Go to my work",
     "selectCard": "Select a card for bulk changes",
+    "selectCardRange": "Select every card from the last picked one (same column)",
     "onCard": "On a focused card (board view)",
     "moveFocus": "Move to the card on the left, below, above or on the right",
     "moveFocusLetters": "The same with letters",

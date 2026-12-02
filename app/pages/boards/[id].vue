@@ -392,8 +392,32 @@ function select(cardIds: string[], value: boolean) {
   }
   selected.value = next
 }
-const toggleSelected = (cardId: string) => select([cardId], !selected.value.has(cardId))
-const clearSelection = () => { selected.value = new Set() }
+// The card last picked on its own: Shift+click selects from it to the clicked card.
+const selectAnchor = ref<string | null>(null)
+/**
+ * Toggles a card in the board view. With `range` (Shift) and a selected card
+ * picked before in the same column, every shown card the user may edit
+ * between the two gets selected instead.
+ */
+function toggleSelected(cardId: string, range = false) {
+  const anchor = selectAnchor.value
+  if (range && anchor && anchor !== cardId && selected.value.has(anchor)) {
+    const column = Object.values(lists.value).find(ids => ids.some(c => c.id === cardId))
+    const editable = new Set(column?.filter(c => visibleIds.value.has(c.id) && canEditCard(c)).map(c => c.id))
+    const cardIds = column && selectionRange(column.map(c => c.id), anchor, cardId, id => editable.has(id))
+    if (cardIds) {
+      select(cardIds, true)
+      selectAnchor.value = cardId
+      return
+    }
+  }
+  select([cardId], !selected.value.has(cardId))
+  selectAnchor.value = cardId
+}
+const clearSelection = () => {
+  selected.value = new Set()
+  selectAnchor.value = null
+}
 watch([visibleIds, canEdit], () => {
   if (!canEdit.value) return clearSelection()
   if ([...selected.value].some(cardId => !visibleIds.value.has(cardId))) {
@@ -1247,7 +1271,7 @@ const settingsOpen = computed({
                   :selecting="selecting"
                   @open="editingCardId = card.id"
                   @delete="deleteCard(card)"
-                  @select="toggleSelected(card.id)"
+                  @select="range => toggleSelected(card.id, range)"
                   :buttons="cardButtons"
                   :button-align="board.buttonAlign"
                   @rename="title => updateCard(card, { title })"

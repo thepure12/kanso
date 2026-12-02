@@ -192,6 +192,14 @@ describe('BoardCard', () => {
     expect(viewer.emitted('select')).toBeUndefined()
     expect(viewer.find('textarea').exists()).toBe(false)
   })
+
+  it('Shift+click asks for a range selection, Ctrl+click toggles one card', async () => {
+    const w = await mount(card())
+    await w.trigger('click', { ctrlKey: true })
+    await w.trigger('click', { shiftKey: true })
+    expect(w.emitted('select')).toEqual([[false], [true]])
+    expect(w.emitted('open')).toBeUndefined()
+  })
   it('shows card buttons at the bottom while the card is editable and runs them on click', async () => {
     const buttons = [{ id: 'b1', scope: 'card' as const, name: 'Ship', icon: null, color: 'success' as const, shared: true, columnIds: null, cardIds: [], steps: [{ kind: 'archive' as const }] }]
     const editable = await mountSuspended(BoardCard, { props: { card: card(), tags, members, canEdit: true, today: '2026-10-13', buttons } })

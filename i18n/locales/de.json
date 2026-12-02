@@ -132,6 +132,7 @@
     "escape": "Dialog schließen, Bearbeitung abbrechen oder Auswahl aufheben",
     "myWork": "Zu meiner Arbeit",
     "selectCard": "Karte für Sammeländerungen auswählen",
+    "selectCardRange": "Alle Karten ab der zuletzt gewählten auswählen (gleiche Spalte)",
     "onCard": "Auf einer markierten Karte (Board-Ansicht)",
     "moveFocus": "Zur Karte links, darunter, darüber oder rechts",
     "moveFocusLetters": "Dasselbe mit Buchstaben",
