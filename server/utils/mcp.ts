@@ -3,7 +3,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import {
   AGENT_RULE_INSTRUCTIONS_MAX, AGENT_RULE_NAME_MAX, AGENT_RULE_SETTLE_MAX, agentRuleComments, agentRuleEvents, boardAutomationKinds, boardRuleEvents,
-  cardLinkKinds, fieldKinds, priorities, scheduledCardActionKinds, type AgentRule, type BoardDetail, type CardDetail, type FieldOption, type SavedView,
+  cardLinkKinds, columnRuleKinds, fieldKinds, priorities, scheduledCardActionKinds, type AgentRule, type BoardDetail, type ColumnRule, type CardDetail, type FieldOption, type SavedView,
 } from '#shared/types/board'
 import { boardViews, dueFilters, savedViewName, type BoardView, type SavedViewConfig } from '#shared/savedViews'
 import { boardAccents } from '#shared/boardAccents'
@@ -311,6 +311,33 @@ export function createMcpServer(caller: McpCaller): McpServer {
     },
     annotations: write,
   }, ({ columnId, ...body }) => run(() => call(`/api/columns/${columnId}`, { method: 'PATCH', body })))
+
+  const columnRuleHelp = 'Column rules run when a card is created in the column or moved into it (not on reorder within it): '
+    + 'apply_tag / remove_tag (tagId), assign_to (userId, a board member), assign_mover (whoever creates or moves the card in; one per column), '
+    + 'mark_completed (one per column), set_due (due date = today + dueDays; one per column), '
+    + 'add_button / remove_button (buttonId, a shared card button). get_board lists each column\'s rules.'
+
+  server.registerTool('create_column_rule', {
+    description: 'Add a rule to a column. ' + columnRuleHelp
+      + ' A new tag, assignee, button or mark_completed rule also applies to the cards already in the column unless applyToExisting is false. '
+      + 'Adding a rule the column already has returns it unchanged.',
+    inputSchema: {
+      columnId: id,
+      kind: z.enum(columnRuleKinds),
+      tagId: id.optional().describe('apply_tag, remove_tag'),
+      userId: id.optional().describe('assign_to'),
+      dueDays: z.number().int().min(0).max(365).optional().describe('set_due'),
+      buttonId: id.optional().describe('add_button, remove_button'),
+      applyToExisting: z.boolean().optional().describe('Default true'),
+    },
+    annotations: write,
+  }, ({ columnId, ...body }) => run(() => call<ColumnRule>(`/api/columns/${columnId}/rules`, { method: 'POST', body })))
+
+  server.registerTool('delete_column_rule', {
+    description: 'Remove a column rule (rule ids from get_board columns[].rules). Cards keep what it already changed.',
+    inputSchema: { ruleId: id },
+    annotations: { ...write, destructiveHint: true },
+  }, ({ ruleId }) => run(() => call(`/api/column-rules/${ruleId}`, { method: 'DELETE' })))
 
   server.registerTool('create_tag', {
     description: 'Add a card tag (label) to a board. Put it on cards with update_card tagIds or bulk_update_cards addTagIds.',

@@ -1,4 +1,4 @@
-import type { BoardDetail, Card, CardDetail, FieldValue, SavedView } from '#shared/types/board'
+import type { BoardDetail, Card, CardDetail, ColumnRule, FieldValue, SavedView } from '#shared/types/board'
 
 /**
  * Compact views of API responses for MCP tools: names instead of ids where an
@@ -68,6 +68,14 @@ function cardSummary(board: BoardDetail, card: Card, { blocked, blocking }: Bloc
   }
 }
 
+/** A column rule with the name of the tag, person or button it names next to its id. */
+function columnRuleForAgent(board: BoardDetail, rule: ColumnRule) {
+  if ('tagId' in rule) return { ...rule, tag: board.tags.find(t => t.id === rule.tagId)?.name }
+  if ('userId' in rule) return { ...rule, user: board.members.find(m => m.userId === rule.userId)?.name }
+  if ('buttonId' in rule) return { ...rule, button: board.buttons.find(b => b.id === rule.buttonId)?.name }
+  return rule
+}
+
 /** A saved view flattened, with the column group called a column tag as everywhere in MCP. */
 export function savedViewForAgent({ config: { columnGroupId, ...config }, ...view }: SavedView) {
   return { ...view, ...config, columnTagId: columnGroupId }
@@ -88,6 +96,7 @@ export function boardForAgent(board: BoardDetail) {
       description: c.description ?? undefined,
       color: c.color ?? undefined,
       wipLimit: c.wipLimit ?? undefined,
+      rules: c.rules.length ? c.rules.map(r => columnRuleForAgent(board, r)) : undefined,
       cards: board.cards.filter(card => card.columnId === c.id).map(card => cardSummary(board, card, blocked)),
     })),
     tags: board.tags.map(t => ({ id: t.id, name: t.name, color: t.color })),

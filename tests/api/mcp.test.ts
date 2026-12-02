@@ -256,6 +256,20 @@ describe('mcp endpoint', () => {
     expect((await tool(writeToken, 'update_rule', { ruleId: rule.id, active: false })).json().active).toBe(false)
     expect((await tool(writeToken, 'create_rule', { boardId: board.id, event: 'commented', actions: {} })).text).toMatch(/^400/)
 
+    const tagRule = (await tool(writeToken, 'create_column_rule', { columnId: col.id, kind: 'apply_tag', tagId: tag.id, applyToExisting: false })).json()
+    expect(tagRule).toMatchObject({ kind: 'apply_tag', tagId: tag.id })
+    const mover = (await tool(writeToken, 'create_column_rule', { columnId: col.id, kind: 'assign_mover' })).json()
+    expect(mover).toEqual({ id: expect.any(String), kind: 'assign_mover' })
+    expect((await tool(writeToken, 'create_column_rule', { columnId: col.id, kind: 'mark_completed' })).json().kind).toBe('mark_completed')
+    expect((await tool(writeToken, 'create_column_rule', { columnId: col.id, kind: 'set_due', dueDays: 3 })).json().dueDays).toBe(3)
+    expect((await tool(writeToken, 'create_column_rule', { columnId: col.id, kind: 'set_due', dueDays: 5 })).text).toMatch(/^409/)
+    expect((await tool(writeToken, 'create_column_rule', { columnId: col.id, kind: 'apply_tag' })).text).toMatch(/^400/)
+    const listed = (await tool(writeToken, 'get_board', { boardId: board.id })).json().columns.find((c: { id: string }) => c.id === col.id)
+    expect(listed.rules).toEqual(expect.arrayContaining([{ id: tagRule.id, kind: 'apply_tag', tagId: tag.id, tag: 'Agent' }, { id: mover.id, kind: 'assign_mover' }]))
+    expect(listed.rules).toHaveLength(4)
+    expect((await tool(writeToken, 'delete_column_rule', { ruleId: mover.id })).isError).toBe(false)
+    expect((await tool(writeToken, 'delete_column_rule', { ruleId: mover.id })).text).toMatch(/^404/)
+
     expect((await tool(writeToken, 'set_board_accent', { boardId: board.id, accent: 'teal' })).isError).toBe(false)
 
     const card = (await tool(writeToken, 'create_card', { boardId: board.id, columnId: col.id, title: 'Scheduled' })).json()

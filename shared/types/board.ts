@@ -133,6 +133,9 @@ export type NewColumnRule =
 
 export type ColumnRule = NewColumnRule & { id: string }
 
+/** Every column rule kind (MCP tool schema); kept in step with the column_rule_kind enum. */
+export const columnRuleKinds = ['apply_tag', 'remove_tag', 'assign_to', 'assign_mover', 'mark_completed', 'set_due', 'add_button', 'remove_button'] as const satisfies readonly NewColumnRule['kind'][]
+
 /**
  * POST /api/columns/:id/rules body. A new tag, assignee or button rule also changes the
  * cards already in the column unless applyToExisting is false (default true).
