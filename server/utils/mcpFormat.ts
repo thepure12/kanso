@@ -1,6 +1,8 @@
 import type { BoardButton } from '#shared/buttons'
 import { tokenUsageTotals } from '#shared/tokenUsage'
-import type { BoardDetail, Card, CardDetail, CardRecurrence, ColumnRule, FieldValue, SavedView } from '#shared/types/board'
+import type { BoardActivity, BoardDetail, Card, CardDetail, CardRecurrence, ColumnRule, FieldValue, SavedView } from '#shared/types/board'
+import { actorLabel, describeActivity } from '../../app/utils/activityText'
+import { serverI18n } from './i18n'
 
 /**
  * Compact views of API responses for MCP tools: names instead of ids where an
@@ -204,5 +206,20 @@ function tokenUsageForAgent(detail: CardDetail) {
     entries: detail.tokenUsage.map(e => ({
       id: e.id, by: e.userName, ...(e.model ? { model: e.model } : {}), ...counts(e), ...(e.note ? { note: e.note } : {}), at: e.createdAt,
     })),
+  }
+}
+
+/** Activity text for agents is English, like API error messages. */
+const activityI18n = serverI18n('en')
+
+/** One board feed entry: who did what to which card, as one sentence plus the ids to act on. */
+export function activityForAgent(a: BoardActivity) {
+  return {
+    at: a.createdAt,
+    kind: a.kind,
+    cardId: a.cardId,
+    card: a.cardTitle,
+    actor: actorLabel(a.actorName, a, activityI18n),
+    text: describeActivity(a, activityI18n),
   }
 }

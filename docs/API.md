@@ -135,7 +135,8 @@ same permissions, validation and scope rules apply, and changes show up live on 
 - **Read tools** (every token): `list_boards`, `get_board` (columns with their cards, colours and rules, card tags, column
   tags, assignee groups, access groups (owners), saved views, automations, rules, agent rules without their instructions, scheduled card actions, accent, members, fields
   with select options' ids, templates with their column and recurring schedule, buttons with their scope, columns, cards and steps), `list_agent_rules` (a board's agent rules with instructions),
-  `get_card` (description, checklists with their items, comments with their reactions, links, attachments, time entries and their total, your own reminders, recent activity),
+  `get_card` (description, checklists with their items, comments with their reactions, links, attachments, time entries and their total, your own reminders, recent activity), `board_activity` (the board's card activity newest first as sentences with card title and actor;
+  `since` a date or time, `limit` up to 500, `before` = `nextCursor` for the next page),
   `get_attachment` (text files as text, paged with `offset`/`maxChars`; PNG/JPEG/GIF/WebP images up to 5 MB as image content; other files only name and size), `list_snoozed` and `list_archived` (a board's cards that `get_board` leaves out, with their column; wake or unarchive them with `update_card` `snoozedUntil: null` / `archived: false`), `search`, `my_work`,
   `list_notifications`, `list_trash` (a board's deleted cards; editors), `list_teams` (your teams with members), `get_team` (members, pending invites, boards), `export_board` (the JSON export or a CSV of the cards; returned whole when it fits in `maxChars`, default 200,000 characters, else as text pages with `offset`/`nextOffset`).
 - **Write tools** (listed only for read and write tokens): `create_card` (`templateId` copies a template), `update_card`, `move_card`,

@@ -3,7 +3,7 @@ import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/sdk/
 import { z } from 'zod'
 import {
   AGENT_RULE_INSTRUCTIONS_MAX, AGENT_RULE_NAME_MAX, AGENT_RULE_SETTLE_MAX, agentRuleComments, agentRuleEvents, boardAutomationKinds, boardRuleEvents,
-  cardLinkKinds, columnRuleKinds, fieldKinds, priorities, recurrenceRules, scheduledCardActionKinds, type AgentRule, type Attachment, type BoardDetail, type ColumnRule, type FieldOption, type SavedView,
+  cardLinkKinds, columnRuleKinds, fieldKinds, priorities, recurrenceRules, scheduledCardActionKinds, type AgentRule, type Attachment, type BoardActivity, type BoardActivityPage, type BoardDetail, type ColumnRule, type FieldOption, type SavedView,
   type TeamDetail, type TeamMember, type TeamSummary,
 } from '#shared/types/board'
 import { boardViews, dueFilters, savedViewName, type BoardView, type SavedViewConfig } from '#shared/savedViews'
@@ -53,6 +53,8 @@ Boards, cards and your work are also resources (kanso://boards, kanso://boards/{
 kanso://my-work), and the prompts triage_board and standup start those tasks.`
 
 const id = z.uuid()
+/** Most board_activity entries per call (several route pages). */
+const ACTIVITY_FEED_MAX = 500
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/).describe('#rrggbb')
 /** Default for a new card tag when the agent picks no colour (slate). */
 const DEFAULT_TAG_COLOR = '#64748b'
@@ -194,6 +196,35 @@ function buildMcpServer(caller: McpCaller): { server: McpServer, registry: Regis
     inputSchema: { boardId: id },
     annotations: read,
   }, ({ boardId }) => run(() => withColumns(boardId, `/api/boards/${boardId}/archived`)))
+
+  server.registerTool('board_activity', {
+    description: 'A board\'s card activity, newest first: when, who, which card and what happened as one sentence '
+      + '(e.g. "moved this card from To do to Done"). Pass since (a date or ISO time) for everything after it, '
+      + 'e.g. "what changed since yesterday"; up to limit entries. nextCursor, when not null, is the before for the next page.',
+    inputSchema: {
+      boardId: id,
+      since: z.union([z.iso.date(), z.iso.datetime({ offset: true })]).optional().describe('YYYY-MM-DD (start of that day, UTC) or an ISO time'),
+      before: z.string().min(1).max(200).optional().describe('nextCursor of an earlier call'),
+      limit: z.number().int().min(1).max(ACTIVITY_FEED_MAX).optional().describe(`default 50, at most ${ACTIVITY_FEED_MAX}`),
+    },
+    annotations: read,
+  }, ({ boardId, since, before, limit = 50 }) => run(async () => {
+    const after = since ? Date.parse(since.length === 10 ? `${since}T00:00:00Z` : since) : null
+    const items: BoardActivity[] = []
+    let cursor = before
+    // The route pages by 100 at most; follow its cursor until limit or since is reached.
+    while (items.length < limit) {
+      const page = await call<BoardActivityPage>(`/api/boards/${boardId}/activity`, { query: { before: cursor, limit: String(Math.min(100, limit - items.length)) } })
+      const fresh = after === null ? page.items : page.items.filter(a => Date.parse(a.createdAt) > after)
+      items.push(...fresh)
+      cursor = page.nextCursor ?? undefined
+      if (!cursor || fresh.length < page.items.length) {
+        cursor = undefined
+        break
+      }
+    }
+    return { items: items.map(activityForAgent), nextCursor: cursor ?? null }
+  }))
 
   server.registerTool('search', {
     description: 'Full-text search (prefix match on words) over card titles, descriptions, comments, board names and column titles on every board you can see.',

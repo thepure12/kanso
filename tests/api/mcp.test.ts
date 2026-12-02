@@ -165,6 +165,41 @@ describe('mcp endpoint', () => {
     await Promise.all([snoozed.id, archived.id].map(cardId => alice.req(`/api/cards/${cardId}`, { method: 'DELETE' })))
   })
 
+  it('reads the board activity feed as sentences, paged and since a time', async () => {
+    const created = await alice.req<{ id: string }>('/api/boards', { method: 'POST', body: { name: 'Activity board', template: 'basic' } })
+    const own = (await alice.req<BoardDetail>(`/api/boards/${created.data.id}`)).data
+    try {
+      const [first, second] = own.columns
+      const card = (await alice.req<{ id: string }>(`/api/boards/${own.id}/cards`, { method: 'POST', body: { columnId: first!.id, title: 'Feed card' } })).data
+      expect((await alice.req(`/api/cards/${card.id}/move`, { method: 'POST', body: { columnId: second!.id, aboveId: null, belowId: null } })).status).toBe(200)
+      expect((await alice.req(`/api/cards/${card.id}/comments`, { method: 'POST', body: { body: 'Done here' } })).status).toBe(200)
+
+      const all = (await tool(readToken, 'board_activity', { boardId: own.id })).json()
+      expect(all.nextCursor).toBeNull()
+      expect(all.items.map((a: { kind: string }) => a.kind)).toEqual(['commented', 'moved', 'created'])
+      expect(all.items[1]).toMatchObject({ cardId: card.id, card: 'Feed card', actor: 'Alice', text: `moved this card from ${first!.title} to ${second!.title}` })
+
+      // Paging: limit 2 leaves a cursor for the last entry.
+      const page = (await tool(readToken, 'board_activity', { boardId: own.id, limit: 2 })).json()
+      expect(page.items).toHaveLength(2)
+      expect(page.nextCursor).toEqual(expect.any(String))
+      const rest = (await tool(readToken, 'board_activity', { boardId: own.id, before: page.nextCursor })).json()
+      expect(rest.items.map((a: { kind: string }) => a.kind)).toEqual(['created'])
+
+      // since: only entries after it.
+      const since = (await tool(readToken, 'board_activity', { boardId: own.id, since: all.items[1].at })).json()
+      expect(since.items.map((a: { kind: string }) => a.kind)).toEqual(['commented'])
+      expect((await tool(readToken, 'board_activity', { boardId: own.id, since: '2000-01-01' })).json().items).toHaveLength(3)
+
+      const denied = await tool(await bob.token(['read']), 'board_activity', { boardId: own.id })
+      expect(denied.isError).toBe(true)
+      expect(denied.text).toMatch(/^404/)
+    }
+    finally {
+      await alice.req(`/api/boards/${own.id}`, { method: 'DELETE' })
+    }
+  })
+
   it('writes through the REST routes with a write token, and a read token cannot', async () => {
     const [todo, doing] = board.columns
     const card = (await tool(writeToken, 'create_card', { boardId: board.id, columnId: todo!.id, title: 'Written by an agent' })).json()
