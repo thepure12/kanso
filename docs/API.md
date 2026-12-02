@@ -138,7 +138,7 @@ same permissions, validation and scope rules apply, and changes show up live on 
   `get_card` (description, checklists with their items, comments with their reactions, links, attachments, time entries and their total, recent activity), `search`, `my_work`,
   `list_notifications`.
 - **Write tools** (listed only for read and write tokens): `create_card`, `update_card`, `move_card`,
-  `bulk_update_cards`, `add_comment`, `update_comment` (your own), `delete_comment` (your own, or any as board owner), `react_to_comment` (add or `remove` an emoji reaction, e.g. 👀 as "seen"), `link_cards` (blocks, relates, duplicates), `create_checklist`, `add_checklist_item`, `update_checklist_item`, `log_time`, `update_time_entry`, `delete_time_entry`; board structure:
+  `bulk_update_cards`, `add_comment`, `update_comment` (your own), `delete_comment` (your own, or any as board owner), `react_to_comment` (add or `remove` an emoji reaction, e.g. 👀 as "seen"), `link_cards` (blocks, relates, duplicates), `watch_card`, `unwatch_card`, `create_checklist`, `add_checklist_item`, `update_checklist_item`, `log_time`, `update_time_entry`, `delete_time_entry`; board structure:
   `create_column`, `update_column` (title, description, colour, WIP limit, order), `create_tag`, `update_tag`, `create_column_tag`,
   `update_column_tag` (name, colour, columns), `create_assignee_group`, `update_assignee_group` (name, members), `create_access_group`, `update_access_group` (name, access per column, card, card tag or column tag, members; owners), `create_saved_view`, `update_saved_view` (personal or shared; view, swimlanes, column tag, filter; only the given parts change), `create_automation` (board, column or card), `update_automation`, `create_rule`, `update_rule`, `create_agent_rule`, `update_agent_rule` (only the given fields change; `active` alone
   turns it on or off), `create_field`, `update_field` (name, shown on cards, select options: the list is replaced, ids keep
@@ -242,7 +242,7 @@ exactly the boards the bot is on at the time, with the bot's role there. It cann
 Give the agent a board, team or account bot's token. Bots get inbox notifications like people (no push, email or digest): when
 someone mentions the bot in a comment (`@Name`), assigns it to a card or a checklist item, or comments on or moves a
 card it is assigned to or watches. A bot does not start watching cards it creates or comments on, so its own replies
-do not subscribe it to the whole board; it can watch one explicitly (`PUT /api/cards/:id/watch`).
+do not subscribe it to the whole board; it can watch one explicitly (`PUT /api/cards/:id/watch`, MCP `watch_card`; `unwatch_card` stops).
 
 A simple loop: call `list_notifications` (or `GET /api/notifications`) every few minutes, handle each unread item
 (`cardId`, `boardId`, `activity.kind`: `commented` with the bot in `activity.data.mentions`, `mentioned`, `assigned`,

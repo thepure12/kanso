@@ -468,9 +468,22 @@ describe('board bots', () => {
     expect((await tool(token, 'add_comment', { cardId: card.id, body: 'On it.' })).isError).toBe(false)
     expect(await ownerDb`select 1 from card_watchers where user_id = ${bot}`).toHaveLength(0)
 
+    // watch_card makes it follow the card explicitly: Alice's next comment reaches it; unwatch_card stops that.
+    expect((await tool(token, 'watch_card', { cardId: card.id })).json()).toEqual({ watching: true })
+    expect((await tool(token, 'watch_card', { cardId: card.id })).json()).toEqual({ watching: true })
+    expect((await tool(token, 'get_card', { boardId: board.id, cardId: card.id })).json()).toMatchObject({ watching: true, watchers: expect.arrayContaining(['Helper']) })
+    await tool(writeToken, 'update_card', { cardId: card.id, assigneeIds: [] })
+    expect((await tool(writeToken, 'add_comment', { cardId: card.id, body: 'Anyone?' })).isError).toBe(false)
+    expect((await tool(token, 'list_notifications')).json().unread).toBe(3)
+    expect((await tool(token, 'unwatch_card', { cardId: card.id })).json()).toEqual({ watching: false })
+    expect((await tool(token, 'unwatch_card', { cardId: card.id })).json()).toEqual({ watching: false })
+    expect((await tool(writeToken, 'add_comment', { cardId: card.id, body: 'Still there?' })).isError).toBe(false)
+    expect((await tool(token, 'list_notifications')).json().unread).toBe(3)
+    expect((await tool(token, 'watch_card', { cardId: '00000000-0000-4000-8000-000000000000' })).text).toMatch(/^404/)
+
     expect((await tool(token, 'mark_notifications_read', { notificationIds: [mine[0].id] })).json()).toEqual({ updated: 1 })
-    expect((await tool(token, 'list_notifications')).json().unread).toBe(1)
-    expect((await tool(token, 'mark_notifications_read')).json()).toEqual({ updated: 1 })
+    expect((await tool(token, 'list_notifications')).json().unread).toBe(2)
+    expect((await tool(token, 'mark_notifications_read')).json()).toEqual({ updated: 2 })
     expect((await tool(token, 'list_notifications')).json().unread).toBe(0)
     // Someone else's notification is not found for the bot.
     const [other] = await ownerDb`select id from notifications where user_id <> ${bot} limit 1`

@@ -139,6 +139,7 @@ export function cardForAgent(board: BoardDetail, card: Card, detail: CardDetail)
     timeMinutes: detail.timeTotal,
     timeEntries: detail.timeEntries.map(t => ({ id: t.id, user: t.userName, minutes: t.minutes, spentOn: t.spentOn, ...(t.note ? { note: t.note } : {}) })),
     watchers: detail.watchers.map(w => w.name),
+    watching: detail.watching,
     recentActivity: detail.activity.slice(0, ACTIVITY_LIMIT).map(a => ({ kind: a.kind, actor: a.actorName, data: a.data, at: a.createdAt })),
   }
 }

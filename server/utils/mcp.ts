@@ -241,6 +241,18 @@ export function createMcpServer(caller: McpCaller): McpServer {
     annotations: write,
   }, ({ fromCardId, toCardId, kind }) => run(() => call(`/api/cards/${fromCardId}/links`, { method: 'POST', body: { toCardId, kind } })))
 
+  server.registerTool('watch_card', {
+    description: 'Watch a card: you get notifications for its comments, moves, due dates and archiving like its assignees (bots never start watching on their own). Already watching is fine. get_card lists watchers.',
+    inputSchema: { cardId: id },
+    annotations: { ...write, idempotentHint: true },
+  }, ({ cardId }) => run(() => call(`/api/cards/${cardId}/watch`, { method: 'PUT' })))
+
+  server.registerTool('unwatch_card', {
+    description: 'Stop watching a card (assigned cards still notify you). Not watching is fine.',
+    inputSchema: { cardId: id },
+    annotations: { ...write, idempotentHint: true },
+  }, ({ cardId }) => run(() => call(`/api/cards/${cardId}/watch`, { method: 'DELETE' })))
+
   server.registerTool('create_checklist', {
     description: 'Add an empty named checklist at the end of a card\'s checklists. Returns its id for add_checklist_item.',
     inputSchema: { cardId: id, name: z.string().min(1).max(100) },
