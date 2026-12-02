@@ -229,12 +229,14 @@ describe('mcp endpoint', () => {
     const doomed = (await tool(writeToken, 'create_card', { boardId: board.id, columnId: todo!.id, title: 'Delete me' })).json()
     expect((await tool(writeToken, 'delete_card', { cardId: doomed.id })).isError).toBe(false)
     expect((await tool(readToken, 'get_card', { boardId: board.id, cardId: doomed.id })).text).toMatch(/^404/)
-    expect((await tool(readToken, 'list_trash', { boardId: board.id })).json())
+    // The snoozed/archived cards deleted above are in the trash too, so look at this card only.
+    const trashed = () => tool(readToken, 'list_trash', { boardId: board.id }).then(r => r.json().filter((c: { id: string }) => c.id === doomed.id))
+    expect(await trashed())
       .toEqual([expect.objectContaining({ id: doomed.id, title: 'Delete me', columnId: todo!.id, deletedBy: 'Alice' })])
     expect((await tool(writeToken, 'delete_card', { cardId: doomed.id })).text).toMatch(/^404/)
     expect((await tool(writeToken, 'restore_card', { cardId: doomed.id })).isError).toBe(false)
     expect((await tool(readToken, 'get_card', { boardId: board.id, cardId: doomed.id })).json()).toMatchObject({ title: 'Delete me' })
-    expect((await tool(readToken, 'list_trash', { boardId: board.id })).json()).toEqual([])
+    expect(await trashed()).toEqual([])
     expect((await tool(writeToken, 'restore_card', { cardId: doomed.id })).text).toMatch(/^404/)
 
     // unlink_cards: removes it by the id get_card lists; read tokens do not get the tool.
