@@ -1104,6 +1104,10 @@ export const boardGitLinks = pgTable('board_git_links', {
   label: text('label'),
   // none | complete: what happens to the card when its issue closes.
   closeAction: text('close_action').notNull().default('none'),
+  // Also import pull requests (0162); into pr_column_id when set, else column_id.
+  // The FK (pr_column_id, board_id) -> columns is in the SQL (ON DELETE SET NULL (pr_column_id)).
+  importPulls: boolean('import_pulls').notNull().default(false),
+  pullColumnId: uuid('pull_column_id'),
   token: text('token'),
   hasToken: boolean('has_token').notNull().generatedAlwaysAs(sql`token is not null`),
   active: boolean('active').notNull().default(true),
@@ -1130,6 +1134,8 @@ export const cardGitIssues = pgTable('card_git_issues', {
   repo: text('repo').notNull(),
   number: integer('number').notNull(),
   url: text('url').notNull(),
+  // A pull request rather than an issue (they share one number space per repo).
+  isPull: boolean('is_pull').notNull().default(false),
   createdAt: createdAt(),
 }, t => [
   uniqueIndex('card_git_issues_issue_idx').on(t.boardId, t.provider, t.repo, t.number),

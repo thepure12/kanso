@@ -160,7 +160,7 @@ describe('linking a GitHub repository', () => {
 })
 
 describe('importing issues', () => {
-  it('adds open issues (not pull requests) as cards once, with matching tags, then marks closed ones complete', async () => {
+  it('adds open issues (not pull requests by default) as cards once, with matching tags, then marks closed ones complete', async () => {
     const t0 = Date.now() - 60 * 60_000
     fake.issues.set('acme/widgets', [
       { number: 1, state: 'open', title: 'First bug', body: 'It breaks', labels: ['bug', 'ui'], updated: t0 },
@@ -218,6 +218,45 @@ describe('importing issues', () => {
     expect(fake.requests[0]!.query.get('labels')).toBe('kanso')
     expect(fake.requests[0]!.auth).toBeUndefined()
     expect((await cards()).filter(c => c.columnId === done).map(c => c.title)).toEqual(['Tagged'])
+    await alice.req(`/api/git-links/${l.id}`, { method: 'DELETE' })
+  })
+
+  it('imports pull requests only when turned on, into their own column, and completes merged ones', async () => {
+    const board = (await alice.req<BoardDetail>(`/api/boards/${boardId}`)).data
+    const review = board.columns[1]!.id
+    const otherColumn = (await alice.req<BoardDetail>(`/api/boards/${otherBoardId}`)).data.columns[0]!.id
+    const t0 = Date.now() - 60 * 60_000
+    fake.issues.set('acme/pulls', [
+      { number: 1, state: 'open', title: 'An issue', updated: t0 },
+      { number: 2, state: 'open', title: 'Open PR', pr: true, labels: ['bug'], updated: t0 },
+    ])
+    const l = (await link(alice, { repo: 'acme/pulls', closeAction: 'complete' })).data
+    expect(l).toMatchObject({ importPulls: false, pullColumnId: null })
+    expect((await sync(alice, l.id)).data.imported).toBe(1)
+    expect((await cards()).some(c => c.title === 'Open PR')).toBe(false)
+
+    // A column of another board is refused.
+    expect((await alice.req(`/api/git-links/${l.id}`, { method: 'PATCH', body: { importPulls: true, pullColumnId: otherColumn } })).status).toBe(400)
+    // Turning pull requests on starts over, so the open one comes in now.
+    const on = await alice.req<BoardGitLink>(`/api/git-links/${l.id}`, { method: 'PATCH', body: { importPulls: true, pullColumnId: review } })
+    expect(on.data).toMatchObject({ importPulls: true, pullColumnId: review, lastSyncedAt: null })
+    expect((await sync(alice, l.id)).data).toEqual({ imported: 1, completed: 0, error: null })
+    const pr = (await cards()).find(c => c.title === 'Open PR')!
+    expect(pr.columnId).toBe(review)
+    expect(pr.tagIds).toEqual([bugTag])
+    expect(pr.description).toBe('[acme/pulls#2](https://github.com/acme/pulls/pull/2) · @octo')
+    const [row] = await ownerDb`select is_pull from card_git_issues where card_id = ${pr.id}`
+    expect(row!.is_pull).toBe(true)
+
+    // Merged (closed in the issues list): the card is marked complete.
+    fake.issues.get('acme/pulls')![1] = { ...fake.issues.get('acme/pulls')![1]!, state: 'closed', updated: Date.now() }
+    expect((await sync(alice, l.id)).data).toEqual({ imported: 0, completed: 1, error: null })
+
+    // Without a pull request column they go into the link's column.
+    fake.issues.get('acme/pulls')!.push({ number: 3, state: 'open', title: 'Second PR', pr: true, updated: Date.now() })
+    await alice.req(`/api/git-links/${l.id}`, { method: 'PATCH', body: { pullColumnId: null } })
+    expect((await sync(alice, l.id)).data.imported).toBe(1)
+    expect((await cards()).find(c => c.title === 'Second PR')!.columnId).toBe(inbox)
     await alice.req(`/api/git-links/${l.id}`, { method: 'DELETE' })
   })
 

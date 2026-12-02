@@ -25,6 +25,9 @@ const closeItems = computed(() => [
   { label: t('gitIssues.closeNone'), value: 'none' },
   { label: t('gitIssues.closeComplete'), value: 'complete' },
 ])
+/** Select items cannot be empty or null: SAME_COLUMN stands for "same column as issues". */
+const SAME_COLUMN = 'same'
+const pullColumnItems = computed(() => [{ label: t('gitIssues.pullColumnSame'), value: SAME_COLUMN }, ...columnItems.value])
 const columnTitle = (id: string) => props.columns.find(c => c.id === id)?.title ?? t('gitIssues.columnGone')
 
 /** The add / edit form; editing null = adding. */
@@ -34,6 +37,8 @@ const repo = ref('')
 const columnId = ref('')
 const label = ref('')
 const closeAction = ref<GitCloseAction>('none')
+const importPulls = ref(false)
+const pullColumnId = ref(SAME_COLUMN)
 const token = ref('')
 const removeToken = ref(false)
 const saving = ref(false)
@@ -44,6 +49,8 @@ function startAdd() {
   columnId.value = props.columns[0]?.id ?? ''
   label.value = ''
   closeAction.value = 'none'
+  importPulls.value = false
+  pullColumnId.value = SAME_COLUMN
   token.value = ''
   removeToken.value = false
   formOpen.value = true
@@ -55,6 +62,8 @@ function startEdit(l: BoardGitLink) {
   columnId.value = l.columnId
   label.value = l.label ?? ''
   closeAction.value = l.closeAction
+  importPulls.value = l.importPulls
+  pullColumnId.value = l.pullColumnId ?? SAME_COLUMN
   token.value = ''
   removeToken.value = false
   formOpen.value = true
@@ -72,6 +81,8 @@ async function save() {
         columnId: columnId.value,
         label: label.value.trim() || null,
         closeAction: closeAction.value,
+        importPulls: importPulls.value,
+        pullColumnId: pullColumnId.value === SAME_COLUMN ? null : pullColumnId.value,
         ...(removeToken.value ? { token: null } : token.value.trim() ? { token: token.value.trim() } : {}),
       }
       replace(await api<BoardGitLink>(`/api/git-links/${editing.value.id}`, { method: 'PATCH', body }))
@@ -80,7 +91,7 @@ async function save() {
     else {
       const created = await api<BoardGitLink>(`/api/boards/${props.boardId}/git-links`, {
         method: 'POST',
-        body: { repo: repo.value.trim(), columnId: columnId.value, label: label.value.trim() || null, closeAction: closeAction.value, token: token.value.trim() || null },
+        body: { repo: repo.value.trim(), columnId: columnId.value, label: label.value.trim() || null, closeAction: closeAction.value, importPulls: importPulls.value, pullColumnId: pullColumnId.value === SAME_COLUMN ? null : pullColumnId.value, token: token.value.trim() || null },
       })
       links.value = [...links.value ?? [], created]
       formOpen.value = false
@@ -149,6 +160,12 @@ async function sync(l: BoardGitLink) {
           <UFormField :label="t('gitIssues.label')" :description="t('gitIssues.labelHint')">
             <UInput v-model="label" class="w-full" :maxlength="GIT_LABEL_MAX" />
           </UFormField>
+          <UFormField :description="t('gitIssues.importPullsHint')">
+            <UCheckbox v-model="importPulls" :label="t('gitIssues.importPulls')" />
+          </UFormField>
+          <UFormField v-if="importPulls" :label="t('gitIssues.pullColumn')">
+            <USelect v-model="pullColumnId" :items="pullColumnItems" class="w-full" />
+          </UFormField>
           <UFormField :label="t('gitIssues.closeAction')">
             <USelect v-model="closeAction" :items="closeItems" class="w-full" />
           </UFormField>
@@ -192,6 +209,9 @@ async function sync(l: BoardGitLink) {
               {{ l.hasToken ? t('gitIssues.hasToken') : t('gitIssues.noToken') }}
               <template v-if="l.label">
                 · {{ t('gitIssues.labelSummary', { label: l.label }) }}
+              </template>
+              <template v-if="l.importPulls">
+                · {{ l.pullColumnId ? t('gitIssues.pullsSummaryColumn', { column: columnTitle(l.pullColumnId) }) : t('gitIssues.pullsSummary') }}
               </template>
               <template v-if="l.closeAction === 'complete'">
                 · {{ t('gitIssues.closeSummary') }}

@@ -25,9 +25,11 @@ export function parseGithubRepo(input: string): string | null {
   return part.test(owner.toLowerCase()) && part.test(name.toLowerCase()) && name !== '.' && name !== '..' ? repo : null
 }
 
-/** An issue as app.import_git_issues takes it. */
+/** An issue or pull request as app.import_git_issues takes it. */
 export interface GitIssue {
   number: number
+  /** A pull request (imported only when the link has `importPulls`). Closed covers merged. */
+  pull: boolean
   state: 'open' | 'closed'
   title: string
   description: string
@@ -50,8 +52,9 @@ export function issueDescription(repo: string, issue: { number: number, url: str
 }
 
 /**
- * The issues of one page of GitHub's `GET /repos/:owner/:repo/issues`, pull
- * requests left out (that list includes them).
+ * The issues and pull requests of one page of GitHub's
+ * `GET /repos/:owner/:repo/issues` (that list holds both; pull requests carry
+ * `pull: true`).
  */
 export function githubIssues(repo: string, page: unknown): GitIssue[] {
   if (!Array.isArray(page)) return []
@@ -59,10 +62,11 @@ export function githubIssues(repo: string, page: unknown): GitIssue[] {
   for (const raw of page) {
     if (!raw || typeof raw !== 'object') continue
     const i = raw as Record<string, any>
-    if (i.pull_request || typeof i.number !== 'number' || typeof i.html_url !== 'string') continue
+    if (typeof i.number !== 'number' || typeof i.html_url !== 'string') continue
     const title = typeof i.title === 'string' && i.title.trim() ? i.title.trim() : `#${i.number}`
     out.push({
       number: i.number,
+      pull: Boolean(i.pull_request),
       state: i.state === 'closed' ? 'closed' : 'open',
       title: title.slice(0, 1000),
       description: issueDescription(repo, { number: i.number, url: i.html_url, author: typeof i.user?.login === 'string' ? i.user.login : null, body: typeof i.body === 'string' ? i.body : null }),

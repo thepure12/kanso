@@ -20,6 +20,7 @@ export const openGitToken = (box: string) => openSecret(box, gitKey())
 const g = schema.boardGitLinks
 export const gitLinkColumns = {
   id: g.id, provider: g.provider, repo: g.repo, columnId: g.columnId, label: g.label, closeAction: g.closeAction,
+  importPulls: g.importPulls, pullColumnId: g.pullColumnId,
   hasToken: g.hasToken, active: g.active, lastSyncedAt: g.lastSyncedAt, lastAttemptAt: g.lastAttemptAt, lastError: g.lastError, createdAt: g.createdAt,
 }
 
@@ -77,7 +78,8 @@ function githubProblem(status: number | null, error: string | null, body: string
 /**
  * The repo's issues for one sync: all open ones on the first sync (`since`
  * null), else every issue updated since then (open and closed), optionally
- * only those with `label`. Pull requests are left out.
+ * only those with `label`. Pull requests come along (`pull: true`);
+ * app.import_git_issues skips them unless the link imports them.
  */
 export async function fetchGithubIssues(repo: string, opts: { label: string | null, token: string | null, since: Date | null }): Promise<{ issues: GitIssue[] } | { error: string }> {
   const issues: GitIssue[] = []

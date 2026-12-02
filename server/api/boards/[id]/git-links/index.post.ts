@@ -6,12 +6,15 @@ const body = z.object({
   columnId: z.uuid(),
   label: gitLabelSchema,
   closeAction: gitCloseActionSchema.default('none'),
+  importPulls: z.boolean().default(false),
+  /** Column for pull requests; null = columnId. */
+  pullColumnId: z.uuid().nullish().transform(c => c ?? null),
   token: gitTokenSchema,
 })
 
 /**
  * Links a GitHub repository (board_git_links_insert: owners of unarchived
- * boards; the column must be the board's, composite FK). The token is stored
+ * boards; the columns must be the board's, composite FK). The token is stored
  * sealed and never returned. The first import runs with the next sync, or
  * at once through POST /api/git-links/:id/sync.
  */

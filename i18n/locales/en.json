@@ -2613,7 +2613,7 @@
     "columnHint": "New issues become cards at the end of this column.",
     "label": "Only issues with this label",
     "labelHint": "Leave empty for every open issue.",
-    "closeAction": "When the issue closes",
+    "closeAction": "When the issue or pull request closes",
     "closeNone": "Do nothing",
     "closeComplete": "Mark the card complete",
     "token": "Access token",
@@ -2630,9 +2630,15 @@
     "lastSync": "Last sync {date}",
     "neverSynced": "Not synced yet",
     "labelSummary": "Label: {label}",
-    "closeSummary": "Closed issues mark the card complete",
+    "closeSummary": "Closed issues and pull requests mark the card complete",
     "columnGone": "Unknown column",
-    "labelsNote": "Issue labels become card tags when the board has a tag of the same name. Pull requests are left out."
+    "labelsNote": "Issue labels become card tags when the board has a tag of the same name. Pull requests are left out.",
+    "importPulls": "Also import pull requests",
+    "importPullsHint": "Open pull requests become cards too. Merged or closed ones count as closed.",
+    "pullColumn": "Column for pull requests",
+    "pullColumnSame": "Same column as issues",
+    "pullsSummary": "Pull requests too",
+    "pullsSummaryColumn": "Pull requests into {column}"
   },
   "accessGroups": {
     "title": "Access groups",

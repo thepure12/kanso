@@ -2613,7 +2613,7 @@
     "columnHint": "Neue Issues werden zu Karten am Ende dieser Spalte.",
     "label": "Nur Issues mit diesem Label",
     "labelHint": "Leer lassen für alle offenen Issues.",
-    "closeAction": "Wenn das Issue geschlossen wird",
+    "closeAction": "Wenn das Issue oder der Pull Request geschlossen wird",
     "closeNone": "Nichts tun",
     "closeComplete": "Karte als erledigt markieren",
     "token": "Zugriffstoken",
@@ -2630,9 +2630,15 @@
     "lastSync": "Zuletzt synchronisiert {date}",
     "neverSynced": "Noch nicht synchronisiert",
     "labelSummary": "Label: {label}",
-    "closeSummary": "Geschlossene Issues markieren die Karte als erledigt",
+    "closeSummary": "Geschlossene Issues und Pull Requests markieren die Karte als erledigt",
     "columnGone": "Unbekannte Spalte",
-    "labelsNote": "Issue-Labels werden zu Karten-Tags, wenn das Board ein Tag mit demselben Namen hat. Pull-Requests werden ausgelassen."
+    "labelsNote": "Issue-Labels werden zu Karten-Tags, wenn das Board ein Tag mit demselben Namen hat. Pull-Requests werden ausgelassen.",
+    "importPulls": "Auch Pull Requests importieren",
+    "importPullsHint": "Offene Pull Requests werden ebenfalls zu Karten. Gemergte oder geschlossene gelten als geschlossen.",
+    "pullColumn": "Spalte für Pull Requests",
+    "pullColumnSame": "Dieselbe Spalte wie Issues",
+    "pullsSummary": "Auch Pull Requests",
+    "pullsSummaryColumn": "Pull Requests nach {column}"
   },
   "accessGroups": {
     "title": "Zugriffsgruppen",

@@ -6,6 +6,9 @@ const body = z.object({
   columnId: z.uuid().optional(),
   label: gitLabelSchema.optional(),
   closeAction: gitCloseActionSchema.optional(),
+  importPulls: z.boolean().optional(),
+  /** null = pull requests go into columnId. */
+  pullColumnId: z.uuid().nullable().optional(),
   /** A new token; null removes it; absent keeps it. */
   token: gitTokenSchema.optional(),
   active: z.boolean().optional(),
@@ -13,7 +16,7 @@ const body = z.object({
 
 /**
  * Changes a link (board_git_links_update: owners). A new label or token, or
- * turning it back on, makes the next sync fetch every open issue again.
+ * turning it (or pull requests) back on, makes the next sync fetch every open issue again.
  */
 export default defineUserHandler(async (event, tx): Promise<BoardGitLink> => {
   const { id } = await paramsValidated(event, uuidParam)

@@ -18,7 +18,7 @@ describe('parseGithubRepo', () => {
 })
 
 describe('githubIssues', () => {
-  it('maps issues, leaves out pull requests and odd entries', () => {
+  it('maps issues and pull requests, leaves out odd entries', () => {
     const issues = githubIssues('acme/widgets', [
       { number: 1, state: 'open', title: ' Broken ', body: 'Steps', html_url: 'https://github.com/acme/widgets/issues/1', user: { login: 'dana' }, labels: [{ name: 'bug' }, 'ui', { color: 'fff' }] },
       { number: 2, state: 'open', title: 'A PR', html_url: 'https://github.com/acme/widgets/pull/2', pull_request: {} },
@@ -27,8 +27,9 @@ describe('githubIssues', () => {
       { title: 'no number' },
     ])
     expect(issues).toEqual([
-      { number: 1, state: 'open', title: 'Broken', description: '[acme/widgets#1](https://github.com/acme/widgets/issues/1) · @dana\n\nSteps', url: 'https://github.com/acme/widgets/issues/1', labels: ['bug', 'ui'] },
-      { number: 3, state: 'closed', title: '#3', description: '[acme/widgets#3](https://github.com/acme/widgets/issues/3)', url: 'https://github.com/acme/widgets/issues/3', labels: [] },
+      { number: 1, pull: false, state: 'open', title: 'Broken', description: '[acme/widgets#1](https://github.com/acme/widgets/issues/1) · @dana\n\nSteps', url: 'https://github.com/acme/widgets/issues/1', labels: ['bug', 'ui'] },
+      { number: 2, pull: true, state: 'open', title: 'A PR', description: '[acme/widgets#2](https://github.com/acme/widgets/pull/2)', url: 'https://github.com/acme/widgets/pull/2', labels: [] },
+      { number: 3, pull: false, state: 'closed', title: '#3', description: '[acme/widgets#3](https://github.com/acme/widgets/issues/3)', url: 'https://github.com/acme/widgets/issues/3', labels: [] },
     ])
     expect(githubIssues('acme/widgets', { message: 'Not Found' })).toEqual([])
   })

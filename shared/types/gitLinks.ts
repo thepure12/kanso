@@ -10,7 +10,12 @@ export interface BoardGitLink {
   columnId: string
   /** Only issues with this label; null = all. */
   label: string | null
+  /** What happens to a card when its issue or pull request closes (merged counts as closed). */
   closeAction: GitCloseAction
+  /** Also import open pull requests. */
+  importPulls: boolean
+  /** Where new pull requests go; null = `columnId`. */
+  pullColumnId: string | null
   /** Whether an access token is stored (it is never returned). */
   hasToken: boolean
   active: boolean
