@@ -165,7 +165,7 @@ function buildMcpServer(caller: McpCaller): { server: McpServer, registry: Regis
   }, ({ boardId }) => run(async () => boardForAgent(await call<BoardDetail>(`/api/boards/${boardId}`))))
 
   server.registerTool('get_card', {
-    description: 'One card with description, checklist, comments, links, attachments, time entries (with their total in minutes) and recent activity.',
+    description: 'One card with description, checklist, comments, links, attachments, time entries (with their total in minutes), your own reminders and recent activity.',
     inputSchema: { boardId: id, cardId: id },
     annotations: read,
   }, ({ boardId, cardId }) => run(async () => {
@@ -548,6 +548,37 @@ function buildMcpServer(caller: McpCaller): { server: McpServer, registry: Regis
     inputSchema: { entryId: id },
     annotations: { ...write, destructiveHint: true },
   }, ({ entryId }) => run(() => call(`/api/token-usage/${entryId}`, { method: 'DELETE' })))
+
+  server.registerTool('add_reminder', {
+    description: 'Set a personal reminder on a card for yourself only (e.g. "check this again in 2 days"); it arrives as an inbox notification '
+      + '(event "reminder", see list_notifications) within a minute of its time. Give exactly one of: inMinutes (from now), at (ISO time with offset), '
+      + 'or beforeDueDays with time (HH:MM) and timeZone (IANA, default UTC): that many days before the card\'s due date, following due date changes '
+      + '(waits while the card has no due date). A time that has passed is refused (400). get_card lists your reminders with their ids.',
+    inputSchema: {
+      cardId: id,
+      inMinutes: z.number().int().min(1).max(366 * 24 * 60).optional(),
+      at: z.iso.datetime({ offset: true }).optional(),
+      beforeDueDays: z.number().int().min(0).max(365).optional(),
+      time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional().describe('HH:MM, with beforeDueDays'),
+      timeZone: z.string().min(1).max(64).optional().describe('IANA zone, with beforeDueDays; default UTC'),
+      note: z.string().max(500).optional(),
+    },
+    annotations: write,
+  }, ({ cardId, inMinutes, at, beforeDueDays, time, timeZone, note }) => run(() => {
+    const given = [inMinutes, at, beforeDueDays].filter(v => v !== undefined).length
+    if (given !== 1) throw new ToolError('400 Give exactly one of inMinutes, at or beforeDueDays')
+    if (beforeDueDays !== undefined && !time) throw new ToolError('400 beforeDueDays needs time (HH:MM)')
+    const when = beforeDueDays !== undefined
+      ? { beforeDueDays, time, timeZone: timeZone ?? 'UTC' }
+      : { at: at ?? new Date(Date.now() + inMinutes! * 60_000).toISOString() }
+    return call(`/api/cards/${cardId}/reminders`, { method: 'POST', body: { ...when, note } })
+  }))
+
+  server.registerTool('delete_reminder', {
+    description: 'Delete one of your reminders (ids from get_card or add_reminder).',
+    inputSchema: { reminderId: id },
+    annotations: { ...write, destructiveHint: true },
+  }, ({ reminderId }) => run(() => call(`/api/reminders/${reminderId}`, { method: 'DELETE' })))
 
   server.registerTool('create_column', {
     description: 'Add a column at the right end of a board. columnTagId also puts it in that column tag.',

@@ -177,6 +177,13 @@ export function cardForAgent(board: BoardDetail, card: Card, detail: CardDetail)
     ...(detail.tokenUsage.length ? { tokenUsage: tokenUsageForAgent(detail) } : {}),
     watchers: detail.watchers.map(w => w.name),
     watching: detail.watching,
+    reminders: detail.reminders.map(r => ({
+      id: r.id,
+      remindAt: r.remindAt,
+      ...(r.beforeDueDays !== null ? { beforeDueDays: r.beforeDueDays, time: r.dueTime, timeZone: r.timeZone } : {}),
+      ...(r.note ? { note: r.note } : {}),
+      ...(r.sentAt ? { sentAt: r.sentAt } : {}),
+    })),
     recentActivity: detail.activity.slice(0, ACTIVITY_LIMIT).map(a => ({ kind: a.kind, actor: a.actorName, data: a.data, at: a.createdAt })),
   }
 }

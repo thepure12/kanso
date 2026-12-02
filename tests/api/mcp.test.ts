@@ -874,4 +874,41 @@ describe('board bots', () => {
     const [other] = await ownerDb`select id from notifications where user_id <> ${bot} limit 1`
     if (other) expect((await tool(token, 'mark_notifications_read', { notificationIds: [other.id] })).text).toMatch(/^404/)
   })
+  it('a bot sets itself a reminder with add_reminder, gets it as a notification and deletes another', async () => {
+    const { bot, token } = await botToken('Reminder')
+    const card = (await tool(writeToken, 'create_card', { boardId: board.id, columnId: board.columns[0]!.id, title: 'Check again later' })).json()
+    expect((await tool(writeToken, 'update_card', { cardId: card.id, dueDate: '2099-06-01' })).isError).toBe(false)
+
+    const soon = (await tool(token, 'add_reminder', { cardId: card.id, inMinutes: 60, note: 'Look again' })).json()
+    expect(Date.parse(soon.remindAt) - Date.now()).toBeGreaterThan(55 * 60_000)
+    const due = (await tool(token, 'add_reminder', { cardId: card.id, beforeDueDays: 1, time: '09:00' })).json()
+    expect(due).toMatchObject({ beforeDueDays: 1, dueTime: '09:00', timeZone: 'UTC', remindAt: '2099-05-31T09:00:00.000Z' })
+    const at = (await tool(token, 'add_reminder', { cardId: card.id, at: '2099-01-01T08:00:00+01:00' })).json()
+    expect(at.remindAt).toBe('2099-01-01T07:00:00.000Z')
+
+    // Exactly one way to give the time; a passed time is refused by the route.
+    expect((await tool(token, 'add_reminder', { cardId: card.id })).text).toMatch(/^400/)
+    expect((await tool(token, 'add_reminder', { cardId: card.id, inMinutes: 5, at: '2099-01-01T08:00:00Z' })).text).toMatch(/^400/)
+    expect((await tool(token, 'add_reminder', { cardId: card.id, beforeDueDays: 1 })).text).toMatch(/^400/)
+    expect((await tool(token, 'add_reminder', { cardId: card.id, at: '2000-01-01T00:00:00Z' })).text).toMatch(/^400/)
+
+    // get_card lists only the caller's own reminders.
+    const mine = (await tool(token, 'get_card', { boardId: board.id, cardId: card.id })).json().reminders
+    expect(mine.map((r: { id: string }) => r.id).sort()).toEqual([soon.id, due.id, at.id].sort())
+    expect(mine).toContainEqual({ id: soon.id, remindAt: soon.remindAt, note: 'Look again' })
+    expect(mine).toContainEqual({ id: due.id, remindAt: due.remindAt, beforeDueDays: 1, time: '09:00', timeZone: 'UTC' })
+    expect((await tool(readToken, 'get_card', { boardId: board.id, cardId: card.id })).json().reminders).toEqual([])
+    expect((await tool(writeToken, 'delete_reminder', { reminderId: soon.id })).text).toMatch(/^404/)
+
+    // delete_reminder removes one; a second delete is 404.
+    expect((await tool(token, 'delete_reminder', { reminderId: at.id })).isError).toBe(false)
+    expect((await tool(token, 'delete_reminder', { reminderId: at.id })).text).toMatch(/^404/)
+
+    // Once due, the reminder reaches the bot's inbox.
+    await ownerDb`update card_reminders set remind_at = now() - interval '1 minute' where id = ${soon.id}`
+    await authDb`select * from app.run_card_reminders(${board.id})`
+    const inbox = (await tool(token, 'list_notifications')).json()
+    const reminder = inbox.items.find((n: { cardId: string }) => n.cardId === card.id)
+    expect(reminder.activity).toMatchObject({ kind: 'reminder', data: { user_id: bot, note: 'Look again' } })
+  })
 })
