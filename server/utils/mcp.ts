@@ -3,7 +3,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import {
   AGENT_RULE_INSTRUCTIONS_MAX, AGENT_RULE_NAME_MAX, AGENT_RULE_SETTLE_MAX, agentRuleComments, agentRuleEvents, boardAutomationKinds, boardRuleEvents,
-  cardLinkKinds, columnRuleKinds, fieldKinds, priorities, scheduledCardActionKinds, type AgentRule, type Attachment, type BoardDetail, type ColumnRule, type CardDetail, type FieldOption, type SavedView,
+  cardLinkKinds, columnRuleKinds, fieldKinds, priorities, recurrenceRules, scheduledCardActionKinds, type AgentRule, type Attachment, type BoardDetail, type ColumnRule, type CardDetail, type FieldOption, type SavedView,
 } from '#shared/types/board'
 import { boardViews, dueFilters, savedViewName, type BoardView, type SavedViewConfig } from '#shared/savedViews'
 import { boardAccents } from '#shared/boardAccents'
@@ -204,6 +204,38 @@ export function createMcpServer(caller: McpCaller): McpServer {
     },
     annotations: write,
   }, ({ boardId, ...body }) => run(() => call(`/api/boards/${boardId}/cards`, { method: 'POST', body })))
+
+  server.registerTool('save_as_template', {
+    description: 'Save a copy of a card as a card template in the same column (description, priority, estimate, tags, checklists unticked, field values; no dates). Templates are listed by get_board and used by create_card templateId or set_recurrence. Returns the template.',
+    inputSchema: {
+      cardId: id,
+      title: z.string().min(1).max(CARD_TITLE_MAX).optional().describe('Title of the template; default the card\'s'),
+      withAssignees: z.boolean().optional().describe('Keep the card\'s assignees on the template (and so on cards made from it)'),
+    },
+    annotations: write,
+  }, ({ cardId, ...body }) => run(() => call(`/api/cards/${cardId}/template`, { method: 'POST', body })))
+
+  server.registerTool('set_recurrence', {
+    description: 'Create or replace the recurring schedule of a card template (templateId from get_board templates): a copy of it is added at the end of columnId on each run, at midnight. '
+      + 'rule daily | weekly (needs weekdays) | monthly (needs dayOfMonth, clamped to short months), every interval days/weeks/months. Returns the schedule with nextRunAt.',
+    inputSchema: {
+      templateId: id,
+      columnId: id.describe('Column the new cards go to'),
+      rule: z.enum(recurrenceRules),
+      interval: z.number().int().min(1).max(365).optional().describe('Every n days/weeks/months, default 1'),
+      weekdays: z.array(z.number().int().min(1).max(7)).min(1).max(7).optional().describe('ISO weekdays, 1 = Monday (weekly only)'),
+      dayOfMonth: z.number().int().min(1).max(31).optional().describe('Monthly only'),
+      dueInDays: z.number().int().min(0).max(365).nullable().optional().describe('New cards are due this many days after they are created'),
+      active: z.boolean().optional().describe('false pauses the schedule (default true)'),
+    },
+    annotations: { ...write, idempotentHint: true },
+  }, ({ templateId, ...body }) => run(() => call(`/api/cards/${templateId}/recurrence`, { method: 'PUT', body })))
+
+  server.registerTool('remove_recurrence', {
+    description: 'Delete the recurring schedule of a card template (the template stays). Cards already made stay.',
+    inputSchema: { templateId: id },
+    annotations: { ...write, destructiveHint: true },
+  }, ({ templateId }) => run(() => call(`/api/cards/${templateId}/recurrence`, { method: 'DELETE' })))
 
   server.registerTool('update_card', {
     description: 'Change a card. Only the given fields change; tagIds and assigneeIds replace the whole set (ids from get_board). null clears a value. archived: true archives the card.',

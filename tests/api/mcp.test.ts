@@ -476,6 +476,39 @@ describe('mcp endpoint', () => {
     }
   })
 
+  it('saves a card as a template and schedules it', async () => {
+    const [todo, doing] = board.columns
+    const card = (await tool(writeToken, 'create_card', { boardId: board.id, columnId: todo!.id, title: 'Weekly report' })).json()
+    expect((await tool(readToken, 'save_as_template', { cardId: card.id })).isError).toBe(true)
+    const template = (await tool(writeToken, 'save_as_template', { cardId: card.id, title: 'Report template' })).json()
+    expect(template).toMatchObject({ title: 'Report template', columnId: todo!.id })
+
+    const missing = await tool(writeToken, 'set_recurrence', { templateId: template.id, columnId: doing!.id, rule: 'weekly' })
+    expect(missing.isError).toBe(true)
+    expect(missing.text).toMatch(/^400/)
+    // Only templates take a schedule.
+    expect((await tool(writeToken, 'set_recurrence', { templateId: card.id, columnId: doing!.id, rule: 'daily' })).isError).toBe(true)
+
+    const rec = (await tool(writeToken, 'set_recurrence', { templateId: template.id, columnId: doing!.id, rule: 'weekly', weekdays: [5, 1], dueInDays: 2 })).json()
+    expect(rec).toMatchObject({ templateId: template.id, columnId: doing!.id, rule: 'weekly', interval: 1, weekdays: [1, 5], dueInDays: 2, active: true })
+    expect(rec.nextRunAt).toBeTruthy()
+
+    const view = (await tool(readToken, 'get_board', { boardId: board.id })).json()
+    expect(view.templates).toContainEqual(expect.objectContaining({
+      id: template.id, title: 'Report template', column: todo!.title,
+      recurrence: expect.objectContaining({ rule: 'weekly', weekdays: [1, 5], column: doing!.title }),
+    }))
+
+    // Copying it with create_card still works.
+    const copy = (await tool(writeToken, 'create_card', { boardId: board.id, columnId: doing!.id, templateId: template.id })).json()
+    expect(copy).toMatchObject({ title: 'Report template', columnId: doing!.id })
+
+    expect((await tool(writeToken, 'remove_recurrence', { templateId: template.id })).isError).toBe(false)
+    expect((await tool(writeToken, 'remove_recurrence', { templateId: template.id })).text).toMatch(/^404/)
+    const after = (await tool(readToken, 'get_board', { boardId: board.id })).json()
+    expect(after.templates.find((t: { id: string }) => t.id === template.id).recurrence).toBeUndefined()
+  })
+
   it('creates custom fields, changes them and sets card values', async () => {
     const size = (await tool(writeToken, 'create_field', {
       boardId: board.id, name: 'Size', kind: 'select', showOnCard: true,

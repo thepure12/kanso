@@ -134,18 +134,18 @@ same permissions, validation and scope rules apply, and changes show up live on 
 
 - **Read tools** (every token): `list_boards`, `get_board` (columns with their cards, colours and rules, card tags, column
   tags, assignee groups, access groups (owners), saved views, automations, rules, agent rules without their instructions, scheduled card actions, accent, members, fields
-  with select options' ids, templates), `list_agent_rules` (a board's agent rules with instructions),
+  with select options' ids, templates with their column and recurring schedule), `list_agent_rules` (a board's agent rules with instructions),
   `get_card` (description, checklists with their items, comments with their reactions, links, attachments, time entries and their total, recent activity),
   `get_attachment` (text files as text, paged with `offset`/`maxChars`; PNG/JPEG/GIF/WebP images up to 5 MB as image content; other files only name and size), `search`, `my_work`,
   `list_notifications`, `list_trash` (a board's deleted cards; editors).
-- **Write tools** (listed only for read and write tokens): `create_card`, `update_card`, `move_card`,
+- **Write tools** (listed only for read and write tokens): `create_card` (`templateId` copies a template), `update_card`, `move_card`,
   `delete_card` (to the trash), `restore_card`, `bulk_update_cards`, `add_comment`, `add_attachment` (`text` or `contentBase64`, at most 10 MB; image types are detected, else `contentType`), `update_comment` (your own), `delete_comment` (your own, or any as board owner), `react_to_comment` (add or `remove` an emoji reaction, e.g. 👀 as "seen"), `link_cards` (blocks, relates, duplicates), `unlink_cards`, `watch_card`, `unwatch_card`, `create_checklist`, `add_checklist_item`, `update_checklist_item`, `log_time`, `update_time_entry`, `delete_time_entry`; board structure:
   `create_column`, `update_column` (title, description, colour, WIP limit, order), `create_tag`, `update_tag`, `create_column_tag`,
   `update_column_tag` (name, colour, columns), `create_assignee_group`, `update_assignee_group` (name, members), `create_access_group`, `update_access_group` (name, access per column, card, card tag or column tag, members; owners), `create_saved_view`, `update_saved_view` (personal or shared; view, swimlanes, column tag, filter; only the given parts change), `create_automation` (board, column or card), `update_automation`, `create_column_rule` (every kind; tag, assignee, button and mark-completed rules also apply to the column's cards unless `applyToExisting: false`), `delete_column_rule`, `create_rule`, `update_rule`, `create_agent_rule`, `update_agent_rule` (only the given fields change; `active` alone
   turns it on or off), `create_field`, `update_field` (name, shown on cards, select options: the list is replaced, ids keep
   options, order), `set_field_value` (a card's value, null clears; select fields take an option id, not its label),
-  `schedule_card_action`, `set_board_accent`,
-  `mark_notifications_read` (given ids, or all). Apart from `delete_time_entry` and `delete_column_rule` there are no delete tools.
+  `schedule_card_action`, `save_as_template` (`withAssignees`), `set_recurrence` (a template's schedule: daily, weekly with `weekdays`, monthly with `dayOfMonth`, `interval`, `dueInDays`, `active`), `remove_recurrence`, `set_board_accent`,
+  `mark_notifications_read` (given ids, or all). Apart from `delete_time_entry`, `delete_column_rule` and `remove_recurrence` there are no delete tools.
 - `batch` (every token, with the tools that token sees): up to 200 calls of the other tools in one request,
   `{calls: [{tool, arguments}], stopOnError?}`, run in order, each exactly as when called alone and saved on its own (a
   failed call does not undo earlier ones). A string argument `"$<n>.<path>"` takes a field of the result of earlier call

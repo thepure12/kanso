@@ -1,4 +1,4 @@
-import type { BoardDetail, Card, CardDetail, ColumnRule, FieldValue, SavedView } from '#shared/types/board'
+import type { BoardDetail, Card, CardDetail, CardRecurrence, ColumnRule, FieldValue, SavedView } from '#shared/types/board'
 
 /**
  * Compact views of API responses for MCP tools: names instead of ids where an
@@ -81,6 +81,11 @@ export function savedViewForAgent({ config: { columnGroupId, ...config }, ...vie
   return { ...view, ...config, columnTagId: columnGroupId }
 }
 
+/** A template's schedule with the target column's name next to its id. */
+function recurrenceForAgent(board: BoardDetail, { templateId: _templateId, ...r }: CardRecurrence) {
+  return { ...r, column: board.columns.find(c => c.id === r.columnId)?.title }
+}
+
 export function boardForAgent(board: BoardDetail) {
   const blocked = blockState(board)
   return {
@@ -118,7 +123,10 @@ export function boardForAgent(board: BoardDetail) {
       // Option ids are what set_field_value takes; colours so update_field can keep them.
       options: f.kind === 'select' ? f.options.map(o => ({ id: o.id, label: o.label, color: o.color })) : undefined,
     })),
-    templates: board.templates.map(t => ({ id: t.id, title: t.title })),
+    templates: board.templates.map((t) => {
+      const recurrence = board.recurrences.find(r => r.templateId === t.id)
+      return { id: t.id, title: t.title, column: board.columns.find(c => c.id === t.columnId)?.title, ...(recurrence ? { recurrence: recurrenceForAgent(board, recurrence) } : {}) }
+    }),
   }
 }
 
