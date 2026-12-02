@@ -659,6 +659,17 @@ function draggedAlong(cardId: string) {
   return groupDragging.value && cardId !== draggedCardId.value && selected.value.has(cardId)
 }
 
+/**
+ * Classes of a card in the board view, as one string (or undefined), never an array or
+ * object: a string compares equal across renders, so unchanged cards are not re-rendered.
+ */
+function boardCardClass(card: Card) {
+  const classes = []
+  if (!visibleIds.value.has(card.id) || draggedAlong(card.id)) classes.push(HIDDEN_CLASS)
+  if (!canEditCard(card)) classes.push('card-locked')
+  return classes.join(' ') || undefined
+}
+
 // Draggable handlers run after vue-draggable-plus has updated the bound arrays.
 function onCardDrop(columnId: string, e: SortableEvent) {
   const others = dragCompanions((e.item as HTMLElement).dataset.cardId)
@@ -1263,8 +1274,8 @@ const settingsOpen = computed({
               >
                 <BoardCard
                   v-for="card in lists[col.id]"
-                  :class="visibleIds.has(card.id) && !draggedAlong(card.id) ? undefined : HIDDEN_CLASS"
                   :key="card.id"
+                  :class="boardCardClass(card)"
                   :data-card-id="card.id"
                   :card="card"
                   :tags="tags"
@@ -1272,7 +1283,6 @@ const settingsOpen = computed({
                   :members="board.members"
                   :can-edit="canEditCard(card)"
                   :selectable="!limited"
-                  :class="!canEditCard(card) && 'card-locked'"
                   :today="today"
                   :blocked="blockedIds.has(card.id)"
                   :blocking="blockingIds.has(card.id)"

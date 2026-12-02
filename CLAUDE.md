@@ -27,7 +27,7 @@ CLI (`cli/`, workspace package `kanso-cli`, bin `kanso`; CLI 1/5 of the CLI card
 
 Vitest projects (`vitest.config.ts`); `db` and `api` share the database, so their files run serially (`fileParallelism: false`) and `api` runs after `db` (`sequence.groupOrder`); `unit` and `components` run in parallel:
 - `db` — `tests/*.test.ts`. Hit the real database (no mocks), connecting as `kanban_app` / `kanban_auth` with URLs from `.env`. Need Postgres running and migrated.
-- `unit` — `tests/unit/`: pure helpers in `app/utils/` (markdown test uses jsdom; DOMPurify misbehaves under happy-dom).
+- `unit` — `tests/unit/`: pure helpers in `app/utils/` (markdown test uses jsdom; DOMPurify misbehaves under happy-dom); `templates.test.ts` compiles every `.vue` template, since vue-tsc misses some compile errors (a duplicate `:class` passed typecheck and broke the board page).
 - `components` — `tests/components/`: `mountSuspended` in the Nuxt environment. `fsModuleCache` is off for it: the cached test-utils entry stub breaks the next run.
 - `api` — `tests/api/`: the project's global setup (`tests/api/build.ts`) builds the app once into `.nuxt/test/api`; each file starts its own server from it with `setupApi(env)` (`tests/api/server.ts`, `@nuxt/test-utils/e2e` with `build: false`), then calls it over HTTP as signed-up users. Uses the global `fetch` with a captured base URL because test-utils' context exists only inside tests. Each user sends its own `x-forwarded-for` to stay under the login rate limit.
 
