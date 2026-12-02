@@ -300,7 +300,7 @@ function onTitleEnter(e: KeyboardEvent) {
 // Ctrl/Cmd+Enter submits what is being edited: the card (title, description and
 // sidebar fields) or another form inside the dialog, such as a comment.
 function onModKeydown(e: KeyboardEvent) {
-  if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.isComposing || e.defaultPrevented) return
+  if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.isComposing || e.defaultPrevented) return
   const target = e.target as HTMLElement
   const form = target.closest('form')
   if (form && form.id !== 'card-form') {
@@ -312,6 +312,17 @@ function onModKeydown(e: KeyboardEvent) {
     if (dirty.value) save()
   }
 }
+
+// Ctrl/Cmd+Shift+Enter marks the open card complete or opens it again, also while typing.
+const canComplete = computed(() => props.canEdit && !props.template)
+defineShortcuts({
+  meta_shift_enter: {
+    usingInput: true,
+    handler: () => {
+      if (open.value && canComplete.value) emit('complete', !props.card.completedAt)
+    },
+  },
+})
 
 const tab = ref('comments')
 // Comments and the Matrix thread in one tab (a personal choice, see useCardConversation).
@@ -465,7 +476,7 @@ const tabs = computed(() => [
               {{ columnTitle }}
             </p>
           </UFormField>
-          <UTooltip v-if="!props.template && (props.canEdit || props.card.completedAt)" :text="t(props.card.completedAt ? 'card.reopen' : 'card.markCompleteHint')" :disabled="!props.canEdit">
+          <UTooltip v-if="!props.template && (props.canEdit || props.card.completedAt)" :text="t(props.card.completedAt ? 'card.reopen' : 'card.markCompleteHint')" :kbds="['meta', 'shift', 'enter']" :disabled="!props.canEdit">
             <UButton
               block
               :icon="props.card.completedAt ? 'i-lucide-circle-check' : 'i-lucide-circle'"

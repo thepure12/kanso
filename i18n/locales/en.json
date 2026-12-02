@@ -129,6 +129,7 @@
     "undo": "Undo your last change",
     "redo": "Redo",
     "saveCard": "Save the open card or submit a comment",
+    "completeCard": "Mark the open card complete or open it again",
     "escape": "Close the dialog, cancel editing or clear the selection",
     "myWork": "Go to my work",
     "selectCard": "Select a card for bulk changes",

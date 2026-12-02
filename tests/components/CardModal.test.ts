@@ -63,4 +63,32 @@ describe('CardModal', () => {
     await flushPromises()
     expect(document.body.textContent).toContain('Other text')
   })
+
+  it('toggles complete with Ctrl/Cmd+Shift+Enter while typing, and saves nothing', async () => {
+    const props = {
+      open: true, card: card(), members: [], tags: [], fields: [], cards: [card()], columns,
+      isOwner: false, createTag: async () => undefined, remoteVersion: 0,
+    }
+    const w = await mountSuspended(CardModal, { props: { ...props, canEdit: true } })
+    await flushPromises()
+    const title = document.body.querySelector<HTMLTextAreaElement>('textarea')!
+    title.focus()
+    const press = () => title.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Enter', code: 'Enter', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true,
+    }))
+    press()
+    await flushPromises()
+    expect(w.emitted('complete')).toEqual([[true]])
+    expect(w.emitted('save')).toBeUndefined()
+
+    await w.setProps({ card: card({ completedAt: '2026-12-02T10:00:00Z' }) })
+    press()
+    await flushPromises()
+    expect(w.emitted('complete')).toEqual([[true], [false]])
+
+    await w.setProps({ canEdit: false })
+    press()
+    await flushPromises()
+    expect(w.emitted('complete')).toHaveLength(2)
+  })
 })

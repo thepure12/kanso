@@ -129,6 +129,7 @@
     "undo": "Letzte Änderung rückgängig machen",
     "redo": "Wiederherstellen",
     "saveCard": "Offene Karte speichern oder Kommentar absenden",
+    "completeCard": "Offene Karte als erledigt markieren oder wieder öffnen",
     "escape": "Dialog schließen, Bearbeitung abbrechen oder Auswahl aufheben",
     "myWork": "Zu meiner Arbeit",
     "selectCard": "Karte für Sammeländerungen auswählen",

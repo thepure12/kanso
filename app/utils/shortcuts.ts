@@ -32,6 +32,7 @@ export const shortcutGroups: { label: string, items: ShortcutHelp[] }[] = [
       { kbds: ['meta', 'click'], description: 'shortcuts.selectCard' },
       { kbds: ['shift', 'click'], description: 'shortcuts.selectCardRange' },
       { kbds: ['meta', 'enter'], description: 'shortcuts.saveCard' },
+      { kbds: ['meta', 'shift', 'enter'], description: 'shortcuts.completeCard' },
       { kbds: ['escape'], description: 'shortcuts.escape' },
     ],
   },
