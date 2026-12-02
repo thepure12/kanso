@@ -259,6 +259,8 @@ describe('custom view page', () => {
     viewerOnly = true
     try {
       const w = await mountPage()
+      // The toggle mounts once the card is hovered.
+      for (const card of w.findAll('[data-column-id] [data-card-id]')) await card.trigger('pointerenter')
       // Viewer on Beta: no complete toggle there.
       expect(w.find('[data-column-id="b2c1"] .card-complete').exists()).toBe(false)
       const toggle = () => w.find('[data-column-id="b1c2"] .card-complete')

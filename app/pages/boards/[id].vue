@@ -300,6 +300,14 @@ watch(columnGroups, (list) => {
 const columnGroupsOpen = ref(false)
 const assigneeGroupsOpen = ref(false)
 const buttonsOpen = ref(false)
+// Dialogs and slideovers mount (and load their code) only once first opened.
+const opened = useOpenedOnce({
+  tags: tagsOpen, fields: fieldsOpen, buttons: buttonsOpen, columnGroups: columnGroupsOpen,
+  assigneeGroups: assigneeGroupsOpen, archive: archiveOpen, snoozed: snoozedOpen, trash: trashOpen,
+  templates: templatesOpen, activity: activityOpen, background: backgroundOpen, bots: botsOpen,
+  webhooks: webhooksOpen, matrix: matrixOpen, gitIssues: gitIssuesOpen, copy: copyOpen,
+  members: membersOpen, accessGroups: accessGroupsOpen,
+})
 const cardButtons = computed(() => buttons.value.filter(b => b.scope === 'card'))
 // Card buttons whose columns the user may change from the column's rules (shared ones need edit rights).
 const manageableCardButtons = computed(() => cardButtons.value.filter(b => !b.shared || canEdit.value))
@@ -981,7 +989,7 @@ const settingsOpen = computed({
       />
     </div>
 
-    <BoardSettings
+    <LazyBoardSettings
       v-if="settingsOpen"
       :board="board"
       :sections="shownSettings"
@@ -1361,13 +1369,13 @@ const settingsOpen = computed({
       @run-button="b => runButton(b, editingCard!)"
       @button-on-card="(b, on) => setButtonOnCard(b, editingCard!, on)"
     />
-    <ColumnEditModal
+    <LazyColumnEditModal
       v-if="editingColumn"
       v-model:open="columnEditOpen"
       :column="editingColumn"
       @save="value => editColumn(editingColumn!, value)"
     />
-    <ColumnColorModal
+    <LazyColumnColorModal
       v-if="colouringColumn"
       v-model:open="colourOpen"
       :title="colouringColumn.title"
@@ -1376,7 +1384,7 @@ const settingsOpen = computed({
       :board-outline="board.columnOutline"
       @save="value => setColumnAppearance(colouringColumn!, value)"
     />
-    <ColumnRulesModal
+    <LazyColumnRulesModal
       v-if="rulesColumn"
       v-model:open="rulesOpen"
       :column="rulesColumn"
@@ -1390,14 +1398,16 @@ const settingsOpen = computed({
       @delete="rule => deleteColumnRule(rulesColumn!, rule)"
       @button-columns="setButtonColumns"
     />
-    <TagsModal
+    <LazyTagsModal
+      v-if="opened.tags"
       v-model:open="tagsOpen"
       :tags="tags"
       @create="addTag"
       @update="updateTag"
       @delete="deleteTag"
     />
-    <BoardFieldsModal
+    <LazyBoardFieldsModal
+      v-if="opened.fields"
       v-model:open="fieldsOpen"
       v-model:fields="fields"
       @create="addField"
@@ -1405,7 +1415,8 @@ const settingsOpen = computed({
       @move="fieldMoved"
       @delete="deleteField"
     />
-    <BoardButtonsModal
+    <LazyBoardButtonsModal
+      v-if="opened.buttons"
       v-model:open="buttonsOpen"
       :buttons="buttons"
       :columns="columns"
@@ -1419,7 +1430,8 @@ const settingsOpen = computed({
       :can-set-align="isOwner && !archived && !offline"
       @set-align="setButtonAlign"
     />
-    <ColumnGroupsModal
+    <LazyColumnGroupsModal
+      v-if="opened.columnGroups"
       v-model:open="columnGroupsOpen"
       v-model:groups="columnGroups"
       :columns="columns"
@@ -1428,7 +1440,8 @@ const settingsOpen = computed({
       @move="columnGroupMoved"
       @delete="deleteColumnGroup"
     />
-    <AssigneeGroupsModal
+    <LazyAssigneeGroupsModal
+      v-if="opened.assigneeGroups"
       v-model:open="assigneeGroupsOpen"
       :groups="assigneeGroups"
       :members="board.members"
@@ -1436,7 +1449,8 @@ const settingsOpen = computed({
       @update="updateAssigneeGroup"
       @delete="deleteAssigneeGroup"
     />
-    <ArchiveSlideover
+    <LazyArchiveSlideover
+      v-if="opened.archive"
       v-model:open="archiveOpen"
       :board-id="board.id"
       :columns="columns"
@@ -1445,7 +1459,8 @@ const settingsOpen = computed({
       :restore="restoreCard"
       :remove="deleteArchivedCard"
     />
-    <SnoozedSlideover
+    <LazySnoozedSlideover
+      v-if="opened.snoozed"
       v-model:open="snoozedOpen"
       :board-id="board.id"
       :columns="columns"
@@ -1453,14 +1468,16 @@ const settingsOpen = computed({
       :version="remoteVersion"
       :wake="wakeCard"
     />
-    <TrashSlideover
+    <LazyTrashSlideover
+      v-if="opened.trash"
       v-model:open="trashOpen"
       :board-id="board.id"
       :columns="columns"
       :version="remoteVersion"
       :restore="restoreTrashedCard"
     />
-    <TemplatesSlideover
+    <LazyTemplatesSlideover
+      v-if="opened.templates"
       v-model:open="templatesOpen"
       :templates="templates"
       :recurrences="recurrences"
@@ -1469,7 +1486,7 @@ const settingsOpen = computed({
       @open="openTemplate"
       @delete="deleteTemplate"
     />
-    <BoardRulesModal
+    <LazyBoardRulesModal
       v-if="boardRulesOpen"
       v-model:open="boardRulesOpen"
       :rules="rules"
@@ -1481,7 +1498,7 @@ const settingsOpen = computed({
       @update="updateRule"
       @delete="deleteRule"
     />
-    <BoardAgentRulesModal
+    <LazyBoardAgentRulesModal
       v-if="agentRulesOpen"
       v-model:open="agentRulesOpen"
       :board-id="board.id"
@@ -1496,7 +1513,7 @@ const settingsOpen = computed({
       @delete="deleteAgentRule"
     />
     <!-- Mounted on open, so its portal comes after an open card dialog and stacks over it. -->
-    <BoardAutomationsModal
+    <LazyBoardAutomationsModal
       v-if="automationsOpen"
       v-model:open="automationsOpen"
       :automations="automations"
@@ -1514,9 +1531,9 @@ const settingsOpen = computed({
       @unschedule="deleteScheduledAction"
       @skip="skip => automationsCard && updateCard(automationsCard, { skipAutomations: skip })"
     />
-    <BoardActivitySlideover v-model:open="activityOpen" :board-id="board.id" :version="remoteVersion" />
-    <BoardBackgroundModal
-      v-if="isOwner"
+    <LazyBoardActivitySlideover v-if="opened.activity" v-model:open="activityOpen" :board-id="board.id" :version="remoteVersion" />
+    <LazyBoardBackgroundModal
+      v-if="isOwner && opened.background"
       v-model:open="backgroundOpen"
       :owner="board.id"
       :background="board.background"
@@ -1527,8 +1544,8 @@ const settingsOpen = computed({
       @set-accent="setAccent"
       @set-column-outline="setColumnOutline"
     />
-    <BotsSlideover
-      v-if="isOwner"
+    <LazyBotsSlideover
+      v-if="isOwner && opened.bots"
       v-model:open="botsOpen"
       :board-id="board.id"
       :bots="board.bots ?? []"
@@ -1538,11 +1555,12 @@ const settingsOpen = computed({
       @limit="botId => limitingUserId = botId"
       @changed="refresh"
     />
-    <WebhooksSlideover v-if="isOwner" v-model:open="webhooksOpen" :board-id="board.id" />
-    <MatrixSlideover v-if="isOwner" v-model:open="matrixOpen" :board-id="board.id" :room="board.matrix" @update:room="setMatrixRoom" />
-    <GitIssuesSlideover v-if="isOwner" v-model:open="gitIssuesOpen" :board-id="board.id" :columns="board.columns" />
-    <CopyBoardModal v-model:open="copyOpen" :board-id="board.id" :board-name="board.name" :team-id="board.team?.id ?? null" />
-    <MembersSlideover
+    <LazyWebhooksSlideover v-if="isOwner && opened.webhooks" v-model:open="webhooksOpen" :board-id="board.id" />
+    <LazyMatrixSlideover v-if="isOwner && opened.matrix" v-model:open="matrixOpen" :board-id="board.id" :room="board.matrix" @update:room="setMatrixRoom" />
+    <LazyGitIssuesSlideover v-if="isOwner && opened.gitIssues" v-model:open="gitIssuesOpen" :board-id="board.id" :columns="board.columns" />
+    <LazyCopyBoardModal v-if="opened.copy" v-model:open="copyOpen" :board-id="board.id" :board-name="board.name" :team-id="board.team?.id ?? null" />
+    <LazyMembersSlideover
+      v-if="opened.members"
       v-model:open="membersOpen"
       :title="t('board.membersTitle')"
       :description="board.team ? t('board.membersTeam', { team: board.team.name }) : t('board.membersPersonal')"
@@ -1558,7 +1576,7 @@ const settingsOpen = computed({
       @changed="refresh"
       @left="navigateTo('/')"
     />
-    <MemberAccessModal
+    <LazyMemberAccessModal
       v-if="limitingMember"
       v-model:open="accessOpen"
       :member="limitingMember"
@@ -1573,8 +1591,8 @@ const settingsOpen = computed({
       @join="joinAccessGroup"
       @remove="saveAccess(null)"
     />
-    <AccessGroupsModal
-      v-if="isOwner"
+    <LazyAccessGroupsModal
+      v-if="isOwner && opened.accessGroups"
       v-model:open="accessGroupsOpen"
       :groups="board.accessGroups"
       :members="board.members"

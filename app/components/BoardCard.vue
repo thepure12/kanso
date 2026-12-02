@@ -71,6 +71,14 @@ function selectByKey() {
 // A single click on the title waits for a possible second click before it opens the card.
 // On touch screens a tap opens the card at once (no double-tap edit, so no wait).
 const coarsePointer = useCoarsePointer()
+// The hover controls (select box, delete, complete circle) mount only once the card has been
+// hovered or focused: most cards of a big board never are, and each control is a tooltip + button.
+// Touch screens show them all the time, so they mount at once there.
+const touched = ref(false)
+function touch() {
+  touched.value = true
+}
+const showControls = computed(() => touched.value || coarsePointer.value)
 const editingTitle = ref(false)
 const titleDraft = ref('')
 const titleInput = ref<{ textareaRef?: HTMLTextAreaElement } | null>(null)
@@ -134,8 +142,10 @@ const dueAriaLabel = computed(() => {
     @keydown.f2.self.prevent="startTitleEdit"
     @keydown.e.exact.self.prevent="startTitleEdit"
     @keydown.x.exact.self.prevent="selectByKey"
+    @pointerenter.once="touch"
+    @focusin.once="touch"
   >
-    <UTooltip v-if="props.canEdit && props.selectable" :text="t(props.selected ? 'boardCard.deselect' : 'boardCard.select')">
+    <UTooltip v-if="props.canEdit && props.selectable && (showControls || props.selected || props.selecting)" :text="t(props.selected ? 'boardCard.deselect' : 'boardCard.select')">
       <UButton
         :icon="props.selected ? 'i-lucide-square-check' : 'i-lucide-square'"
         size="xs"
@@ -148,7 +158,7 @@ const dueAriaLabel = computed(() => {
         @click.stop="e => emit('select', e.shiftKey)"
       />
     </UTooltip>
-    <UTooltip v-if="props.canEdit" :text="t('boardCard.delete')">
+    <UTooltip v-if="props.canEdit && showControls" :text="t('boardCard.delete')">
       <UButton
         icon="i-lucide-x"
         size="xs"
@@ -188,7 +198,7 @@ const dueAriaLabel = computed(() => {
     />
     <div v-else class="flex items-start gap-1" :class="props.canEdit && 'pe-12'">
       <!-- Complete toggle: always shown once complete; editors see the empty circle on hover (touch: in the dialog). -->
-      <UTooltip v-if="props.canEdit || completed" :text="t(completed ? 'boardCard.reopen' : 'boardCard.complete')" :disabled="!props.canEdit">
+      <UTooltip v-if="completed || (props.canEdit && showControls)" :text="t(completed ? 'boardCard.reopen' : 'boardCard.complete')" :disabled="!props.canEdit">
         <button
           type="button"
           class="card-complete shrink-0 -ms-0.5 mt-px size-4 inline-flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary"

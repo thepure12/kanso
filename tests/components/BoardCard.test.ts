@@ -15,6 +15,12 @@ const card = (over: Partial<Card> = {}): Card => ({
 })
 const mount = (c: Card, canEdit = true, blocked = false, blocking = false) =>
   mountSuspended(BoardCard, { props: { card: c, tags, members, canEdit, today: '2026-10-13', blocked, blocking } })
+/** Mounted and hovered: the hover controls mount only then. */
+const hovered = async (c: Card, canEdit = true) => {
+  const w = await mount(c, canEdit)
+  await w.trigger('pointerenter')
+  return w
+}
 
 describe('BoardCard', () => {
   // SortableJS animates cards by setting an inline transform with transitions cleared;
@@ -28,8 +34,26 @@ describe('BoardCard', () => {
     expect(classes.filter(c => c.startsWith('transition')).join(' ')).not.toMatch(/transform|translate|opacity/)
   })
 
-  it('toggles completion for editors and shows completed cards to everyone', async () => {
+  it('mounts the hover controls only once the card is hovered or focused', async () => {
     const w = await mount(card())
+    expect(w.find('[aria-label="Delete card"]').exists()).toBe(false)
+    expect(w.find('[aria-label="Select card"]').exists()).toBe(false)
+    expect(w.find('button[aria-label="Mark complete"]').exists()).toBe(false)
+    await w.trigger('pointerenter')
+    expect(w.find('[aria-label="Delete card"]').exists()).toBe(true)
+    expect(w.find('[aria-label="Select card"]').exists()).toBe(true)
+    expect(w.find('button[aria-label="Mark complete"]').exists()).toBe(true)
+
+    const focused = await mount(card())
+    await focused.trigger('focusin')
+    expect(focused.find('[aria-label="Delete card"]').exists()).toBe(true)
+
+    const selecting = await mountSuspended(BoardCard, { props: { card: card(), tags, members, canEdit: true, today: '2026-10-13', selecting: true } })
+    expect(selecting.find('[aria-label="Select card"]').exists()).toBe(true)
+  })
+
+  it('toggles completion for editors and shows completed cards to everyone', async () => {
+    const w = await hovered(card())
     await w.find('button[aria-label="Mark complete"]').trigger('click')
     expect(w.emitted('complete')).toEqual([[true]])
     expect(w.emitted('open')).toBeUndefined()
@@ -40,7 +64,7 @@ describe('BoardCard', () => {
     await button.trigger('click')
     expect(done.emitted('complete')).toEqual([[false]])
 
-    expect((await mount(card(), false)).find('button[aria-label="Mark complete"]').exists()).toBe(false)
+    expect((await hovered(card(), false)).find('button[aria-label="Mark complete"]').exists()).toBe(false)
     const readOnlyDone = await mount(card({ completedAt: '2026-10-13T10:00:00.000Z' }), false)
     expect(readOnlyDone.find('button[aria-pressed="true"]').attributes('disabled')).toBeDefined()
   })
@@ -101,14 +125,14 @@ describe('BoardCard', () => {
   })
 
   it('emits open on click and delete from the button; viewers get no delete button', async () => {
-    const w = await mount(card())
+    const w = await hovered(card())
     await w.find('[aria-label="Delete card"]').trigger('click')
     expect(w.emitted('delete')).toHaveLength(1)
     expect(w.emitted('open')).toBeUndefined()
     await w.trigger('click')
     expect(w.emitted('open')).toHaveLength(1)
 
-    const viewer = await mount(card(), false)
+    const viewer = await hovered(card(), false)
     expect(viewer.find('[aria-label="Delete card"]').exists()).toBe(false)
   })
 
