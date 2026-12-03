@@ -2,7 +2,7 @@
 import { AvatarCropModal } from '#components'
 import type { Locale } from '#shared/i18n'
 import type { Account } from '#shared/types/account'
-import type { UiStyle } from '#shared/uiStyle'
+import { isUiStyle, uiStyles, type UiStyle } from '#shared/uiStyle'
 
 const route = useRoute()
 const router = useRouter()
@@ -220,12 +220,21 @@ async function setLanguage(value: string) {
 }
 
 // Look: saved on the account; the layout reads it from /api/me.
-const lookItems = computed(() => [
-  { label: t('account.look.flat'), value: 'flat', icon: 'i-lucide-square' },
-  { label: t('account.look.depth'), value: 'depth', icon: 'i-lucide-layers' },
-])
+const lookIcons: Record<UiStyle, string> = {
+  flat: 'i-lucide-square',
+  depth: 'i-lucide-layers',
+  raised: 'i-lucide-box',
+  paper: 'i-lucide-sticky-note',
+  glass: 'i-lucide-gem',
+}
+const lookItems = computed(() => uiStyles.map(value => ({
+  label: t(`account.look.${value}`),
+  description: t(`account.look.${value}Help`),
+  value,
+  icon: lookIcons[value],
+})))
 async function setLook(value: string) {
-  const uiStyle = value === 'depth' ? 'depth' as UiStyle : null
+  const uiStyle = isUiStyle(value) && value !== 'flat' ? value : null
   try {
     await $fetch('/api/account', { method: 'PATCH', body: { uiStyle } })
     await Promise.all([refresh(), refreshNuxtData('me')])

@@ -247,9 +247,17 @@
     "settingFailed": "Die Einstellung konnte nicht gespeichert werden",
     "look": {
       "title": "Darstellung",
-      "help": "Flach lässt Karten, Spalten und Schaltflächen schlicht. Mit Tiefe bekommen sie Schatten und wirken erhaben. Wird im Konto gespeichert und gilt so auf jedem Gerät.",
+      "help": "Wie Karten, Spalten, Schaltflächen und Eingabefelder aussehen. Wird im Konto gespeichert und gilt so auf jedem Gerät.",
       "flat": "Flach",
-      "depth": "Tiefe"
+      "flatHelp": "Schlicht, ohne Schatten",
+      "depth": "Sanft",
+      "depthHelp": "Leichte Schatten, Karten heben sich beim Überfahren",
+      "raised": "Erhaben",
+      "raisedHelp": "Vertiefte Spalten, glänzende erhabene Karten und Schaltflächen",
+      "paper": "Papier",
+      "paperHelp": "Harte versetzte Schatten wie ausgeschnittenes Papier",
+      "glass": "Glas",
+      "glassHelp": "Durchscheinende Milchglas-Flächen, am besten mit Board-Hintergrund"
     },
     "profile": {
       "title": "Profil",

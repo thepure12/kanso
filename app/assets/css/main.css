@@ -81,67 +81,192 @@
   text-align: center;
 }
 
-/* Personal look "depth" (shared/uiStyle.ts, set on /account, applied by the
-   default layout as html[data-ui-style="depth"]): shadows on cards, columns and
-   the header, raised buttons with a light gradient, slightly sunken inputs.
-   The marker classes come from app.config.ts (Nuxt UI components) and
+/* Personal looks (shared/uiStyle.ts, set on /account, applied by the default
+   layout as html[data-ui-style="<style>"]; flat sets no attribute):
+   - depth (Soft): light shadows on cards, columns and the header, raised
+     buttons with a light gradient, slightly sunken inputs;
+   - raised: stronger, tactile: columns are sunken trays, cards and buttons
+     lift out of them with a gloss and a bevel;
+   - paper: hard offset shadows like cut-out paper (no blur);
+   - glass: translucent frosted columns and header, soft wide glow shadows.
+   Each style only sets the --look-* variables below; the shared rules apply
+   them. The marker classes come from app.config.ts (Nuxt UI components) and
    `ui-column` on board/view columns. Tailwind's rings are box-shadows too, so
    these rules set the --tw-* parts and compose the same box-shadow, keeping
    rings intact. In the components layer, so explicit shadow-* utilities win. */
 @layer components {
   html[data-ui-style="depth"] {
-    --depth-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.10), 0 1px 3px 0 rgb(0 0 0 / 0.06);
-    --depth-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.08), 0 3px 8px -2px rgb(0 0 0 / 0.14);
-    --depth-shadow-lift: 0 2px 4px 0 rgb(0 0 0 / 0.10), 0 10px 20px -6px rgb(0 0 0 / 0.22);
-    --depth-highlight: inset 0 1px 0 0 rgb(255 255 255 / 0.55);
-    --depth-sunken: inset 0 1px 2px 0 rgb(0 0 0 / 0.08);
-    --depth-gloss: linear-gradient(to bottom, rgb(255 255 255 / 0.16), rgb(0 0 0 / 0.06));
+    --look-card: 0 1px 2px 0 rgb(0 0 0 / 0.08), 0 3px 8px -2px rgb(0 0 0 / 0.14);
+    --look-card-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.55);
+    --look-card-hover: 0 2px 4px 0 rgb(0 0 0 / 0.10), 0 10px 20px -6px rgb(0 0 0 / 0.22);
+    --look-card-hover-move: 0 -1px;
+    --look-column: 0 1px 2px 0 rgb(0 0 0 / 0.10), 0 1px 3px 0 rgb(0 0 0 / 0.06);
+    --look-column-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.55);
+    --look-header: 0 1px 2px 0 rgb(0 0 0 / 0.10), 0 1px 3px 0 rgb(0 0 0 / 0.06);
+    --look-button: 0 1px 2px 0 rgb(0 0 0 / 0.10), 0 1px 3px 0 rgb(0 0 0 / 0.06);
+    --look-button-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.55);
+    --look-solid-image: linear-gradient(to bottom, rgb(255 255 255 / 0.16), rgb(0 0 0 / 0.06));
+    --look-solid-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.22);
+    --look-pressed: inset 0 1px 2px 0 rgb(0 0 0 / 0.08);
+    --look-pressed-move: 0 1px;
+    --look-sunken: inset 0 1px 2px 0 rgb(0 0 0 / 0.08);
   }
   html.dark[data-ui-style="depth"] {
-    --depth-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.45), 0 1px 3px 0 rgb(0 0 0 / 0.30);
-    --depth-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.40), 0 4px 10px -2px rgb(0 0 0 / 0.50);
-    --depth-shadow-lift: 0 2px 4px 0 rgb(0 0 0 / 0.45), 0 12px 24px -6px rgb(0 0 0 / 0.60);
-    --depth-highlight: inset 0 1px 0 0 rgb(255 255 255 / 0.06);
-    --depth-sunken: inset 0 1px 3px 0 rgb(0 0 0 / 0.35);
-    --depth-gloss: linear-gradient(to bottom, rgb(255 255 255 / 0.10), rgb(0 0 0 / 0.10));
+    --look-card: 0 1px 2px 0 rgb(0 0 0 / 0.40), 0 4px 10px -2px rgb(0 0 0 / 0.50);
+    --look-card-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.06);
+    --look-card-hover: 0 2px 4px 0 rgb(0 0 0 / 0.45), 0 12px 24px -6px rgb(0 0 0 / 0.60);
+    --look-column: 0 1px 2px 0 rgb(0 0 0 / 0.45), 0 1px 3px 0 rgb(0 0 0 / 0.30);
+    --look-column-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.06);
+    --look-header: var(--look-column);
+    --look-button: var(--look-column);
+    --look-button-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.06);
+    --look-solid-image: linear-gradient(to bottom, rgb(255 255 255 / 0.10), rgb(0 0 0 / 0.10));
+    --look-pressed: inset 0 1px 3px 0 rgb(0 0 0 / 0.35);
+    --look-sunken: inset 0 1px 3px 0 rgb(0 0 0 / 0.35);
   }
-  html[data-ui-style="depth"] :is(.ui-surface, .ui-column, .ui-header, .ui-raised, .ui-inset) {
+
+  html[data-ui-style="raised"] {
+    --look-card: 0 1px 1px 0 rgb(0 0 0 / 0.10), 0 4px 6px -1px rgb(0 0 0 / 0.16), 0 12px 20px -10px rgb(0 0 0 / 0.28);
+    --look-card-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.9), inset 0 -2px 0 0 rgb(0 0 0 / 0.06);
+    --look-card-image: linear-gradient(to bottom, rgb(255 255 255 / 0.7), rgb(255 255 255 / 0) 60%);
+    --look-card-hover: 0 2px 3px 0 rgb(0 0 0 / 0.12), 0 14px 24px -8px rgb(0 0 0 / 0.32);
+    --look-card-hover-move: 0 -2px;
+    --look-column: 0 1px 0 0 rgb(255 255 255 / 0.8);
+    --look-column-inset: inset 0 2px 6px 0 rgb(0 0 0 / 0.12), inset 0 1px 2px 0 rgb(0 0 0 / 0.10);
+    --look-header: 0 2px 4px -1px rgb(0 0 0 / 0.10), 0 6px 14px -6px rgb(0 0 0 / 0.20);
+    --look-button: 0 1px 1px 0 rgb(0 0 0 / 0.14), 0 2px 5px -1px rgb(0 0 0 / 0.20);
+    --look-button-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.8), inset 0 -1px 0 0 rgb(0 0 0 / 0.10);
+    --look-button-image: linear-gradient(to bottom, rgb(255 255 255 / 0.6), rgb(255 255 255 / 0));
+    --look-solid-image: linear-gradient(to bottom, rgb(255 255 255 / 0.30), rgb(255 255 255 / 0.04) 50%, rgb(0 0 0 / 0.14));
+    --look-solid-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.40), inset 0 -1px 0 0 rgb(0 0 0 / 0.20);
+    --look-pressed: inset 0 2px 4px 0 rgb(0 0 0 / 0.22);
+    --look-pressed-move: 0 1px;
+    --look-sunken: inset 0 2px 3px 0 rgb(0 0 0 / 0.12);
+  }
+  html.dark[data-ui-style="raised"] {
+    --look-card: 0 1px 1px 0 rgb(0 0 0 / 0.50), 0 4px 8px -1px rgb(0 0 0 / 0.55), 0 12px 20px -10px rgb(0 0 0 / 0.70);
+    --look-card-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.10), inset 0 -2px 0 0 rgb(0 0 0 / 0.25);
+    --look-card-image: linear-gradient(to bottom, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0) 60%);
+    --look-card-hover: 0 2px 3px 0 rgb(0 0 0 / 0.55), 0 14px 26px -8px rgb(0 0 0 / 0.75);
+    --look-column: 0 1px 0 0 rgb(255 255 255 / 0.05);
+    --look-column-inset: inset 0 2px 8px 0 rgb(0 0 0 / 0.45), inset 0 1px 2px 0 rgb(0 0 0 / 0.40);
+    --look-header: 0 2px 4px -1px rgb(0 0 0 / 0.45), 0 6px 14px -6px rgb(0 0 0 / 0.60);
+    --look-button: 0 1px 1px 0 rgb(0 0 0 / 0.50), 0 2px 5px -1px rgb(0 0 0 / 0.55);
+    --look-button-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.10), inset 0 -1px 0 0 rgb(0 0 0 / 0.30);
+    --look-button-image: linear-gradient(to bottom, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0));
+    --look-solid-image: linear-gradient(to bottom, rgb(255 255 255 / 0.20), rgb(255 255 255 / 0.02) 50%, rgb(0 0 0 / 0.20));
+    --look-solid-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.25), inset 0 -1px 0 0 rgb(0 0 0 / 0.30);
+    --look-pressed: inset 0 2px 4px 0 rgb(0 0 0 / 0.50);
+    --look-sunken: inset 0 2px 4px 0 rgb(0 0 0 / 0.40);
+  }
+
+  html[data-ui-style="paper"] {
+    --look-ink: rgb(24 24 27 / 0.85);
+    --look-card: 3px 3px 0 0 var(--look-ink);
+    --look-card-hover: 5px 5px 0 0 var(--look-ink);
+    --look-card-hover-move: -2px -2px;
+    --look-column: 4px 4px 0 0 rgb(24 24 27 / 0.18);
+    --look-header: 0 3px 0 0 rgb(24 24 27 / 0.12);
+    --look-button: 2px 2px 0 0 var(--look-ink);
+    --look-pressed: 0 0 #0000;
+    --look-pressed-move: 2px 2px;
+    --look-sunken: inset 2px 2px 0 0 rgb(24 24 27 / 0.10);
+  }
+  html.dark[data-ui-style="paper"] {
+    --look-ink: rgb(0 0 0 / 0.95);
+    --look-column: 4px 4px 0 0 rgb(0 0 0 / 0.45);
+    --look-header: 0 3px 0 0 rgb(0 0 0 / 0.40);
+    --look-sunken: inset 2px 2px 0 0 rgb(0 0 0 / 0.35);
+  }
+
+  html[data-ui-style="glass"] {
+    --look-card: 0 1px 2px 0 rgb(0 0 0 / 0.05), 0 8px 24px -8px rgb(15 23 42 / 0.20);
+    --look-card-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.8), inset 0 0 0 1px rgb(255 255 255 / 0.35);
+    --look-card-bg: color-mix(in oklab, var(--ui-bg) 72%, transparent);
+    --look-card-hover: 0 2px 4px 0 rgb(0 0 0 / 0.06), 0 16px 36px -10px rgb(15 23 42 / 0.30);
+    --look-card-hover-move: 0 -1px;
+    --look-column: 0 10px 30px -12px rgb(15 23 42 / 0.25);
+    --look-column-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.6), inset 0 0 0 1px rgb(255 255 255 / 0.25);
+    --look-column-bg: color-mix(in oklab, var(--ui-bg-elevated) 55%, transparent);
+    --look-header: 0 8px 24px -12px rgb(15 23 42 / 0.25);
+    --look-header-bg: color-mix(in oklab, var(--ui-bg) 70%, transparent);
+    --look-blur: blur(14px) saturate(1.5);
+    --look-button: 0 4px 12px -4px rgb(15 23 42 / 0.25);
+    --look-button-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.6);
+    --look-solid-image: linear-gradient(to bottom, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0));
+    --look-solid-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.35);
+    --look-pressed: inset 0 1px 3px 0 rgb(0 0 0 / 0.12);
+    --look-pressed-move: 0 1px;
+    --look-sunken: inset 0 1px 2px 0 rgb(0 0 0 / 0.06);
+  }
+  html.dark[data-ui-style="glass"] {
+    --look-card: 0 1px 2px 0 rgb(0 0 0 / 0.30), 0 8px 24px -8px rgb(0 0 0 / 0.60);
+    --look-card-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.10), inset 0 0 0 1px rgb(255 255 255 / 0.06);
+    --look-card-hover: 0 2px 4px 0 rgb(0 0 0 / 0.35), 0 16px 36px -10px rgb(0 0 0 / 0.70);
+    --look-column: 0 10px 30px -12px rgb(0 0 0 / 0.60);
+    --look-column-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.08), inset 0 0 0 1px rgb(255 255 255 / 0.05);
+    --look-header: 0 8px 24px -12px rgb(0 0 0 / 0.60);
+    --look-button: 0 4px 12px -4px rgb(0 0 0 / 0.55);
+    --look-button-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.10);
+    --look-solid-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.25);
+    --look-pressed: inset 0 1px 3px 0 rgb(0 0 0 / 0.40);
+    --look-sunken: inset 0 1px 3px 0 rgb(0 0 0 / 0.30);
+  }
+
+  /* Shared rules: every style above fills in the variables it needs. */
+  html[data-ui-style] :is(.ui-surface, .ui-column, .ui-header, .ui-raised, .ui-inset) {
     box-shadow:
       var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
       var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000);
   }
-  html[data-ui-style="depth"] .ui-surface {
-    --tw-shadow: var(--depth-shadow);
-    --tw-inset-shadow: var(--depth-highlight);
+  html[data-ui-style] .ui-surface {
+    --tw-shadow: var(--look-card, 0 0 #0000);
+    --tw-inset-shadow: var(--look-card-inset, 0 0 #0000);
+    background-image: var(--look-card-image, none);
     transition-property: color, background-color, box-shadow, translate;
     transition-duration: 150ms;
   }
   /* Board cards lift a little under the pointer. */
-  html[data-ui-style="depth"] .ui-surface[data-card-id]:hover {
-    --tw-shadow: var(--depth-shadow-lift);
-    translate: 0 -1px;
+  html[data-ui-style] .ui-surface[data-card-id]:hover {
+    --tw-shadow: var(--look-card-hover, var(--look-card, 0 0 #0000));
+    translate: var(--look-card-hover-move, 0 0);
   }
-  html[data-ui-style="depth"] .ui-column {
-    --tw-shadow: var(--depth-shadow-sm);
-    --tw-inset-shadow: var(--depth-highlight);
+  html[data-ui-style] .ui-column {
+    --tw-shadow: var(--look-column, 0 0 #0000);
+    --tw-inset-shadow: var(--look-column-inset, 0 0 #0000);
   }
-  html[data-ui-style="depth"] .ui-header {
-    --tw-shadow: var(--depth-shadow-sm);
+  html[data-ui-style] .ui-header {
+    --tw-shadow: var(--look-header, 0 0 #0000);
   }
-  html[data-ui-style="depth"] .ui-raised {
-    --tw-shadow: var(--depth-shadow-sm);
-    --tw-inset-shadow: var(--depth-highlight);
+  html[data-ui-style] .ui-raised {
+    --tw-shadow: var(--look-button, 0 0 #0000);
+    --tw-inset-shadow: var(--look-button-inset, 0 0 #0000);
+    background-image: var(--look-button-image, none);
   }
-  html[data-ui-style="depth"] .ui-raised-solid {
-    background-image: var(--depth-gloss);
-    --tw-inset-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.22);
+  html[data-ui-style] .ui-raised-solid {
+    background-image: var(--look-solid-image, none);
+    --tw-inset-shadow: var(--look-solid-inset, 0 0 #0000);
   }
-  html[data-ui-style="depth"] .ui-raised:active:not(:disabled, [aria-disabled="true"]) {
+  html[data-ui-style] .ui-raised:active:not(:disabled, [aria-disabled="true"]) {
     --tw-shadow: 0 0 #0000;
-    --tw-inset-shadow: var(--depth-sunken);
-    translate: 0 1px;
+    --tw-inset-shadow: var(--look-pressed, 0 0 #0000);
+    translate: var(--look-pressed-move, 0 0);
   }
-  html[data-ui-style="depth"] .ui-inset {
-    --tw-inset-shadow: var(--depth-sunken);
+  html[data-ui-style] .ui-inset {
+    --tw-inset-shadow: var(--look-sunken, 0 0 #0000);
   }
+}
+
+/* Glass: translucent backgrounds. Unlayered, so they beat the bg-* utilities of
+   the components; a selected card keeps its tint. */
+html[data-ui-style="glass"] .ui-surface:not([class*="bg-primary"]) {
+  background-color: var(--look-card-bg);
+}
+html[data-ui-style="glass"] .ui-column {
+  background-color: var(--look-column-bg);
+  backdrop-filter: var(--look-blur);
+}
+html[data-ui-style="glass"] .ui-header {
+  background-color: var(--look-header-bg);
+  backdrop-filter: var(--look-blur);
 }

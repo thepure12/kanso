@@ -247,9 +247,17 @@
     "settingFailed": "Could not save the setting",
     "look": {
       "title": "Look",
-      "help": "Flat keeps cards, columns and buttons plain. Depth gives them shadows and a raised feel. Saved on your account, so it follows you to every device.",
+      "help": "How cards, columns, buttons and inputs are drawn. Saved on your account, so it follows you to every device.",
       "flat": "Flat",
-      "depth": "Depth"
+      "flatHelp": "Plain, no shadows",
+      "depth": "Soft",
+      "depthHelp": "Light shadows, cards lift on hover",
+      "raised": "Raised",
+      "raisedHelp": "Sunken columns, glossy raised cards and buttons",
+      "paper": "Paper",
+      "paperHelp": "Hard offset shadows, like cut-out paper",
+      "glass": "Glass",
+      "glassHelp": "Translucent frosted panels, best with a board background"
     },
     "profile": {
       "title": "Profile",

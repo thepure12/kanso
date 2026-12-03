@@ -1952,6 +1952,9 @@ describe('account', () => {
     expect((await user.req('/api/account', { method: 'PATCH', body: { uiStyle: 'depth' } })).data).toMatchObject({ uiStyle: 'depth' })
     expect((await user.req<{ uiStyle: string | null }>('/api/me')).data.uiStyle).toBe('depth')
     expect((await user.req<Account>('/api/account')).data.uiStyle).toBe('depth')
+    for (const uiStyle of ['raised', 'paper', 'glass']) {
+      expect((await user.req('/api/account', { method: 'PATCH', body: { uiStyle } })).data).toMatchObject({ uiStyle })
+    }
     expect((await user.req('/api/account', { method: 'PATCH', body: { uiStyle: 'skeuo' } })).status).toBe(400)
     expect((await user.req('/api/account', { method: 'PATCH', body: { uiStyle: null } })).status).toBe(200)
     expect((await user.req<{ uiStyle: string | null }>('/api/me')).data.uiStyle).toBeNull()
