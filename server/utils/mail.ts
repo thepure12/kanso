@@ -122,12 +122,22 @@ export interface DigestContent {
   due: (DigestCard & { dueDate: string })[]
   /** The digest's card list, `detail` e.g. "In progress · Due 3 Dec", already in the recipient's language. */
   cards: (DigestCard & { detail: string })[]
+  /** Board activity per card, `lines` e.g. "Ann moved this card from Todo to Done", already in the recipient's language. */
+  activity?: DigestActivityMail
+}
+
+export interface DigestActivityMail {
+  cards: (DigestCard & { lines: string[] })[]
+  /** Entries left out past DIGEST_ACTIVITY_MAX. */
+  more: number
 }
 
 /** An email digest (user_digests). Called by the scheduled task. */
 export async function sendDigestEmail(i18n: I18nContext, to: string, name: string, content: DigestContent) {
   const { t } = i18n
   const { digestName, items, due, cards } = content
+  const activity = content.activity ?? { cards: [], more: 0 }
+  const moreText = activity.more ? t('mail.digest.activityMore', { count: activity.more }, activity.more) : ''
   const base = siteUrl()
   const cardLink = (i: DigestCard) => `${base}/boards/${i.boardId}?card=${i.cardId}`
   const dueText = (i: { dueDate: string }) => t('mail.digest.due', { date: formatDate(i.dueDate, i18n.locale) })
@@ -137,6 +147,9 @@ export async function sendDigestEmail(i18n: I18nContext, to: string, name: strin
     ...(cards.length ? ['', `${t('mail.digest.cards')}:`, ...cards.map(i => `- ${i.cardTitle} (${i.boardName}): ${i.detail}\n  ${cardLink(i)}`)] : []),
     ...(items.length ? ['', `${t('mail.digest.since')}:`, ...items.map(i => `- ${i.cardTitle} (${i.boardName}): ${i.text}\n  ${cardLink(i)}`)] : []),
     ...(due.length ? ['', `${t('mail.digest.dueSoon')}:`, ...due.map(i => `- ${i.cardTitle} (${i.boardName}): ${dueText(i)}\n  ${cardLink(i)}`)] : []),
+    ...(activity.cards.length
+      ? ['', `${t('mail.digest.activity')}:`, ...activity.cards.map(i => `- ${i.cardTitle} (${i.boardName})\n${i.lines.map(l => `    ${l}`).join('\n')}\n  ${cardLink(i)}`), ...(moreText ? [moreText] : [])]
+      : []),
     '', t('mail.digest.turnOffText', { name: digestName, url: `${base}/account` }),
   ].join('\n')
 
@@ -144,11 +157,12 @@ export async function sendDigestEmail(i18n: I18nContext, to: string, name: strin
     console.info(`[mail] Digest "${digestName}" for ${to}:\n${text}`)
     return
   }
-  const list = <T extends DigestCard>(rows: T[], detail: (i: T) => string) => rows.map(i => `
+  // `html` (already escaped) replaces the escaped `detail` when given.
+  const list = <T extends DigestCard>(rows: T[], detail: (i: T) => string, html?: (i: T) => string) => rows.map(i => `
       <tr><td style="padding:10px 0;border-top:1px solid #e4e4e7;font-size:14px;line-height:20px;">
         <a href="${escapeHtml(cardLink(i))}" style="color:#4f46e5;font-weight:600;text-decoration:none;">${escapeHtml(i.cardTitle)}</a>
         <span style="color:#71717a;"> · ${escapeHtml(i.boardName)}</span><br>
-        <span style="color:#3f3f46;">${escapeHtml(detail(i))}</span>
+        <span style="color:#3f3f46;">${html ? html(i) : escapeHtml(detail(i))}</span>
       </td></tr>`).join('')
   const section = (title: string, rows: string) => rows
     ? `<h2 style="margin:24px 0 8px;font-size:15px;font-weight:600;color:#18181b;">${title}</h2>
@@ -162,7 +176,8 @@ export async function sendDigestEmail(i18n: I18nContext, to: string, name: strin
       <h1 style="margin:0;font-size:20px;line-height:28px;font-weight:600;color:#18181b;">${escapeHtml(t('mail.digest.heading', { name }))}</h1>
       ${section(escapeHtml(t('mail.digest.cards')), list(cards, i => i.detail))}
       ${section(escapeHtml(t('mail.digest.since')), list(items, i => i.text))}
-      ${section(escapeHtml(t('mail.digest.dueSoon')), list(due, dueText))}`,
+      ${section(escapeHtml(t('mail.digest.dueSoon')), list(due, dueText))}
+      ${section(escapeHtml(t('mail.digest.activity')), list(activity.cards, () => '', i => i.lines.map(escapeHtml).join('<br>')) + (moreText ? `<tr><td style="padding:10px 0;border-top:1px solid #e4e4e7;font-size:13px;color:#71717a;">${escapeHtml(moreText)}</td></tr>` : ''))}`,
     `${escapeHtml(t('mail.digest.footer', { name: digestName }))} <a href="${escapeHtml(base)}/account" style="color:#a1a1aa;">${escapeHtml(t('mail.digest.turnOff'))}</a>.`),
   })
 }

@@ -114,8 +114,7 @@
     "myWork": "My work",
     "digests": "Digests",
     "lightMode": "Light mode",
-    "darkMode": "Dark mode",
-    "digests": "Digests"
+    "darkMode": "Dark mode"
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
@@ -232,7 +231,9 @@
       "turnOffText": "Change or turn off the digest \"{name}\" in your account settings: {url}",
       "footer": "You get this email because you set up the digest \"{name}\".",
       "turnOff": "Change or turn it off",
-      "cards": "Cards"
+      "cards": "Cards",
+      "activity": "Board activity",
+      "activityMore": "and {count} more change | and {count} more changes"
     }
   },
   "webhook": {
@@ -378,7 +379,15 @@
       "viewAll": "View your digests",
       "showOnHome": "Show on the home page",
       "showOnHomeDescription": "Its latest run appears above your boards.",
-      "onHome": "On the home page"
+      "onHome": "On the home page",
+      "activity": "Board activity",
+      "activityDescription": "What others did on your boards since the previous digest (your own changes are left out).",
+      "activityBoards": "Boards",
+      "activityBoardsHelp": "None picked: every board you can see.",
+      "activityAllBoards": "All boards",
+      "activityKinds": "Events",
+      "activityKindsHelp": "None picked: every event.",
+      "activityAllKinds": "All events"
     },
     "delete": {
       "title": "Delete account",
@@ -2577,7 +2586,8 @@
     "showOnHome": "Show on the home page",
     "homeTitle": "Digests",
     "open": "Open",
-    "hideFromHome": "Hide from the home page"
+    "hideFromHome": "Hide from the home page",
+    "activityMore": "and {count} more change | and {count} more changes"
   },
   "boardSettings": {
     "title": "Board settings",

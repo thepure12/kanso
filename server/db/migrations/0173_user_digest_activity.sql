@@ -1,0 +1,4 @@
+ALTER TABLE "user_digests" DROP CONSTRAINT "user_digests_has_content";--> statement-breakpoint
+ALTER TABLE "user_digests" ADD COLUMN "activity" jsonb;--> statement-breakpoint
+ALTER TABLE "user_digests" ADD CONSTRAINT "user_digests_activity_shape" CHECK ("user_digests"."activity" is null or (jsonb_typeof("user_digests"."activity") = 'object' and pg_column_size("user_digests"."activity") < 16384));--> statement-breakpoint
+ALTER TABLE "user_digests" ADD CONSTRAINT "user_digests_has_content" CHECK ("user_digests"."include_notifications" or "user_digests"."include_due" or "user_digests"."cards" is not null or "user_digests"."activity" is not null);

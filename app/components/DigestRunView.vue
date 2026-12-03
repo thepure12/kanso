@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DigestRunContent } from '#shared/digests'
+import { groupDigestActivity, type DigestRunContent } from '#shared/digests'
 
 // What one digest run held (/digests): its card list, unread notifications and
 // cards due soon, worded in the reader's language. Sections the digest did not
@@ -10,7 +10,8 @@ const i18n = useI18nContext()
 const { user } = useUserSession()
 
 const cardLink = (boardId: string, cardId: string) => `/boards/${boardId}?card=${cardId}`
-const empty = computed(() => !props.content.items?.length && !props.content.due?.length && !props.content.cards?.length)
+const empty = computed(() => !props.content.items?.length && !props.content.due?.length && !props.content.cards?.length && !props.content.activity?.entries.length)
+const activityBoards = computed(() => groupDigestActivity(props.content.activity?.entries ?? []))
 </script>
 
 <template>
@@ -67,6 +68,31 @@ const empty = computed(() => !props.content.items?.length && !props.content.due?
           </NuxtLink>
         </li>
       </ul>
+    </section>
+
+    <section v-if="content.activity?.entries.length" class="space-y-2" data-section="activity">
+      <h2 class="text-sm font-semibold text-muted">
+        {{ t('account.digests.activity') }}
+      </h2>
+      <div v-for="b in activityBoards" :key="b.boardId" class="space-y-1">
+        <NuxtLink :to="`/boards/${b.boardId}`" class="text-xs font-medium text-muted hover:underline">
+          {{ b.boardName }}
+        </NuxtLink>
+        <ul class="divide-y divide-default rounded-md border border-default">
+          <li v-for="c in b.cards" :key="c.cardId">
+            <NuxtLink :to="cardLink(b.boardId, c.cardId)" class="block px-3 py-2 text-sm hover:bg-elevated/50">
+              <span class="block font-medium truncate">{{ c.cardTitle }}</span>
+              <span v-for="(e, i) in c.entries" :key="i" class="flex gap-2">
+                <span class="min-w-0 flex-1">{{ actorLabel(e.actorName, e, i18n) }} {{ describeActivity(e, i18n) }}</span>
+                <span class="text-xs text-muted shrink-0">{{ formatDateTime(e.createdAt, locale) }}</span>
+              </span>
+            </NuxtLink>
+          </li>
+        </ul>
+      </div>
+      <p v-if="content.activity.more" class="text-xs text-muted">
+        {{ t('digests.activityMore', { count: content.activity.more }, content.activity.more) }}
+      </p>
     </section>
   </div>
 </template>

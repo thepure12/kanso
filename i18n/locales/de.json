@@ -114,8 +114,7 @@
     "myWork": "Meine Arbeit",
     "digests": "Zusammenfassungen",
     "lightMode": "Heller Modus",
-    "darkMode": "Dunkler Modus",
-    "digests": "Zusammenfassungen"
+    "darkMode": "Dunkler Modus"
   },
   "shortcuts": {
     "title": "Tastenkürzel",
@@ -232,7 +231,9 @@
       "turnOffText": "Du kannst die Zusammenfassung „{name}“ in deinen Kontoeinstellungen ändern oder abbestellen: {url}",
       "footer": "Du erhältst diese E-Mail, weil du die Zusammenfassung „{name}“ eingerichtet hast.",
       "turnOff": "Ändern oder abbestellen",
-      "cards": "Karten"
+      "cards": "Karten",
+      "activity": "Board-Aktivität",
+      "activityMore": "und {count} weitere Änderung | und {count} weitere Änderungen"
     }
   },
   "webhook": {
@@ -378,7 +379,15 @@
       "viewAll": "Deine Zusammenfassungen ansehen",
       "showOnHome": "Auf der Startseite zeigen",
       "showOnHomeDescription": "Der letzte Lauf erscheint über deinen Boards.",
-      "onHome": "Auf der Startseite"
+      "onHome": "Auf der Startseite",
+      "activity": "Board-Aktivität",
+      "activityDescription": "Was andere seit der letzten Zusammenfassung auf deinen Boards getan haben (deine eigenen Änderungen werden ausgelassen).",
+      "activityBoards": "Boards",
+      "activityBoardsHelp": "Keins ausgewählt: alle Boards, die du siehst.",
+      "activityAllBoards": "Alle Boards",
+      "activityKinds": "Ereignisse",
+      "activityKindsHelp": "Keins ausgewählt: alle Ereignisse.",
+      "activityAllKinds": "Alle Ereignisse"
     },
     "delete": {
       "title": "Konto löschen",
@@ -2577,7 +2586,8 @@
     "showOnHome": "Auf der Startseite zeigen",
     "homeTitle": "Zusammenfassungen",
     "open": "Öffnen",
-    "hideFromHome": "Von der Startseite entfernen"
+    "hideFromHome": "Von der Startseite entfernen",
+    "activityMore": "und {count} weitere Änderung | und {count} weitere Änderungen"
   },
   "boardSettings": {
     "title": "Board-Einstellungen",

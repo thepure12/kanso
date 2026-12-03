@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import type { DigestRunContent } from '#shared/digests'
-import type { DigestRow } from '../../utils/digests'
+import { type DigestRow, digestActivityMail } from '../../utils/digests'
 import { actorLabel, describeNotification } from '../../../app/utils/activityText'
 
 /**
@@ -27,13 +27,15 @@ export default defineTask({
         const items = content.items ?? []
         const due = content.due ?? []
         const cards = content.cards ?? []
-        if (r.send_email && (items.length || due.length || cards.length)) {
+        const activity = content.activity ?? { entries: [], more: 0 }
+        if (r.send_email && (items.length || due.length || cards.length || activity.entries.length)) {
           const i18n = serverI18n(r.locale)
           await sendDigestEmail(i18n, r.email, r.name, {
             digestName: r.digest_name,
             items: items.map(i => ({ ...i, text: `${actorLabel(i.actorName, i, i18n)} ${describeNotification(i, i18n, r.user_id)}` })),
             due,
             cards: cards.map(c => ({ ...c, detail: digestCardDetail(c, i18n) })),
+            activity: digestActivityMail(activity, i18n),
           })
           emailed = true
           sent++

@@ -1896,12 +1896,34 @@ describe('account', () => {
     expect((await user.req<Digest>(`/api/account/digests/${id}`, { method: 'PATCH', body: { showOnHome: true } })).data.showOnHome).toBe(true)
     const home = (await user.req<HomeDigest[]>('/api/account/digests/home')).data
     expect(home.map(h => h.digest.name)).toEqual(['App', 'Fresh'])
-    expect(home[0]!.run!.content.cards![0]!.cardTitle).toBe('Card 2')
+    // The latest run is the one "Update now" just made.
+    expect(home[0]!.run!.id).toBe(fresh.data.id)
     expect(home[1]!.run).toBeNull()
     expect((await other.req<HomeDigest[]>('/api/account/digests/home')).data).toEqual([])
 
     expect((await user.req(`/api/account/digests/${id}`, { method: 'DELETE' })).status).toBe(200)
     expect((await user.req(`/api/account/digests/${second.data.id}`, { method: 'DELETE' })).status).toBe(200)
+  })
+
+  it('lists others\' board activity in a digest run', async () => {
+    const activity = { boardIds: [boardId, boardId], kinds: ['created'] }
+    const body = { name: 'Activity', sendTime: '07:30', timeZone: 'UTC', weekdays: [1], includeNotifications: false, includeDue: false, cards: null, activity, active: true, sendEmail: false }
+    const created = await bob.req<Digest>('/api/account/digests', { method: 'POST', body })
+    expect(created.status).toBe(200)
+    expect(created.data.activity).toEqual({ boardIds: [boardId], kinds: ['created'] })
+    const theirs = await newCard('Digest activity by Alice')
+    const mine = (await bob.req<Card>(`/api/boards/${boardId}/cards`, { method: 'POST', body: { columnId: col('Backlog').id, title: 'Digest activity by Bob' } })).data
+    const run = (await bob.req<DigestRun>(`/api/account/digests/${created.data.id}/runs`, { method: 'POST' })).data
+    const entries = run.content.activity!.entries
+    expect(entries).toContainEqual(expect.objectContaining({ cardId: theirs.id, kind: 'created', actorName: 'Alice', boardId }))
+    expect(entries.some(e => e.cardId === mine.id)).toBe(false)
+    expect(entries.every(e => e.kind === 'created')).toBe(true)
+    expect(run.content).toMatchObject({ items: null, due: null, cards: null })
+    // Unknown kinds are refused; turning it off leaves nothing to send.
+    expect((await bob.req(`/api/account/digests/${created.data.id}`, { method: 'PATCH', body: { activity: { boardIds: [], kinds: ['nope'] } } })).status).toBe(400)
+    expect((await bob.req(`/api/account/digests/${created.data.id}`, { method: 'PATCH', body: { activity: null } })).status).toBe(400)
+    expect((await bob.req<Digest>(`/api/account/digests/${created.data.id}`, { method: 'PATCH', body: { activity: { boardIds: [], kinds: [] } } })).data.activity).toEqual({ boardIds: [], kinds: [] })
+    expect((await bob.req(`/api/account/digests/${created.data.id}`, { method: 'DELETE' })).status).toBe(200)
   })
 
   it('saves notification settings', async () => {

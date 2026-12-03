@@ -10,6 +10,7 @@ import { type BoardAccent, boardAccents } from '../../shared/boardAccents'
 import type { ColumnOutline } from '../../shared/columnOutline'
 import type { SavedViewConfig } from '../../shared/savedViews'
 import type { MyWorkPanelConfig } from '../../shared/myWork'
+import type { DigestActivityConfig } from '../../shared/digests'
 import type { DigestRunContent } from '../../shared/digests'
 import type { ButtonAlign, ButtonColor, ButtonScope, ButtonStep } from '../../shared/buttons'
 import type { NotificationPrefs } from '../../shared/notificationSettings'
@@ -289,6 +290,8 @@ export const userDigests = pgTable('user_digests', {
   includeNotifications: boolean('include_notifications').notNull().default(true),
   includeDue: boolean('include_due').notNull().default(true),
   cards: jsonb('cards').$type<MyWorkPanelConfig>(),
+  /** Board activity section (0173): which boards and kinds; null = none. */
+  activity: jsonb('activity').$type<DigestActivityConfig>(),
   active: boolean('active').notNull().default(true),
   /** Off = shown in the app only (/digests), no mail. */
   sendEmail: boolean('send_email').notNull().default(true),
@@ -305,7 +308,8 @@ export const userDigests = pgTable('user_digests', {
   check('user_digests_send_time', sql`${t.sendTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
   check('user_digests_weekdays', sql`cardinality(${t.weekdays}) between 1 and 7 and ${t.weekdays} <@ '{1,2,3,4,5,6,7}'::smallint[]`),
   check('user_digests_cards_shape', sql`${t.cards} is null or (jsonb_typeof(${t.cards}) = 'object' and pg_column_size(${t.cards}) < 16384)`),
-  check('user_digests_has_content', sql`${t.includeNotifications} or ${t.includeDue} or ${t.cards} is not null`),
+  check('user_digests_activity_shape', sql`${t.activity} is null or (jsonb_typeof(${t.activity}) = 'object' and pg_column_size(${t.activity}) < 16384)`),
+  check('user_digests_has_content', sql`${t.includeNotifications} or ${t.includeDue} or ${t.cards} is not null or ${t.activity} is not null`),
 ])
 
 // What a digest held at each scheduled run (shared/digests.ts

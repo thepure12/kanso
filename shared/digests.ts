@@ -4,6 +4,7 @@
 // run is kept for the app (user_digest_runs, 0169); `sendEmail` off = app only.
 import { z } from 'zod'
 import { myWorkPanelConfigSchema, type MyWorkPanelConfig } from './myWork'
+import { webhookEvents } from './webhooks'
 import type { Activity, ActivityKind, Priority } from './types/board'
 
 export const DIGEST_NAME_MAX = 50
@@ -12,6 +13,22 @@ export const DIGESTS_MAX = 10
 export const DIGEST_CARDS_MAX = 50
 /** ISO weekdays, 1 = Monday. */
 export const digestWeekdays = [1, 2, 3, 4, 5, 6, 7] as const
+
+/** Board activity entries in one run at most; the rest is counted. */
+export const DIGEST_ACTIVITY_MAX = 100
+/** Hours of board activity the first run looks back (no earlier run). */
+export const DIGEST_ACTIVITY_FIRST_HOURS = 24
+
+/**
+ * The board activity section (user_digests.activity, 0173): what happened on
+ * the boards since the previous run, without the user's own actions. Empty
+ * lists mean every unarchived board / every kind.
+ */
+export const digestActivitySchema = z.object({
+  boardIds: z.array(z.uuid()).max(200).transform(ids => [...new Set(ids)]),
+  kinds: z.array(z.enum(webhookEvents as [ActivityKind, ...ActivityKind[]])).max(webhookEvents.length).transform(k => [...new Set(k)]),
+})
+export type DigestActivityConfig = z.infer<typeof digestActivitySchema>
 
 export const digestName = z.string().trim().min(1).max(DIGEST_NAME_MAX)
 
@@ -26,6 +43,8 @@ const digestFields = {
   includeDue: z.boolean(),
   /** A My work query for a card list; null = no card list. */
   cards: myWorkPanelConfigSchema.nullable(),
+  /** Board activity since the previous run; null = no such section. */
+  activity: digestActivitySchema.nullable(),
   active: z.boolean(),
   /** Off = shown in the app only (/digests), never mailed. */
   sendEmail: z.boolean(),
@@ -33,10 +52,10 @@ const digestFields = {
   showOnHome: z.boolean(),
 }
 
-const hasContent = (d: { includeNotifications?: boolean, includeDue?: boolean, cards?: MyWorkPanelConfig | null }) =>
-  d.includeNotifications || d.includeDue || !!d.cards
+const hasContent = (d: { includeNotifications?: boolean, includeDue?: boolean, cards?: MyWorkPanelConfig | null, activity?: DigestActivityConfig | null }) =>
+  d.includeNotifications || d.includeDue || !!d.cards || !!d.activity
 
-export const createDigestSchema = z.object({ ...digestFields, sendEmail: digestFields.sendEmail.default(true), showOnHome: digestFields.showOnHome.default(false) }).refine(hasContent, { message: 'Pick at least one section', path: ['includeNotifications'] })
+export const createDigestSchema = z.object({ ...digestFields, activity: digestFields.activity.default(null), sendEmail: digestFields.sendEmail.default(true), showOnHome: digestFields.showOnHome.default(false) }).refine(hasContent, { message: 'Pick at least one section', path: ['includeNotifications'] })
 /** PATCH: any subset; the database checks that something is left to send. */
 export const updateDigestSchema = z.object(digestFields).partial()
 
@@ -58,6 +77,7 @@ export const newDigest = (timeZone: string): DigestInput => ({
   includeNotifications: true,
   includeDue: true,
   cards: null,
+  activity: null,
   active: true,
   sendEmail: true,
   showOnHome: false,
@@ -82,6 +102,38 @@ export interface DigestRunContent {
   items: (DigestRunCard & { actorName: string | null, kind: ActivityKind, data: Activity['data'], createdAt: string })[] | null
   due: (DigestRunCard & { dueDate: string })[] | null
   cards: (DigestRunCard & { columnTitle: string, dueDate: string | null, priority: Priority | null })[] | null
+  /** Board activity since the previous run, newest DIGEST_ACTIVITY_MAX; absent in runs from before 0173. */
+  activity?: { entries: DigestActivityEntry[], more: number } | null
+}
+
+export type DigestActivityEntry = DigestRunCard & { actorName: string | null, kind: ActivityKind, data: Activity['data'], createdAt: string }
+
+export interface DigestActivityCard { cardId: string, cardTitle: string, entries: DigestActivityEntry[] }
+export interface DigestActivityBoard { boardId: string, boardName: string, cards: DigestActivityCard[] }
+
+/**
+ * Board activity grouped by board (by name) then card (latest change first),
+ * each card's entries oldest first, for the digest page and mail.
+ */
+export function groupDigestActivity(entries: DigestActivityEntry[]): DigestActivityBoard[] {
+  const boards = new Map<string, DigestActivityBoard & { cardMap: Map<string, DigestActivityCard & { latest: string }> }>()
+  for (const e of entries) {
+    let b = boards.get(e.boardId)
+    if (!b) boards.set(e.boardId, b = { boardId: e.boardId, boardName: e.boardName, cards: [], cardMap: new Map() })
+    let c = b.cardMap.get(e.cardId)
+    if (!c) b.cardMap.set(e.cardId, c = { cardId: e.cardId, cardTitle: e.cardTitle, entries: [], latest: e.createdAt })
+    c.entries.push(e)
+    if (e.createdAt > c.latest) c.latest = e.createdAt
+  }
+  return [...boards.values()]
+    .sort((a, b) => a.boardName.localeCompare(b.boardName))
+    .map(b => ({
+      boardId: b.boardId,
+      boardName: b.boardName,
+      cards: [...b.cardMap.values()]
+        .sort((x, y) => y.latest.localeCompare(x.latest))
+        .map(c => ({ cardId: c.cardId, cardTitle: c.cardTitle, entries: [...c.entries].sort((x, y) => x.createdAt.localeCompare(y.createdAt)) })),
+    }))
 }
 
 /** One run in the list of GET /api/account/digests/:id/runs. */

@@ -29,6 +29,7 @@ function describe(d: Digest) {
     d.cards ? t('account.digests.cards') : null,
     d.includeNotifications ? t('account.digests.notifications') : null,
     d.includeDue ? t('account.digests.due') : null,
+    d.activity ? t('account.digests.activity') : null,
   ].filter(Boolean)
   parts.push(sections.join(', '))
   if (!d.sendEmail) parts.push(t('account.digests.appOnly'))

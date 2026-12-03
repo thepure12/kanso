@@ -105,6 +105,8 @@ describe('user_digests rows', () => {
     await rejectsWith(addDigest(me, { weekdays: [] }), '23514')
     await rejectsWith(addDigest(me, { weekdays: [0, 1] }), '23514')
     await rejectsWith(addDigest(me, { include_notifications: false, include_due: false }), '23514')
+    // Board activity alone is enough.
+    await addDigest(me, { include_notifications: false, include_due: false, activity: owner.json({ boardIds: [], kinds: [] }) })
     // A card list alone is enough.
     await addDigest(me, { include_notifications: false, include_due: false, cards: owner.json({ people: 'assigned' }) })
   })
@@ -187,6 +189,47 @@ describe('app.claim_user_digests', () => {
     await rejectsWith(as(reader.id, sql => sql`select * from app.my_digest_now(${randomUUID()})`), 'P0002')
     await rejectsWith(as(reader.id, sql => sql`select * from app.digest_sections(${reader.id}, null, true, true, true)`), '42501')
     await owner`delete from user_digests where id = ${id}`
+  })
+
+  it('returns the board activity settings and the previous run as since', async () => {
+    const activity = { boardIds: [], kinds: ['moved'] }
+    const id = await addDigest(reader, { include_notifications: false, include_due: false, activity: owner.json(activity) })
+    await makeDue(id)
+    const [first] = await claim(reader)
+    expect(first).toMatchObject({ activity, since: null })
+    await makeDue(id)
+    const [second] = await claim(reader)
+    expect(second!.since).toBeInstanceOf(Date)
+    const [now] = await as(reader.id, sql => sql`select activity, since from app.my_digest_now(${id})`)
+    expect(now).toMatchObject({ activity })
+    await owner`delete from user_digests where id = ${id}`
+  })
+
+  it('app.my_board_activity lists others\' activity on readable boards, newest capped', async () => {
+    const since = new Date(Date.now() - 60_000)
+    const [boardId] = (await owner`select board_id from cards where id = ${cardId}`).map(r => r.board_id as string)
+    // The reader's own comment is left out, the owner's change is kept.
+    await as(reader.id, sql => sql`insert into card_comments (card_id, board_id, author_id, body) values (${cardId}, ${boardId}, ${reader.id}, 'mine')`)
+    await as(boardOwner.id, sql => sql`update cards set priority = 'high' where id = ${cardId}`)
+    const list = (userId: string, boards: string[] = [], kinds: string[] = [], max = 100) =>
+      as(userId, sql => sql`select * from app.my_board_activity(${since}, ${boards}::uuid[], ${kinds}::text[], ${max})`).then(r => r[0]!)
+    const all = await list(reader.id)
+    expect(all.entries).toEqual(expect.arrayContaining([expect.objectContaining({ cardId, kind: 'priority', actorName: 'bo', boardName: 'Digest board' })]))
+    expect(all.entries.some((e: { kind: string, actorName: string }) => e.kind === 'commented' && e.actorName === 'reader')).toBe(false)
+    // Kinds and boards narrow it.
+    expect((await list(reader.id, [], ['moved'])).entries).toEqual([])
+    expect((await list(reader.id, [randomUUID()])).entries).toEqual([])
+    expect((await list(reader.id, [boardId!], ['priority'])).entries).toHaveLength(1)
+    // Capped to the newest, with the total.
+    const capped = await list(reader.id, [], [], 1)
+    expect(capped.entries).toHaveLength(1)
+    expect(capped.total).toBe(all.total)
+    // Someone without access sees nothing.
+    expect((await list(unverified.id)).entries).toEqual([])
+    // Archived boards are left out.
+    await owner`update boards set archived_at = now() where id = ${boardId}`
+    expect((await list(reader.id)).entries).toEqual([])
+    await owner`update boards set archived_at = null where id = ${boardId}`
   })
 
   it('skips digests that are off and users without a verified email', async () => {

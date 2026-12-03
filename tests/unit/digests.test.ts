@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { describeDigestSchedule, weekdayName } from '../../app/utils/digests'
 import { cleanMyWorkConfig, myWorkConfigComplete } from '../../app/utils/myWork'
-import { createDigestSchema, newDigest, todayIn } from '../../shared/digests'
+import { createDigestSchema, groupDigestActivity, newDigest, todayIn, type DigestActivityEntry } from '../../shared/digests'
+import { digestActivityMail } from '../../server/utils/digests'
 import { emptyMyWorkPanelConfig } from '../../shared/myWork'
 import { serverI18n } from '../../server/utils/i18n'
 
@@ -44,6 +45,38 @@ describe('createDigestSchema', () => {
     expect(createDigestSchema.safeParse({ ...base, includeNotifications: false, includeDue: false, cards: emptyMyWorkPanelConfig() }).success).toBe(true)
     expect(createDigestSchema.safeParse({ ...base, sendTime: '7:00' }).success).toBe(false)
     expect(createDigestSchema.safeParse({ ...base, weekdays: [] }).success).toBe(false)
+  })
+
+  it('takes board activity as a section, deduping boards and kinds and refusing unknown kinds', () => {
+    const base = { ...newDigest('UTC'), name: 'Daily', includeNotifications: false, includeDue: false }
+    const b = '7c9dfede-2b8b-4773-bb65-5043705a0ae9'
+    expect(createDigestSchema.parse({ ...base, activity: { boardIds: [b, b], kinds: ['moved', 'moved'] } }).activity).toEqual({ boardIds: [b], kinds: ['moved'] })
+    expect(createDigestSchema.safeParse({ ...base, activity: { boardIds: [], kinds: ['nope'] } }).success).toBe(false)
+    expect(createDigestSchema.parse({ ...newDigest('UTC'), name: 'Daily' }).activity).toBeNull()
+  })
+})
+
+describe('groupDigestActivity', () => {
+  const e = (boardName: string, cardId: string, createdAt: string, kind: DigestActivityEntry['kind'] = 'commented'): DigestActivityEntry =>
+    ({ boardId: boardName, boardName, cardId, cardTitle: `Card ${cardId}`, actorName: 'Ann', kind, data: {}, createdAt })
+
+  it('groups by board name, then card by latest change, entries oldest first', () => {
+    const groups = groupDigestActivity([
+      e('Zeta', 'z1', '2026-12-03T08:00:00Z'),
+      e('Alpha', 'a1', '2026-12-03T07:00:00Z'),
+      e('Alpha', 'a2', '2026-12-03T09:00:00Z'),
+      e('Alpha', 'a1', '2026-12-03T06:00:00Z', 'created'),
+    ])
+    expect(groups.map(g => g.boardName)).toEqual(['Alpha', 'Zeta'])
+    expect(groups[0]!.cards.map(c => c.cardId)).toEqual(['a2', 'a1'])
+    expect(groups[0]!.cards[1]!.entries.map(x => x.kind)).toEqual(['created', 'commented'])
+  })
+
+  it('words the entries for the mail', () => {
+    const mail = digestActivityMail({ entries: [e('Alpha', 'a1', '2026-12-03T07:00:00Z', 'archived'), { ...e('Alpha', 'a1', '2026-12-03T08:00:00Z', 'restored'), actorName: null, data: { automation: true } }], more: 3 }, en)
+    expect(mail.more).toBe(3)
+    expect(mail.cards).toHaveLength(1)
+    expect(mail.cards[0]!.lines).toEqual([`Ann ${en.t('activity.archived')}`, `${en.t('activity.automation')} ${en.t('activity.restored')}`])
   })
 })
 

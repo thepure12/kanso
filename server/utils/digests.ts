@@ -1,8 +1,10 @@
-import { and, asc, desc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import type { MyWorkCard } from '#shared/types/myWork'
-import { DIGEST_CARDS_MAX, type Digest, type DigestRun, type DigestRunContent, type DigestRunSummary, todayIn } from '#shared/digests'
+import { DIGEST_ACTIVITY_FIRST_HOURS, DIGEST_ACTIVITY_MAX, DIGEST_CARDS_MAX, type Digest, type DigestActivityConfig, type DigestActivityEntry, type DigestRun, type DigestRunContent, type DigestRunSummary, groupDigestActivity, todayIn } from '#shared/digests'
 import { myWorkQuery, type MyWorkPanelConfig } from '#shared/myWork'
 import type { I18nContext } from '#shared/i18n'
+import type { DigestActivityMail } from './mail'
+import { actorLabel, describeActivity } from '../../app/utils/activityText'
 import { filterPanelCards, myWorkDueDate } from '../../app/utils/myWork'
 import { formatDate } from '../../app/utils/format'
 
@@ -11,7 +13,7 @@ export async function loadDigests(tx: Tx, id?: string): Promise<Digest[]> {
   const { userDigests: d } = schema
   const rows = await tx.select({
     id: d.id, name: d.name, sendTime: d.sendTime, timeZone: d.timeZone, weekdays: d.weekdays,
-    includeNotifications: d.includeNotifications, includeDue: d.includeDue, cards: d.cards, active: d.active, sendEmail: d.sendEmail, showOnHome: d.showOnHome,
+    includeNotifications: d.includeNotifications, includeDue: d.includeDue, cards: d.cards, activity: d.activity, active: d.active, sendEmail: d.sendEmail, showOnHome: d.showOnHome,
     nextRunAt: d.nextRunAt, lastSentAt: d.lastSentAt,
   }).from(d)
     .where(id ? eq(d.id, id) : undefined)
@@ -51,6 +53,9 @@ export type DigestRow = {
   include_notifications: boolean
   include_due: boolean
   cards: MyWorkPanelConfig | null
+  activity: DigestActivityConfig | null
+  /** The previous run (null before the first). */
+  since: Date | string | null
   items: NonNullable<DigestRunContent['items']>
   due: { boardId: string, boardName: string, cardId: string, cardTitle: string, dueDate: string }[]
 }
@@ -81,11 +86,37 @@ async function digestCards(r: DigestRow): Promise<RunCard[] | null> {
   }))
 }
 
+/**
+ * The board activity of a digest: what happened since its previous run (the
+ * last DIGEST_ACTIVITY_FIRST_HOURS before the first), read as the user under
+ * RLS (app.my_board_activity), without their own actions.
+ */
+async function digestActivity(r: DigestRow, now = new Date()): Promise<DigestRunContent['activity']> {
+  if (!r.activity) return null
+  const since = r.since ? new Date(r.since) : new Date(now.getTime() - DIGEST_ACTIVITY_FIRST_HOURS * 3600_000)
+  const { boardIds, kinds } = r.activity
+  const [row] = await asUserInBackground(r.user_id, tx => tx.execute<{ entries: DigestActivityEntry[], total: number }>(
+    sql`select * from app.my_board_activity(${since.toISOString()}::timestamptz, ${`{${(boardIds ?? []).join(',')}}`}::uuid[], ${`{${(kinds ?? []).join(',')}}`}::text[], ${DIGEST_ACTIVITY_MAX})`,
+  ))
+  const entries = row?.entries ?? []
+  return { entries, more: Math.max(0, (row?.total ?? 0) - entries.length) }
+}
+
 /** What one run of a digest holds; a section is null when not asked for. */
 export async function digestRunContent(r: DigestRow): Promise<DigestRunContent> {
   return {
     items: r.include_notifications ? r.items : null,
     due: r.include_due ? r.due : null,
     cards: await digestCards(r),
+    activity: await digestActivity(r),
   }
+}
+
+/** The board activity of a run as the mail lists it: per card, each entry worded in the recipient's language. */
+export function digestActivityMail(activity: NonNullable<DigestRunContent['activity']>, i18n: I18nContext): DigestActivityMail {
+  const cards = groupDigestActivity(activity.entries).flatMap(b => b.cards.map(c => ({
+    boardId: b.boardId, boardName: b.boardName, cardId: c.cardId, cardTitle: c.cardTitle,
+    lines: c.entries.map(e => `${actorLabel(e.actorName, e, i18n)} ${describeActivity(e, i18n)}`),
+  })))
+  return { cards, more: activity.more }
 }
