@@ -3,7 +3,7 @@
  * default Nuxt UI look; the others give cards, columns, buttons and inputs
  * depth: `depth` (shown as "Soft") light shadows, `raised` sunken columns with
  * glossy raised cards and buttons, `paper` hard offset shadows, `glass`
- * translucent frosted panels. CSS under `html[data-ui-style="<style>"]` in
+ * translucent frosted panels. CSS under `[data-ui-style="<style>"]` (html, or a `LookPicker` preview tile) in
  * `app/assets/css/main.css`, marker classes from `app/app.config.ts`.
  */
 export const uiStyles = ['flat', 'depth', 'raised', 'paper', 'glass'] as const

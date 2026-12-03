@@ -82,7 +82,9 @@
 }
 
 /* Personal looks (shared/uiStyle.ts, set on /account, applied by the default
-   layout as html[data-ui-style="<style>"]; flat sets no attribute):
+   layout as html[data-ui-style="<style>"]; flat sets no attribute; the
+   preview tiles of LookPicker set it on their own element, so every rule here
+   works on any element carrying the attribute):
    - depth (Soft): light shadows on cards, columns and the header, raised
      buttons with a light gradient, slightly sunken inputs;
    - raised: stronger, tactile: columns are sunken trays, cards and buttons
@@ -95,7 +97,33 @@
    these rules set the --tw-* parts and compose the same box-shadow, keeping
    rings intact. In the components layer, so explicit shadow-* utilities win. */
 @layer components {
-  html[data-ui-style="depth"] {
+  /* Every element with data-ui-style starts from no look, so a preview tile
+     (LookPicker) never inherits the variables of the page's own style. */
+  [data-ui-style] {
+    --look-blur: initial;
+    --look-button: initial;
+    --look-button-image: initial;
+    --look-button-inset: initial;
+    --look-card: initial;
+    --look-card-bg: initial;
+    --look-card-hover: initial;
+    --look-card-hover-move: initial;
+    --look-card-image: initial;
+    --look-card-inset: initial;
+    --look-column: initial;
+    --look-column-bg: initial;
+    --look-column-inset: initial;
+    --look-header: initial;
+    --look-header-bg: initial;
+    --look-ink: initial;
+    --look-pressed: initial;
+    --look-pressed-move: initial;
+    --look-solid-image: initial;
+    --look-solid-inset: initial;
+    --look-sunken: initial;
+  }
+
+  [data-ui-style="depth"] {
     --look-card: 0 1px 2px 0 rgb(0 0 0 / 0.08), 0 3px 8px -2px rgb(0 0 0 / 0.14);
     --look-card-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.55);
     --look-card-hover: 0 2px 4px 0 rgb(0 0 0 / 0.10), 0 10px 20px -6px rgb(0 0 0 / 0.22);
@@ -111,7 +139,7 @@
     --look-pressed-move: 0 1px;
     --look-sunken: inset 0 1px 2px 0 rgb(0 0 0 / 0.08);
   }
-  html.dark[data-ui-style="depth"] {
+  .dark [data-ui-style="depth"], .dark[data-ui-style="depth"] {
     --look-card: 0 1px 2px 0 rgb(0 0 0 / 0.40), 0 4px 10px -2px rgb(0 0 0 / 0.50);
     --look-card-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.06);
     --look-card-hover: 0 2px 4px 0 rgb(0 0 0 / 0.45), 0 12px 24px -6px rgb(0 0 0 / 0.60);
@@ -125,7 +153,7 @@
     --look-sunken: inset 0 1px 3px 0 rgb(0 0 0 / 0.35);
   }
 
-  html[data-ui-style="raised"] {
+  [data-ui-style="raised"] {
     --look-card: 0 1px 1px 0 rgb(0 0 0 / 0.10), 0 4px 6px -1px rgb(0 0 0 / 0.16), 0 12px 20px -10px rgb(0 0 0 / 0.28);
     --look-card-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.9), inset 0 -2px 0 0 rgb(0 0 0 / 0.06);
     --look-card-image: linear-gradient(to bottom, rgb(255 255 255 / 0.7), rgb(255 255 255 / 0) 60%);
@@ -143,7 +171,7 @@
     --look-pressed-move: 0 1px;
     --look-sunken: inset 0 2px 3px 0 rgb(0 0 0 / 0.12);
   }
-  html.dark[data-ui-style="raised"] {
+  .dark [data-ui-style="raised"], .dark[data-ui-style="raised"] {
     --look-card: 0 1px 1px 0 rgb(0 0 0 / 0.50), 0 4px 8px -1px rgb(0 0 0 / 0.55), 0 12px 20px -10px rgb(0 0 0 / 0.70);
     --look-card-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.10), inset 0 -2px 0 0 rgb(0 0 0 / 0.25);
     --look-card-image: linear-gradient(to bottom, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0) 60%);
@@ -160,7 +188,7 @@
     --look-sunken: inset 0 2px 4px 0 rgb(0 0 0 / 0.40);
   }
 
-  html[data-ui-style="paper"] {
+  [data-ui-style="paper"] {
     --look-ink: rgb(24 24 27 / 0.85);
     --look-card: 3px 3px 0 0 var(--look-ink);
     --look-card-hover: 5px 5px 0 0 var(--look-ink);
@@ -172,14 +200,14 @@
     --look-pressed-move: 2px 2px;
     --look-sunken: inset 2px 2px 0 0 rgb(24 24 27 / 0.10);
   }
-  html.dark[data-ui-style="paper"] {
+  .dark [data-ui-style="paper"], .dark[data-ui-style="paper"] {
     --look-ink: rgb(0 0 0 / 0.95);
     --look-column: 4px 4px 0 0 rgb(0 0 0 / 0.45);
     --look-header: 0 3px 0 0 rgb(0 0 0 / 0.40);
     --look-sunken: inset 2px 2px 0 0 rgb(0 0 0 / 0.35);
   }
 
-  html[data-ui-style="glass"] {
+  [data-ui-style="glass"] {
     --look-card: 0 1px 2px 0 rgb(0 0 0 / 0.05), 0 8px 24px -8px rgb(15 23 42 / 0.20);
     --look-card-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.8), inset 0 0 0 1px rgb(255 255 255 / 0.35);
     --look-card-bg: color-mix(in oklab, var(--ui-bg) 72%, transparent);
@@ -199,7 +227,7 @@
     --look-pressed-move: 0 1px;
     --look-sunken: inset 0 1px 2px 0 rgb(0 0 0 / 0.06);
   }
-  html.dark[data-ui-style="glass"] {
+  .dark [data-ui-style="glass"], .dark[data-ui-style="glass"] {
     --look-card: 0 1px 2px 0 rgb(0 0 0 / 0.30), 0 8px 24px -8px rgb(0 0 0 / 0.60);
     --look-card-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.10), inset 0 0 0 1px rgb(255 255 255 / 0.06);
     --look-card-hover: 0 2px 4px 0 rgb(0 0 0 / 0.35), 0 16px 36px -10px rgb(0 0 0 / 0.70);
@@ -214,12 +242,12 @@
   }
 
   /* Shared rules: every style above fills in the variables it needs. */
-  html[data-ui-style] :is(.ui-surface, .ui-column, .ui-header, .ui-raised, .ui-inset) {
+  [data-ui-style] :is(.ui-surface, .ui-column, .ui-header, .ui-raised, .ui-inset) {
     box-shadow:
       var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
       var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000);
   }
-  html[data-ui-style] .ui-surface {
+  [data-ui-style] .ui-surface {
     --tw-shadow: var(--look-card, 0 0 #0000);
     --tw-inset-shadow: var(--look-card-inset, 0 0 #0000);
     background-image: var(--look-card-image, none);
@@ -227,46 +255,46 @@
     transition-duration: 150ms;
   }
   /* Board cards lift a little under the pointer. */
-  html[data-ui-style] .ui-surface[data-card-id]:hover {
+  [data-ui-style] .ui-surface:is([data-card-id], .ui-lift):hover {
     --tw-shadow: var(--look-card-hover, var(--look-card, 0 0 #0000));
     translate: var(--look-card-hover-move, 0 0);
   }
-  html[data-ui-style] .ui-column {
+  [data-ui-style] .ui-column {
     --tw-shadow: var(--look-column, 0 0 #0000);
     --tw-inset-shadow: var(--look-column-inset, 0 0 #0000);
   }
-  html[data-ui-style] .ui-header {
+  [data-ui-style] .ui-header {
     --tw-shadow: var(--look-header, 0 0 #0000);
   }
-  html[data-ui-style] .ui-raised {
+  [data-ui-style] .ui-raised {
     --tw-shadow: var(--look-button, 0 0 #0000);
     --tw-inset-shadow: var(--look-button-inset, 0 0 #0000);
     background-image: var(--look-button-image, none);
   }
-  html[data-ui-style] .ui-raised-solid {
+  [data-ui-style] .ui-raised-solid {
     background-image: var(--look-solid-image, none);
     --tw-inset-shadow: var(--look-solid-inset, 0 0 #0000);
   }
-  html[data-ui-style] .ui-raised:active:not(:disabled, [aria-disabled="true"]) {
+  [data-ui-style] .ui-raised:active:not(:disabled, [aria-disabled="true"]) {
     --tw-shadow: 0 0 #0000;
     --tw-inset-shadow: var(--look-pressed, 0 0 #0000);
     translate: var(--look-pressed-move, 0 0);
   }
-  html[data-ui-style] .ui-inset {
+  [data-ui-style] .ui-inset {
     --tw-inset-shadow: var(--look-sunken, 0 0 #0000);
   }
 }
 
 /* Glass: translucent backgrounds. Unlayered, so they beat the bg-* utilities of
    the components; a selected card keeps its tint. */
-html[data-ui-style="glass"] .ui-surface:not([class*="bg-primary"]) {
+[data-ui-style="glass"] .ui-surface:not([class*="bg-primary"]):not([data-ui-style]:not([data-ui-style="glass"]) *) {
   background-color: var(--look-card-bg);
 }
-html[data-ui-style="glass"] .ui-column {
+[data-ui-style="glass"] .ui-column:not([data-ui-style]:not([data-ui-style="glass"]) *) {
   background-color: var(--look-column-bg);
   backdrop-filter: var(--look-blur);
 }
-html[data-ui-style="glass"] .ui-header {
+[data-ui-style="glass"] .ui-header:not([data-ui-style]:not([data-ui-style="glass"]) *) {
   background-color: var(--look-header-bg);
   backdrop-filter: var(--look-blur);
 }

@@ -2,7 +2,7 @@ export default defineAppConfig({
   ui: {
     colors: { primary: 'indigo', neutral: 'zinc' },
     // Marker classes for the personal "depth" look (shared/uiStyle.ts). They
-    // do nothing alone: main.css styles them under html[data-ui-style="depth"].
+    // do nothing alone: main.css styles them under [data-ui-style] (html or a LookPicker tile).
     button: {
       variants: {
         variant: {

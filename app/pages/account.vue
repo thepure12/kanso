@@ -2,7 +2,7 @@
 import { AvatarCropModal } from '#components'
 import type { Locale } from '#shared/i18n'
 import type { Account } from '#shared/types/account'
-import { isUiStyle, uiStyles, type UiStyle } from '#shared/uiStyle'
+import type { UiStyle } from '#shared/uiStyle'
 
 const route = useRoute()
 const router = useRouter()
@@ -219,27 +219,19 @@ async function setLanguage(value: string) {
   catch (err) { showError(err, t('account.settingFailed')) }
 }
 
-// Look: saved on the account; the layout reads it from /api/me.
-const lookIcons: Record<UiStyle, string> = {
-  flat: 'i-lucide-square',
-  depth: 'i-lucide-layers',
-  raised: 'i-lucide-box',
-  paper: 'i-lucide-sticky-note',
-  glass: 'i-lucide-gem',
-}
-const lookItems = computed(() => uiStyles.map(value => ({
-  label: t(`account.look.${value}`),
-  description: t(`account.look.${value}Help`),
-  value,
-  icon: lookIcons[value],
-})))
-async function setLook(value: string) {
-  const uiStyle = isUiStyle(value) && value !== 'flat' ? value : null
+// Look: saved on the account; the layout reads it from /api/me. The picked
+// tile shows at once (lookPending) while the save runs.
+const lookPending = ref<UiStyle | null>(null)
+const look = computed<UiStyle>(() => lookPending.value ?? account.value?.uiStyle ?? 'flat')
+async function setLook(value: UiStyle) {
+  const uiStyle = value !== 'flat' ? value : null
+  lookPending.value = value
   try {
     await $fetch('/api/account', { method: 'PATCH', body: { uiStyle } })
     await Promise.all([refresh(), refreshNuxtData('me')])
   }
   catch (err) { showError(err, t('account.settingFailed')) }
+  finally { lookPending.value = null }
 }
 
 // Danger zone
@@ -362,9 +354,10 @@ const providerLabel: Record<string, string> = { discord: 'Discord', github: 'Git
           <h2 class="text-lg font-medium">
             {{ t('account.look.title') }}
           </h2>
-          <UFormField :description="t('account.look.help')">
-            <USelect :model-value="account.uiStyle ?? 'flat'" :items="lookItems" class="w-56" :aria-label="t('account.look.title')" @update:model-value="setLook" />
-          </UFormField>
+          <p class="text-sm text-muted">
+            {{ t('account.look.help') }}
+          </p>
+          <LookPicker :model-value="look" @update:model-value="setLook" />
         </section>
 
         <section class="space-y-4">
