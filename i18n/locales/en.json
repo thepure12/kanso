@@ -764,6 +764,7 @@
       "assigneeGroups": "Assignee groups",
       "tagNames": "Show card tag names",
       "groupNames": "Show column tag names",
+      "rows": "Show columns as rows",
       "automations": "Automations",
       "buttons": "Buttons",
       "sections": {
@@ -2675,6 +2676,7 @@
       "exportCsv": "The cards as a spreadsheet.",
       "tagNames": "Off: cards show coloured bars instead of tag names. Applies to every board on this device.",
       "groupNames": "Off: column headers show coloured bars instead of column tag names. Applies to every board on this device.",
+      "rows": "Columns stack top to bottom with their cards side by side (board view without swimlanes). Only this board, on this device.",
       "archive": "Makes the board read-only for everyone until an owner unarchives it.",
       "unarchive": "Makes the board editable again.",
       "delete": "Deletes the board with all its cards. This cannot be undone.",

@@ -764,6 +764,7 @@
       "assigneeGroups": "Zuständigen-Gruppen",
       "tagNames": "Namen der Karten-Tags anzeigen",
       "groupNames": "Namen der Spalten-Tags anzeigen",
+      "rows": "Spalten als Zeilen anzeigen",
       "automations": "Automatisierungen",
       "buttons": "Buttons",
       "sections": {
@@ -2675,6 +2676,7 @@
       "exportCsv": "Die Karten als Tabelle.",
       "tagNames": "Aus: Karten zeigen farbige Balken statt der Tag-Namen. Gilt für alle Boards auf diesem Gerät.",
       "groupNames": "Aus: Spaltenköpfe zeigen farbige Balken statt der Spalten-Tag-Namen. Gilt für alle Boards auf diesem Gerät.",
+      "rows": "Spalten stehen untereinander, ihre Karten nebeneinander (Board-Ansicht ohne Swimlanes). Nur dieses Board, auf diesem Gerät.",
       "archive": "Macht das Board für alle schreibgeschützt, bis ein Eigentümer es aus dem Archiv holt.",
       "unarchive": "Macht das Board wieder bearbeitbar.",
       "delete": "Löscht das Board mit allen Karten. Das lässt sich nicht rückgängig machen.",
