@@ -1,53 +1,7 @@
 import { sql } from 'drizzle-orm'
-import type { MyWorkCard } from '#shared/types/myWork'
-import { DIGEST_CARDS_MAX, type DigestRunContent, todayIn } from '#shared/digests'
-import { myWorkQuery, type MyWorkPanelConfig } from '#shared/myWork'
-import type { I18nContext } from '#shared/i18n'
+import type { DigestRunContent } from '#shared/digests'
+import type { DigestRow } from '../../utils/digests'
 import { actorLabel, describeNotification } from '../../../app/utils/activityText'
-import { filterPanelCards, myWorkDueDate } from '../../../app/utils/myWork'
-import { formatDate } from '../../../app/utils/format'
-
-type DigestRow = {
-  digest_id: string
-  user_id: string
-  email: string
-  name: string
-  locale: string | null
-  digest_name: string
-  time_zone: string
-  send_email: boolean
-  include_notifications: boolean
-  include_due: boolean
-  cards: MyWorkPanelConfig | null
-  items: NonNullable<DigestRunContent['items']>
-  due: { boardId: string, boardName: string, cardId: string, cardTitle: string, dueDate: string }[]
-}
-
-type RunCard = NonNullable<DigestRunContent['cards']>[number]
-
-/** One line under a listed card: column, due date, priority. */
-function cardDetail(c: RunCard, i18n: I18nContext): string {
-  return [
-    c.columnTitle,
-    c.dueDate ? i18n.t('mail.digest.due', { date: formatDate(c.dueDate, i18n.locale) }) : null,
-    c.priority ? i18n.t(`priority.${c.priority}`) : null,
-  ].filter(Boolean).join(' · ')
-}
-
-/**
- * The card list of a digest: its My work query run as the user under RLS
- * (loadMyWork), then the due buckets and done cards in the digest's time zone.
- */
-async function digestCards(r: DigestRow): Promise<RunCard[] | null> {
-  if (!r.cards) return null
-  const config = r.cards
-  const q = myWorkQuerySchema.parse(myWorkQuery(config))
-  const { cards } = await asUserInBackground(r.user_id, tx => loadMyWork(tx, r.user_id, q))
-  return filterPanelCards(cards, config, todayIn(r.time_zone)).slice(0, DIGEST_CARDS_MAX).map((c: MyWorkCard) => ({
-    boardId: c.boardId, boardName: c.boardName, cardId: c.id, cardTitle: c.title,
-    columnTitle: c.columnTitle, dueDate: myWorkDueDate(c), priority: c.priority,
-  }))
-}
 
 /**
  * Digests (user_digests), checked every 15 minutes (nuxt.config.ts).
@@ -69,11 +23,7 @@ export default defineTask({
       let content: DigestRunContent | null = null
       let emailed = false
       try {
-        content = {
-          items: r.include_notifications ? r.items : null,
-          due: r.include_due ? r.due : null,
-          cards: await digestCards(r),
-        }
+        content = await digestRunContent(r)
         const items = content.items ?? []
         const due = content.due ?? []
         const cards = content.cards ?? []
@@ -83,7 +33,7 @@ export default defineTask({
             digestName: r.digest_name,
             items: items.map(i => ({ ...i, text: `${actorLabel(i.actorName, i, i18n)} ${describeNotification(i, i18n, r.user_id)}` })),
             due,
-            cards: cards.map(c => ({ ...c, detail: cardDetail(c, i18n) })),
+            cards: cards.map(c => ({ ...c, detail: digestCardDetail(c, i18n) })),
           })
           emailed = true
           sent++

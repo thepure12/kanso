@@ -2542,7 +2542,7 @@
   },
   "digests": {
     "title": "Zusammenfassungen",
-    "description": "Was deine Zusammenfassungen beim letzten Lauf enthielten. Sie werden zu ihren Zeiten aktualisiert.",
+    "description": "Was deine Zusammenfassungen beim letzten Lauf enthielten. Sie werden zu ihren Zeiten aktualisiert oder sofort mit „Jetzt aktualisieren“ (nur hier angezeigt, nie per E-Mail).",
     "manage": "Zusammenfassungen verwalten",
     "loadFailed": "Die Zusammenfassung konnte nicht geladen werden",
     "empty": "Noch keine Zusammenfassungen",
@@ -2558,7 +2558,10 @@
     "noRunYet": "Noch nicht gelaufen",
     "firstUpdate": "Erste Aktualisierung: {when}",
     "nothing": "Nichts zu berichten",
-    "nothingDescription": "Dieser Lauf hatte keine Benachrichtigungen oder Karten."
+    "nothingDescription": "Dieser Lauf hatte keine Benachrichtigungen oder Karten.",
+    "updateNow": "Jetzt aktualisieren",
+    "updated": "Zusammenfassung aktualisiert",
+    "updateFailed": "Die Zusammenfassung konnte nicht aktualisiert werden"
   },
   "boardSettings": {
     "title": "Board-Einstellungen",

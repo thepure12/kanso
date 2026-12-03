@@ -170,6 +170,25 @@ describe('app.claim_user_digests', () => {
     await owner`delete from user_digests where id = ${id}`
   })
 
+  it('app.my_digest_now builds the caller\'s own digest without moving its schedule', async () => {
+    const id = await addDigest(reader)
+    const before = (await owner`select next_run_at, last_sent_at from user_digests where id = ${id}`)[0]!
+    const [row] = await as(reader.id, sql => sql`select * from app.my_digest_now(${id})`)
+    expect(row).toMatchObject({ digest_id: id, user_id: reader.id, locale: 'de', cards: null })
+    expect(row!.items.map((i: { cardId: string }) => i.cardId)).toContain(cardId)
+    expect(row!.due).toEqual([expect.objectContaining({ cardId })])
+    // Twice gives the same: nothing moved, so the scheduled run still brings them.
+    expect((await as(reader.id, sql => sql`select * from app.my_digest_now(${id})`))[0]!.items).toEqual(row!.items)
+    expect((await owner`select next_run_at, last_sent_at from user_digests where id = ${id}`)[0]).toEqual(before)
+    await makeDue(id)
+    expect((await claim(reader))[0]!.items).toEqual(row!.items)
+    // Only one's own.
+    await rejectsWith(as(boardOwner.id, sql => sql`select * from app.my_digest_now(${id})`), 'P0002')
+    await rejectsWith(as(reader.id, sql => sql`select * from app.my_digest_now(${randomUUID()})`), 'P0002')
+    await rejectsWith(as(reader.id, sql => sql`select * from app.digest_sections(${reader.id}, null, true, true, true)`), '42501')
+    await owner`delete from user_digests where id = ${id}`
+  })
+
   it('skips digests that are off and users without a verified email', async () => {
     const off = await addDigest(reader, { active: false })
     await owner`update user_digests set next_run_at = now() - interval '1 minute' where id = ${off}`

@@ -2542,7 +2542,7 @@
   },
   "digests": {
     "title": "Digests",
-    "description": "What your digests held at their last run. They update at their scheduled times.",
+    "description": "What your digests held at their last run. They update at their scheduled times, or now with Update now (shown here only, never mailed).",
     "manage": "Manage digests",
     "loadFailed": "Could not load the digest",
     "empty": "No digests yet",
@@ -2558,7 +2558,10 @@
     "noRunYet": "Not run yet",
     "firstUpdate": "First update: {when}",
     "nothing": "Nothing to report",
-    "nothingDescription": "This run had no notifications or cards to show."
+    "nothingDescription": "This run had no notifications or cards to show.",
+    "updateNow": "Update now",
+    "updated": "Digest updated",
+    "updateFailed": "Could not update the digest"
   },
   "boardSettings": {
     "title": "Board settings",

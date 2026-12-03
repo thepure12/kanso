@@ -1873,6 +1873,16 @@ describe('account', () => {
     expect((await user.req<DigestRun>(`/api/account/digests/${id}/runs/${first}`)).data).toMatchObject({ id: first, digestId: id, emailed: false })
     expect((await user.req(`/api/account/digests/${id}/runs/nope`)).status).toBe(400)
 
+    // Update now: a new latest run, never mailed, schedule untouched.
+    const next = (await user.req<Digest[]>('/api/account/digests')).data.find(d => d.id === id)!.nextRunAt
+    const fresh = await user.req<DigestRun>(`/api/account/digests/${id}/runs`, { method: 'POST' })
+    expect(fresh.status).toBe(200)
+    expect(fresh.data).toMatchObject({ digestId: id, emailed: false, content: { items: [], due: null, cards: null } })
+    expect((await user.req<DigestRun>(`/api/account/digests/${id}/runs/latest`)).data.id).toBe(fresh.data.id)
+    expect((await user.req<DigestRunSummary[]>(`/api/account/digests/${id}/runs`)).data).toHaveLength(3)
+    expect((await user.req<Digest[]>('/api/account/digests')).data.find(d => d.id === id)!.nextRunAt).toBe(next)
+    expect((await other.req(`/api/account/digests/${id}/runs`, { method: 'POST' })).status).toBe(404)
+
     // Personal.
     expect((await other.req(`/api/account/digests/${id}/runs`)).status).toBe(404)
     expect((await other.req(`/api/account/digests/${id}/runs/latest`)).status).toBe(404)

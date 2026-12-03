@@ -1,5 +1,10 @@
 import { and, asc, desc, eq } from 'drizzle-orm'
-import type { Digest, DigestRun, DigestRunSummary } from '#shared/digests'
+import type { MyWorkCard } from '#shared/types/myWork'
+import { DIGEST_CARDS_MAX, type Digest, type DigestRun, type DigestRunContent, type DigestRunSummary, todayIn } from '#shared/digests'
+import { myWorkQuery, type MyWorkPanelConfig } from '#shared/myWork'
+import type { I18nContext } from '#shared/i18n'
+import { filterPanelCards, myWorkDueDate } from '../../app/utils/myWork'
+import { formatDate } from '../../app/utils/format'
 
 /** The caller's email digests by name (RLS: own rows only). */
 export async function loadDigests(tx: Tx, id?: string): Promise<Digest[]> {
@@ -31,4 +36,56 @@ export async function loadDigestRun(tx: Tx, digestId: string, runId?: string): P
     .orderBy(desc(r.createdAt), desc(r.id))
     .limit(1)
   return row ? { ...row, createdAt: row.createdAt.toISOString() } : null
+}
+
+/** A row of app.claim_user_digests or app.my_digest_now. */
+export type DigestRow = {
+  digest_id: string
+  user_id: string
+  email: string
+  name: string
+  locale: string | null
+  digest_name: string
+  time_zone: string
+  send_email: boolean
+  include_notifications: boolean
+  include_due: boolean
+  cards: MyWorkPanelConfig | null
+  items: NonNullable<DigestRunContent['items']>
+  due: { boardId: string, boardName: string, cardId: string, cardTitle: string, dueDate: string }[]
+}
+
+type RunCard = NonNullable<DigestRunContent['cards']>[number]
+
+/** One line under a listed card: column, due date, priority. */
+export function digestCardDetail(c: RunCard, i18n: I18nContext): string {
+  return [
+    c.columnTitle,
+    c.dueDate ? i18n.t('mail.digest.due', { date: formatDate(c.dueDate, i18n.locale) }) : null,
+    c.priority ? i18n.t(`priority.${c.priority}`) : null,
+  ].filter(Boolean).join(' · ')
+}
+
+/**
+ * The card list of a digest: its My work query run as the user under RLS
+ * (loadMyWork), then the due buckets and done cards in the digest's time zone.
+ */
+async function digestCards(r: DigestRow): Promise<RunCard[] | null> {
+  if (!r.cards) return null
+  const config = r.cards
+  const q = myWorkQuerySchema.parse(myWorkQuery(config))
+  const { cards } = await asUserInBackground(r.user_id, tx => loadMyWork(tx, r.user_id, q))
+  return filterPanelCards(cards, config, todayIn(r.time_zone)).slice(0, DIGEST_CARDS_MAX).map((c: MyWorkCard) => ({
+    boardId: c.boardId, boardName: c.boardName, cardId: c.id, cardTitle: c.title,
+    columnTitle: c.columnTitle, dueDate: myWorkDueDate(c), priority: c.priority,
+  }))
+}
+
+/** What one run of a digest holds; a section is null when not asked for. */
+export async function digestRunContent(r: DigestRow): Promise<DigestRunContent> {
+  return {
+    items: r.include_notifications ? r.items : null,
+    due: r.include_due ? r.due : null,
+    cards: await digestCards(r),
+  }
 }

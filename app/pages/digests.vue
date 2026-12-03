@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { Digest, DigestRun, DigestRunSummary } from '#shared/digests'
 
-// The user's digests in the app: what each held at its latest scheduled run
-// (it changes only at the digest's times), plus the earlier kept runs.
+// The user's digests in the app: what each held at its latest run (at the
+// digest's times, or by hand with "Update now"), plus the earlier kept runs.
 // ?digest=<id> picks the digest, ?run=<id> an earlier run.
 const { t, locale } = useI18n()
 const i18n = useI18nContext()
@@ -26,13 +26,41 @@ const runId = computed({
   set: (id: string) => { router.replace({ query: { ...route.query, run: id === 'latest' ? undefined : id } }) },
 })
 
-const { data: runs } = await useFetch<DigestRunSummary[]>(() => `/api/account/digests/${digestId.value}/runs`, {
+const { data: runs, refresh: refreshRuns } = await useFetch<DigestRunSummary[]>(() => `/api/account/digests/${digestId.value}/runs`, {
   immediate: !!digestId.value, watch: [digestId], default: () => [],
 })
-const { data: run, status: runStatus, error: runError } = await useFetch<DigestRun>(() => `/api/account/digests/${digestId.value}/runs/${runId.value}`, {
+const { data: run, status: runStatus, error: runError, refresh: refreshRun } = await useFetch<DigestRun>(() => `/api/account/digests/${digestId.value}/runs/${runId.value}`, {
   immediate: !!digestId.value, watch: [digestId, runId],
 })
 const noRunYet = computed(() => runError.value?.statusCode === 404 && runId.value === 'latest')
+
+// "Update now": a run built at once (POST .../runs), shown in the app only;
+// the schedule and the next mail stay as they were.
+const showError = useApiError()
+const toast = useToast()
+const updating = ref(false)
+async function updateNow() {
+  const id = digestId.value
+  if (!id || updating.value) return
+  updating.value = true
+  try {
+    await $fetch<DigestRun>(`/api/account/digests/${id}/runs`, { method: 'POST' })
+    if (digestId.value !== id) return
+    // Changing the run refetches it through the watch; else refetch by hand.
+    if (runId.value === 'latest') await Promise.all([refreshRun(), refreshRuns()])
+    else {
+      runId.value = 'latest'
+      await refreshRuns()
+    }
+    toast.add({ title: t('digests.updated'), color: 'success', icon: 'i-lucide-check' })
+  }
+  catch (err) {
+    showError(err, t('digests.updateFailed'))
+  }
+  finally {
+    updating.value = false
+  }
+}
 
 const localZone = ref<string>()
 const today = ref(isoDate())
@@ -71,6 +99,10 @@ const runItems = computed(() => (runs.value ?? []).map((r, i) => ({
       <div class="flex flex-wrap items-center gap-2">
         <USelect v-model="digestId" :items="digestItems" size="sm" class="w-56" :aria-label="t('digests.digest')" />
         <USelect v-if="runItems.length > 1" v-model="runId" :items="runItems" size="sm" class="w-64" :aria-label="t('digests.run')" />
+        <UButton
+          icon="i-lucide-refresh-cw" color="neutral" variant="outline" size="sm" class="ms-auto"
+          :label="t('digests.updateNow')" :loading="updating" @click="updateNow"
+        />
       </div>
 
       <div class="space-y-1 text-sm text-muted">
