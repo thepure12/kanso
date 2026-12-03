@@ -192,3 +192,78 @@ describe('board level', () => {
     await setLevel(bob, null)
   })
 })
+
+// 0165_board_notification_prefs_rls.sql: per-board overrides of the account's
+// prefs and of notify_watching.
+describe('board overrides', () => {
+  const setBoard = (u: User, prefs: object, watching: boolean | null = null, level: 'direct' | 'none' | null = null) =>
+    as(u.id, sql => sql`insert into board_notification_settings (user_id, board_id, level, prefs, notify_watching)
+      values (${u.id}, ${boardId}, ${level}, ${sql.json(prefs as postgres.JSONValue)}, ${watching})
+      on conflict (user_id, board_id) do update set level = excluded.level, prefs = excluded.prefs, notify_watching = excluded.notify_watching`)
+
+  it('prefs are checked for shape; level may be null', async () => {
+    await rejectsWith(setBoard(bob, { nope: { inbox: false } }), '23514')
+    await rejectsWith(setBoard(bob, { moved: { push: 'no' } }), '23514')
+    await setBoard(bob, { moved: { inbox: false } })
+    expect(await as(bob.id, sql => sql`select level, prefs, notify_watching from board_notification_settings where board_id = ${boardId}`))
+      .toEqual([{ level: null, prefs: { moved: { inbox: false } }, notify_watching: null }])
+    await setLevel(bob, null)
+  })
+
+  it('board cells override the account both ways; other cells follow the account', async () => {
+    await setPrefs(bob, { commented: { inbox: false } })
+    await setBoard(bob, { commented: { inbox: true }, moved: { inbox: false } })
+    const id = await newCard(bob)
+    await comment(ann, id)
+    await move(ann, id)
+    await as(ann.id, sql => sql`update cards set due_date = current_date + 3 where id = ${id}`)
+    expect(await inbox(bob, id)).toEqual(['assigned', 'commented', 'due'])
+    await setLevel(bob, null)
+    await setPrefs(bob, {})
+  })
+
+  it('the board level still filters before the table', async () => {
+    await setBoard(bob, { moved: { inbox: true } }, null, 'direct')
+    const id = await newCard(bob)
+    await move(ann, id)
+    expect(await inbox(bob, id)).toEqual(['assigned'])
+    await setLevel(bob, null)
+  })
+
+  it('push and email follow the merged prefs', async () => {
+    const [{ id: sid }] = await auth`insert into user_sessions (user_id, user_agent, ip) values (${cid.id}, 'test', '10.0.0.1') returning id` as any
+    await as(cid.id, sql => sql`select app.save_push_subscription(${sid}::uuid, ${`https://push.example.test/${randomUUID()}`},
+      ${randomBytes(65).toString('base64url')}, ${randomBytes(16).toString('base64url')}, 'test')`)
+    await auth`update users set digest_enabled = true, email_verified_at = now(), digest_sent_at = null where id = ${cid.id}`
+    await setPrefs(cid, { assigned: { push: false } })
+    await setBoard(cid, { assigned: { push: true, email: false }, moved: { push: false } })
+    const id = await newCard(cid)
+    await move(ann, id)
+    expect(await inbox(cid, id)).toEqual(['assigned', 'moved'])
+    const queued = await owner_`select a.kind from push_messages m join notifications n on n.id = m.notification_id
+      join card_activity a on a.id = n.activity_id where n.card_id = ${id} order by a.created_at`
+    expect(queued.map(x => x.kind)).toEqual(['assigned'])
+    const [row] = await auth`select * from app.claim_digests() where user_id = ${cid.id}`
+    expect(row!.items.filter((i: { cardId: string }) => i.cardId === id).map((i: { kind: string }) => i.kind)).toEqual(['moved'])
+    await owner_`delete from push_messages m using notifications n where n.id = m.notification_id and n.user_id = ${cid.id}`
+    await auth`update user_sessions set revoked_at = now() where id = ${sid}`
+    await auth`update users set digest_enabled = false where id = ${cid.id}`
+    await setLevel(cid, null)
+    await setPrefs(cid, {})
+  })
+
+  it('notify_watching: the board value wins over the account', async () => {
+    // Ann watches what she creates.
+    await setPrefs(ann, {}, false)
+    await setBoard(ann, {}, true)
+    const a = await newCard(bob)
+    await move(bob, a)
+    expect(await inbox(ann, a)).toEqual(['moved'])
+    await setPrefs(ann, {}, true)
+    await setBoard(ann, {}, false)
+    const b = await newCard(bob)
+    await move(bob, b)
+    expect(await inbox(ann, b)).toEqual([])
+    await setLevel(ann, null)
+  })
+})

@@ -1,9 +1,15 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { BoardNotificationLevel } from '#shared/notificationSettings'
+import { hasOverrides, type BoardNotificationLevel, type NotificationPrefs } from '#shared/notificationSettings'
 
-// The current user's notification level for this board (personal, any role).
-const props = defineProps<{ board: { id: string, notificationLevel: BoardNotificationLevel } }>()
+// The current user's notification level for this board (personal, any role),
+// and "Customize" for the per-board event × channel table.
+const props = defineProps<{
+  board: { id: string, notificationLevel: BoardNotificationLevel, notificationPrefs: NotificationPrefs, notifyWatching: boolean | null }
+}>()
+
+const customizeOpen = ref(false)
+const customized = computed(() => hasOverrides(props.board.notificationPrefs) || props.board.notifyWatching !== null)
 
 const { t } = useI18n()
 const showError = useApiError()
@@ -43,9 +49,15 @@ const items = computed<DropdownMenuItem[][]>(() => [
     checked: props.board.notificationLevel === level,
     onSelect: () => setLevel(level),
   })),
+  [{
+    label: t('board.notifySettings.customize'),
+    description: customized.value ? t('board.notifySettings.customized') : undefined,
+    icon: 'i-lucide-sliders-horizontal',
+    onSelect: () => { customizeOpen.value = true },
+  }],
 ])
 
-const tooltip = computed(() => `${t('board.notifications')}: ${t(labels[props.board.notificationLevel][0])}`)
+const tooltip = computed(() => `${t('board.notifications')}: ${t(labels[props.board.notificationLevel][0])}${customized.value ? ` (${t('board.notifySettings.customized')})` : ''}`)
 </script>
 
 <template>
@@ -55,9 +67,10 @@ const tooltip = computed(() => `${t('board.notifications')}: ${t(labels[props.bo
         color="neutral"
         variant="ghost"
         :icon="icons[board.notificationLevel]"
-        :class="board.notificationLevel === 'all' ? 'text-dimmed' : 'text-highlighted'"
+        :class="board.notificationLevel === 'all' && !customized ? 'text-dimmed' : 'text-highlighted'"
         :aria-label="tooltip"
       />
     </UTooltip>
   </UDropdownMenu>
+  <LazyBoardNotificationSettingsModal v-if="customizeOpen" v-model:open="customizeOpen" :board="board" />
 </template>

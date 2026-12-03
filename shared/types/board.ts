@@ -1,7 +1,7 @@
 import type { BoardAccent } from '../boardAccents'
 import type { BoardBackground } from '../boardBackgrounds'
 import type { ColumnOutline } from '../columnOutline'
-import type { BoardNotificationLevel } from '../notificationSettings'
+import type { BoardNotificationLevel, NotificationPrefs } from '../notificationSettings'
 import type { SavedViewConfig } from '../savedViews'
 import type { BoardBot } from './bots'
 import type { BoardButton, ButtonAlign } from '../buttons'
@@ -630,6 +630,10 @@ export interface BoardDetail {
   starred: boolean
   /** The current user's notifications from this board: all, direct (mentions and being assigned) or none. */
   notificationLevel: BoardNotificationLevel
+  /** The current user's per event and channel overrides of their account settings on this board (missing = account). */
+  notificationPrefs: NotificationPrefs
+  /** The current user's "notify about cards I only watch" on this board; null = account setting. */
+  notifyWatching: boolean | null
   /** The connected Matrix room, if any. */
   matrix: BoardMatrixRoom | null
   team: { id: string, name: string } | null
@@ -716,4 +720,11 @@ export interface Invite {
   email: string
   role: BoardRole
   createdAt: string
+}
+
+/** The current user's notification settings for one board (PUT /api/boards/:id/notifications). */
+export interface BoardNotificationSettings {
+  level: BoardNotificationLevel
+  prefs: NotificationPrefs
+  notifyWatching: boolean | null
 }

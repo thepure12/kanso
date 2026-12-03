@@ -47,7 +47,7 @@ export const boardFieldKind = pgEnum('board_field_kind', ['text', 'number', 'dat
 
 export const recurrenceRule = pgEnum('recurrence_rule', ['daily', 'weekly', 'monthly'])
 
-// 'all' is the absence of a board_notification_settings row.
+// 'all' is a null level (or no board_notification_settings row).
 export const boardNotificationLevel = pgEnum('board_notification_level', ['direct', 'none'])
 
 export const boardAutomationKind = pgEnum('board_automation_kind', ['archive_done', 'tag_stale', 'notify_stale', 'raise_priority', 'move_card'])
@@ -270,11 +270,17 @@ export const myWorkPanels = pgTable('my_work_panels', {
   check('my_work_panels_config_shape', sql`jsonb_typeof(${t.config}) = 'object' and pg_column_size(${t.config}) < 16384`),
 ])
 
-// Per-user notification level for a board; no row = all. Personal like stars.
+// Per-user notification settings for a board; no row = all, following the
+// account. Personal like stars. level null = all; prefs override
+// users.notification_prefs per event and channel (missing = follow the
+// account; shape checked by app.notification_prefs_valid,
+// 0165_board_notification_prefs_rls.sql); notify_watching null = follow the account.
 export const boardNotificationSettings = pgTable('board_notification_settings', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   boardId: uuid('board_id').notNull().references(() => boards.id, { onDelete: 'cascade' }),
-  level: boardNotificationLevel('level').notNull(),
+  level: boardNotificationLevel('level'),
+  prefs: jsonb('prefs').$type<NotificationPrefs>().notNull().default({}),
+  notifyWatching: boolean('notify_watching'),
   createdAt: createdAt(),
 }, t => [primaryKey({ columns: [t.userId, t.boardId] }), index('board_notification_settings_board_idx').on(t.boardId)])
 

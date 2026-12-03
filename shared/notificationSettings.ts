@@ -10,8 +10,12 @@
 // users.notify_watching: false = cards one only watches stay quiet (assigned
 // cards and mentions still notify).
 //
-// board_notification_settings.level per user and board: all (no row),
-// direct (only mentions and being assigned) or none.
+// board_notification_settings per user and board (no row = all, following
+// the account): level all (null), direct (only mentions and being assigned)
+// or none, filtering first; prefs override the account's prefs per event and
+// channel on that board (a missing cell follows the account; merged by
+// mergeNotificationPrefs, mirrored by app.merge_notification_prefs);
+// notify_watching null = follow the account.
 import { z } from 'zod'
 
 export const notificationEvents = ['assigned', 'mentioned', 'commented', 'moved', 'due', 'archived', 'stale', 'reminder'] as const
@@ -59,4 +63,32 @@ export function withChannel(prefs: NotificationPrefs, event: NotificationEvent, 
   if (Object.keys(entry).length) next[event] = entry
   else delete next[event]
   return next
+}
+
+/** Account prefs with a board's overrides laid over them, cell by cell. */
+export function mergeNotificationPrefs(account: NotificationPrefs, board: NotificationPrefs | null | undefined): NotificationPrefs {
+  const merged: NotificationPrefs = { ...account }
+  for (const e of notificationEvents) {
+    if (board?.[e]) merged[e] = { ...account[e], ...board[e] }
+  }
+  return merged
+}
+
+/**
+ * Board overrides with one cell set to `on`, or back to following the account
+ * when `on` is null or what the account has there anyway.
+ */
+export function withOverride(board: NotificationPrefs, account: NotificationPrefs, event: NotificationEvent, channel: NotificationChannel, on: boolean | null): NotificationPrefs {
+  const next: NotificationPrefs = { ...board }
+  const entry = { ...next[event] }
+  if (on === null || (account[event]?.[channel] ?? true) === on) delete entry[channel]
+  else entry[channel] = on
+  if (Object.keys(entry).length) next[event] = entry
+  else delete next[event]
+  return next
+}
+
+/** Whether a board overrides any cell. */
+export function hasOverrides(board: NotificationPrefs | null | undefined): boolean {
+  return !!board && notificationEvents.some(e => Object.keys(board[e] ?? {}).length > 0)
 }

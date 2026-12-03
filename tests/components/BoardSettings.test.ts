@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import BoardSettings from '~/components/BoardSettings.vue'
 import type { BoardSettingsSection } from '~/utils/boardSettings'
 
-const board = { id: 'b1', name: 'Roadmap', notificationLevel: 'all' as const, team: null }
+const board = { id: 'b1', name: 'Roadmap', notificationLevel: 'all' as const, notificationPrefs: {}, notifyWatching: null, team: null }
 
 function sections(open = vi.fn(), toggle = vi.fn()): BoardSettingsSection[] {
   return [

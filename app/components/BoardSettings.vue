@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BoardNotificationLevel } from '#shared/notificationSettings'
+import { hasOverrides, type BoardNotificationLevel, type NotificationPrefs } from '#shared/notificationSettings'
 import type { BoardSettingsSection } from '~/utils/boardSettings'
 
 // Board settings page (the board page with ?settings): every board setting in labelled
@@ -7,7 +7,7 @@ import type { BoardSettingsSection } from '~/utils/boardSettings'
 // same items. General (name, notifications) is edited here; the other items open the
 // dialogs the board page already has, so both ways share one code path.
 const props = defineProps<{
-  board: { id: string, name: string, notificationLevel: BoardNotificationLevel, team: { id: string, name: string } | null }
+  board: { id: string, name: string, notificationLevel: BoardNotificationLevel, notificationPrefs: NotificationPrefs, notifyWatching: boolean | null, team: { id: string, name: string } | null }
   sections: BoardSettingsSection[]
   /** Owners of an unarchived board rename it here. */
   canRename: boolean
@@ -16,6 +16,9 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
+
+const notifySettingsOpen = ref(false)
+const notifyCustomized = computed(() => hasOverrides(props.board.notificationPrefs) || props.board.notifyWatching !== null)
 
 const name = ref(props.board.name)
 watch(() => props.board.name, (v) => { name.value = v })
@@ -93,6 +96,21 @@ function jump(key: string) {
                 </div>
               </div>
               <BoardNotificationMenu :board="board" />
+            </div>
+            <div class="px-4 py-3 flex items-center gap-3">
+              <UIcon name="i-lucide-sliders-horizontal" class="size-5 text-muted shrink-0" />
+              <div class="flex-1 min-w-0">
+                <div class="font-medium">
+                  {{ t('board.notifySettings.title') }}
+                </div>
+                <div class="text-sm text-muted">
+                  {{ t(notifyCustomized ? 'board.notifySettings.rowCustomized' : 'board.notifySettings.rowDefault') }}
+                </div>
+              </div>
+              <UButton color="neutral" variant="outline" @click="notifySettingsOpen = true">
+                {{ t('board.notifySettings.customize') }}
+              </UButton>
+              <LazyBoardNotificationSettingsModal v-if="notifySettingsOpen" v-model:open="notifySettingsOpen" :board="board" />
             </div>
           </div>
         </section>

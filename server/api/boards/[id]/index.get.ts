@@ -1,5 +1,6 @@
 import { and, asc, eq, sql } from 'drizzle-orm'
 import type { BoardDetail, Member } from '#shared/types/board'
+import type { NotificationPrefs } from '#shared/notificationSettings'
 
 export default defineUserHandler(async (event, tx): Promise<BoardDetail> => {
   const { id } = await paramsValidated(event, uuidParam)
@@ -8,7 +9,7 @@ export default defineUserHandler(async (event, tx): Promise<BoardDetail> => {
   const [board] = await tx.select({
     id: boards.id, name: boards.name, teamId: boards.teamId, teamName: teams.name, archivedAt: boards.archivedAt, background: boards.background, accent: boards.accent, columnOutline: boards.columnOutline, buttonAlign: boards.buttonAlign,
     starred: sql<boolean>`exists(select 1 from board_stars s where s.board_id = ${boards.id} and s.user_id = app.current_user_id())`,
-    notificationLevel: sql<'direct' | 'none' | null>`(select n.level from board_notification_settings n where n.board_id = ${boards.id} and n.user_id = app.current_user_id())`,
+    notification: sql<{ level: 'direct' | 'none' | null, prefs: NotificationPrefs, notifyWatching: boolean | null } | null>`(select json_build_object('level', n.level, 'prefs', n.prefs, 'notifyWatching', n.notify_watching) from board_notification_settings n where n.board_id = ${boards.id} and n.user_id = app.current_user_id())`,
   })
     .from(boards).leftJoin(teams, eq(teams.id, boards.teamId)).where(eq(boards.id, id))
   if (!board) notFound('Board not found')
@@ -63,7 +64,9 @@ export default defineUserHandler(async (event, tx): Promise<BoardDetail> => {
     role: me!.role,
     archivedAt: board.archivedAt?.toISOString() ?? null,
     starred: board.starred,
-    notificationLevel: board.notificationLevel ?? 'all',
+    notificationLevel: board.notification?.level ?? 'all',
+    notificationPrefs: board.notification?.prefs ?? {},
+    notifyWatching: board.notification?.notifyWatching ?? null,
     matrix,
     background: board.background ?? null,
     accent: board.accent ?? null,

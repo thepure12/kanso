@@ -334,7 +334,7 @@
       },
       "watching": "Cards I watch",
       "watchingDescription": "Notify me about cards I watch but am not assigned to. Assignments and mentions always notify.",
-      "boardLevels": "Boards can be set to fewer notifications from the bell menu on each board."
+      "boardLevels": "Each board's bell menu can lower notifications from that board or change this table for it (Customize)."
     },
     "delete": {
       "title": "Delete account",
@@ -806,7 +806,26 @@
     "notifyDirectDescription": "Only when someone mentions you or assigns you",
     "notifyNone": "Nothing",
     "notifyNoneDescription": "No notifications from this board",
-    "notifyFailed": "Could not change notifications"
+    "notifyFailed": "Could not change notifications",
+    "notifySettings": {
+      "customize": "Customize…",
+      "customized": "Customized for this board",
+      "title": "Notifications on this board",
+      "description": "Change where events of this board reach you. Each cell follows your account settings until you change it here.",
+      "legend": "Ringed boxes differ from your account settings; the arrow puts one back.",
+      "resetCell": "Use account setting",
+      "resetAll": "Use account settings",
+      "accountLink": "Account settings",
+      "loadFailed": "Could not load your notification settings",
+      "levelDirect": "This board is set to mentions and assignments, so other events send nothing whatever this table says.",
+      "levelNone": "This board is set to nothing, so it sends no notifications whatever this table says.",
+      "watchingAccountOn": "As in account settings (on)",
+      "watchingAccountOff": "As in account settings (off)",
+      "watchingOn": "On for this board",
+      "watchingOff": "Off for this board",
+      "rowDefault": "Events and channels as in your account settings",
+      "rowCustomized": "Some events or channels differ from your account settings"
+    }
   },
   "archive": {
     "title": "Archived cards",

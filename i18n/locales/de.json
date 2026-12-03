@@ -334,7 +334,7 @@
       },
       "watching": "Karten, die ich beobachte",
       "watchingDescription": "Benachrichtige mich über Karten, die ich beobachte, aber die mir nicht zugewiesen sind. Zuweisungen und Erwähnungen benachrichtigen immer.",
-      "boardLevels": "Für einzelne Boards kannst du im Glockenmenü des Boards weniger Benachrichtigungen einstellen."
+      "boardLevels": "Im Glockenmenü jedes Boards kannst du weniger Benachrichtigungen von diesem Board einstellen oder diese Tabelle dafür ändern (Anpassen)."
     },
     "delete": {
       "title": "Konto löschen",
@@ -806,7 +806,26 @@
     "notifyDirectDescription": "Nur wenn dich jemand erwähnt oder dir etwas zuweist",
     "notifyNone": "Nichts",
     "notifyNoneDescription": "Keine Benachrichtigungen von diesem Board",
-    "notifyFailed": "Benachrichtigungen konnten nicht geändert werden"
+    "notifyFailed": "Benachrichtigungen konnten nicht geändert werden",
+    "notifySettings": {
+      "customize": "Anpassen…",
+      "customized": "Für dieses Board angepasst",
+      "title": "Benachrichtigungen auf diesem Board",
+      "description": "Lege fest, wo Ereignisse dieses Boards dich erreichen. Jedes Feld folgt deinen Kontoeinstellungen, bis du es hier änderst.",
+      "legend": "Umrandete Felder weichen von deinen Kontoeinstellungen ab; der Pfeil setzt eines zurück.",
+      "resetCell": "Kontoeinstellung verwenden",
+      "resetAll": "Kontoeinstellungen verwenden",
+      "accountLink": "Kontoeinstellungen",
+      "loadFailed": "Deine Benachrichtigungseinstellungen konnten nicht geladen werden",
+      "levelDirect": "Dieses Board steht auf Erwähnungen und Zuweisungen, andere Ereignisse senden also nichts, egal was diese Tabelle sagt.",
+      "levelNone": "Dieses Board steht auf Nichts und sendet keine Benachrichtigungen, egal was diese Tabelle sagt.",
+      "watchingAccountOn": "Wie in den Kontoeinstellungen (an)",
+      "watchingAccountOff": "Wie in den Kontoeinstellungen (aus)",
+      "watchingOn": "Für dieses Board an",
+      "watchingOff": "Für dieses Board aus",
+      "rowDefault": "Ereignisse und Kanäle wie in deinen Kontoeinstellungen",
+      "rowCustomized": "Einige Ereignisse oder Kanäle weichen von deinen Kontoeinstellungen ab"
+    }
   },
   "archive": {
     "title": "Archivierte Karten",

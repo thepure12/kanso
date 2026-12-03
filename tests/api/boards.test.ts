@@ -2079,6 +2079,22 @@ describe('stars, archive, activity and teams', () => {
     expect((await bob.req<BoardDetail>(`/api/boards/${boardId}`)).data.notificationLevel).toBe('all')
   })
 
+  it('keeps per-board notification overrides next to the level', async () => {
+    const url = `/api/boards/${boardId}/notifications`
+    const detail = async () => (await bob.req<BoardDetail>(`/api/boards/${boardId}`)).data
+    expect(await detail()).toMatchObject({ notificationLevel: 'all', notificationPrefs: {}, notifyWatching: null })
+    const put = await bob.req(url, { method: 'PUT', body: { prefs: { moved: { email: false } }, notifyWatching: false } })
+    expect(put.data).toEqual({ level: 'all', prefs: { moved: { email: false } }, notifyWatching: false })
+    // Leaving fields out keeps them.
+    await bob.req(url, { method: 'PUT', body: { level: 'direct' } })
+    expect(await detail()).toMatchObject({ notificationLevel: 'direct', notificationPrefs: { moved: { email: false } }, notifyWatching: false })
+    expect((await alice.req<BoardDetail>(`/api/boards/${boardId}`)).data).toMatchObject({ notificationPrefs: {}, notifyWatching: null })
+    expect((await bob.req(url, { method: 'PUT', body: { prefs: { moved: { sms: false } } } })).status).toBe(400)
+    // Back at the defaults, the row goes.
+    await bob.req(url, { method: 'PUT', body: { level: 'all', prefs: {}, notifyWatching: null } })
+    expect(await detail()).toMatchObject({ notificationLevel: 'all', notificationPrefs: {}, notifyWatching: null })
+  })
+
   it('archives a board read-only; only owners archive and unarchive', async () => {
     const { data: { id } } = await alice.req<{ id: string }>('/api/boards', { method: 'POST', body: { name: 'To archive', template: 'basic' } })
     extraBoards.push(id)
