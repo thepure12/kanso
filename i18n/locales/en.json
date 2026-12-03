@@ -112,6 +112,7 @@
     "search": "Search",
     "install": "Install app",
     "myWork": "My work",
+    "digests": "Digests",
     "lightMode": "Light mode",
     "darkMode": "Dark mode",
     "digests": "Digests"
@@ -297,6 +298,8 @@
       "desktop": "Desktop notifications on this device",
       "toasts": "In-app messages on this device",
       "toastsDescription": "Show new notifications as a message in Kanso.",
+      "headerDigests": "Digests button in the header on this device",
+      "headerDigestsDescription": "Show a Digests button next to My work.",
       "desktopDescription": "Show new notifications as system notifications while Kanso is open in the background. Your browser asks for permission.",
       "desktopBlocked": "Notifications are blocked for this site. Allow them in the browser's site settings, then try again.",
       "desktopUnsupported": "This browser does not support desktop notifications.",

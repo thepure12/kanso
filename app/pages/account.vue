@@ -9,6 +9,7 @@ const { fetch: refreshSession, clear } = useUserSession()
 const showError = useApiError()
 const toast = useToast()
 const { t } = useI18n()
+const headerDigests = useHeaderDigests()
 useHead({ title: () => t('account.title') })
 
 const { data: account, refresh } = await useFetch<Account>('/api/account')
@@ -417,6 +418,12 @@ const providerLabel: Record<string, string> = { discord: 'Discord', github: 'Git
               @click="testPush"
             />
           </div>
+          <USwitch
+            :model-value="headerDigests.shown.value"
+            :label="t('account.notifications.headerDigests')"
+            :description="t('account.notifications.headerDigestsDescription')"
+            @update:model-value="headerDigests.setShown"
+          />
           <USwitch
             :model-value="desktop.toasts.value"
             :label="t('account.notifications.toasts')"

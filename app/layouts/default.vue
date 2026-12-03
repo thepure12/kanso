@@ -23,6 +23,9 @@ onMounted(() => watch(() => me.value?.locale, (saved) => {
 
 // Phones hide the header's colour mode button; the user menu offers it instead.
 const colorMode = useColorMode()
+
+// Per-device switch on /account (Notifications tab).
+const { shown: showDigests } = useHeaderDigests()
 const menu = computed(() => [
   [{ label: user.value?.email, type: 'label' as const }],
   [
@@ -74,6 +77,11 @@ defineShortcuts(computed(() => loggedIn.value
         <UTooltip v-if="loggedIn" :text="t('nav.myWork')" :kbds="['g', 'm']">
           <UButton to="/my-work" color="neutral" variant="ghost" icon="i-lucide-list-checks" :aria-label="t('nav.myWork')">
             <span class="hidden md:inline">{{ t('nav.myWork') }}</span>
+          </UButton>
+        </UTooltip>
+        <UTooltip v-if="loggedIn && showDigests" :text="t('nav.digests')">
+          <UButton to="/digests" color="neutral" variant="ghost" icon="i-lucide-newspaper" :aria-label="t('nav.digests')">
+            <span class="hidden lg:inline">{{ t('nav.digests') }}</span>
           </UButton>
         </UTooltip>
         <UColorModeButton class="hidden sm:inline-flex" />

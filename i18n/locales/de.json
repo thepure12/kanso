@@ -112,6 +112,7 @@
     "search": "Suchen",
     "install": "App installieren",
     "myWork": "Meine Arbeit",
+    "digests": "Zusammenfassungen",
     "lightMode": "Heller Modus",
     "darkMode": "Dunkler Modus",
     "digests": "Zusammenfassungen"
@@ -297,6 +298,8 @@
       "desktop": "Desktop-Benachrichtigungen auf diesem Gerät",
       "toasts": "Meldungen in der App auf diesem Gerät",
       "toastsDescription": "Zeigt neue Benachrichtigungen als Meldung in Kanso.",
+      "headerDigests": "Schaltfläche „Zusammenfassungen“ in der Kopfzeile auf diesem Gerät",
+      "headerDigestsDescription": "Zeigt neben „Meine Arbeit“ eine Schaltfläche für die Zusammenfassungen.",
       "desktopDescription": "Neue Benachrichtigungen als Systembenachrichtigungen anzeigen, während Kanso im Hintergrund geöffnet ist. Dein Browser fragt nach der Erlaubnis.",
       "desktopBlocked": "Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Website-Einstellungen des Browsers und versuche es erneut.",
       "desktopUnsupported": "Dieser Browser unterstützt keine Desktop-Benachrichtigungen.",
