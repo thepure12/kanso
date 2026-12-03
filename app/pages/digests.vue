@@ -79,6 +79,18 @@ async function setShowOnHome(value: boolean) {
   }
 }
 
+// "Manage digests": the list from /account in a slideover, so digests are
+// added, edited, paused and deleted here. It shares the `account-digests`
+// fetch with this page, so its changes show at once. Picking a digest there
+// (eye button) closes it.
+const managing = ref(false)
+const startAdding = ref(false)
+function manage(add = false) {
+  startAdding.value = add
+  managing.value = true
+}
+watch(() => route.query.digest, () => { managing.value = false })
+
 const localZone = ref<string>()
 const today = ref(isoDate())
 onMounted(() => { localZone.value = browserTimeZone() })
@@ -103,13 +115,13 @@ const runItems = computed(() => (runs.value ?? []).map((r, i) => ({
           {{ t('digests.description') }}
         </p>
       </div>
-      <UButton to="/account?tab=notifications" icon="i-lucide-settings" color="neutral" variant="outline" size="sm" :label="t('digests.manage')" />
+      <UButton icon="i-lucide-settings" color="neutral" variant="outline" size="sm" :label="t('digests.manage')" @click="manage()" />
     </div>
 
     <UAlert v-if="digestsError" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="t('digests.loadFailed')" />
     <UEmpty
       v-else-if="!digests.length" icon="i-lucide-newspaper" :title="t('digests.empty')" :description="t('digests.emptyDescription')"
-      :actions="[{ label: t('account.digests.add'), icon: 'i-lucide-plus', to: '/account?tab=notifications' }]"
+      :actions="[{ label: t('account.digests.add'), icon: 'i-lucide-plus', onClick: () => manage(true) }]"
     />
 
     <template v-else-if="digest">
@@ -146,5 +158,16 @@ const runItems = computed(() => (runs.value ?? []).map((r, i) => ({
       <USkeleton v-else-if="!run || runStatus === 'pending'" class="h-32" />
       <DigestRunView v-else :content="run.content" :today="today" />
     </template>
+
+    <USlideover v-model:open="managing" :title="t('digests.manage')">
+      <template #body>
+        <Suspense>
+          <DigestList embedded :start-adding="startAdding" />
+          <template #fallback>
+            <USkeleton class="h-32" />
+          </template>
+        </Suspense>
+      </template>
+    </USlideover>
   </UContainer>
 </template>

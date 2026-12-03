@@ -5,7 +5,9 @@ import type { MyWorkOptions } from '#shared/types/myWork'
 
 // The user's digests on /account (Notifications tab): list, add, edit,
 // switch on/off, delete. `changed` lets the page reload the account (whether
-// email notifications reach a digest).
+// email notifications reach a digest). Also shown on /digests in a slideover
+// (`embedded`: no link to that page; `startAdding` opens the add dialog).
+const props = defineProps<{ embedded?: boolean, startAdding?: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 const { t, locale } = useI18n()
 const i18n = useI18nContext()
@@ -16,7 +18,10 @@ const showError = useApiError()
 const { data, refresh } = await useFetch<Digest[]>('/api/account/digests', { key: 'account-digests', default: () => [] })
 const digests = computed(() => data.value ?? [])
 const localZone = ref<string>()
-onMounted(() => { localZone.value = browserTimeZone() })
+onMounted(() => {
+  localZone.value = browserTimeZone()
+  if (props.startAdding && digests.value.length < DIGESTS_MAX) edit()
+})
 
 function describe(d: Digest) {
   const parts = [describeDigestSchedule(d, i18n, localZone.value)]
@@ -87,12 +92,12 @@ async function remove(digest: Digest) {
   <section class="space-y-4">
     <div class="flex items-start justify-between gap-4">
       <div>
-        <h2 class="text-lg font-medium">
+        <h2 v-if="!embedded" class="text-lg font-medium">
           {{ t('account.digests.title') }}
         </h2>
         <p class="text-sm text-muted">
           {{ t('account.digests.description') }}
-          <ULink to="/digests" class="text-primary">
+          <ULink v-if="!embedded" to="/digests" class="text-primary">
             {{ t('account.digests.viewAll') }}
           </ULink>
         </p>
