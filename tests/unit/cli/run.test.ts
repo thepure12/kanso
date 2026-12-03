@@ -8,7 +8,7 @@ import type { Io } from '../../../cli/src/io'
 import { run } from '../../../cli/src/main'
 
 const token = `kb_${'a'.repeat(43)}`
-const me: Me = { id: 'u1', name: 'Alice', email: 'alice@k.test', isBot: false, isAdmin: false, locale: null }
+const me: Me = { id: 'u1', name: 'Alice', email: 'alice@k.test', isBot: false, isAdmin: false, locale: null, uiStyle: null }
 
 let dir = ''
 beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'kanso-cli-')) })

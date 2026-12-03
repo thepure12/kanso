@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import { isLocale } from '#shared/i18n'
+import { isUiStyle } from '#shared/uiStyle'
 import type { Account } from '#shared/types/account'
 
 /**
@@ -31,6 +32,7 @@ export default defineEventHandler(async (event): Promise<Account> => {
     notificationPrefs: user.notificationPrefs,
     notifyWatching: user.notifyWatching,
     locale: isLocale(user.locale) ? user.locale : null,
+    uiStyle: isUiStyle(user.uiStyle) ? user.uiStyle : null,
     twoFactorEnabled: twoFactor,
     recoveryCodesLeft: twoFactor ? codesLeft : 0,
   }

@@ -245,6 +245,12 @@
     "security": "Sicherheit",
     "dangerZone": "Gefahrenzone",
     "settingFailed": "Die Einstellung konnte nicht gespeichert werden",
+    "look": {
+      "title": "Darstellung",
+      "help": "Flach lässt Karten, Spalten und Schaltflächen schlicht. Mit Tiefe bekommen sie Schatten und wirken erhaben. Wird im Konto gespeichert und gilt so auf jedem Gerät.",
+      "flat": "Flach",
+      "depth": "Tiefe"
+    },
     "profile": {
       "title": "Profil",
       "saved": "Name gespeichert",

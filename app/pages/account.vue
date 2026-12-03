@@ -2,6 +2,7 @@
 import { AvatarCropModal } from '#components'
 import type { Locale } from '#shared/i18n'
 import type { Account } from '#shared/types/account'
+import type { UiStyle } from '#shared/uiStyle'
 
 const route = useRoute()
 const router = useRouter()
@@ -218,6 +219,20 @@ async function setLanguage(value: string) {
   catch (err) { showError(err, t('account.settingFailed')) }
 }
 
+// Look: saved on the account; the layout reads it from /api/me.
+const lookItems = computed(() => [
+  { label: t('account.look.flat'), value: 'flat', icon: 'i-lucide-square' },
+  { label: t('account.look.depth'), value: 'depth', icon: 'i-lucide-layers' },
+])
+async function setLook(value: string) {
+  const uiStyle = value === 'depth' ? 'depth' as UiStyle : null
+  try {
+    await $fetch('/api/account', { method: 'PATCH', body: { uiStyle } })
+    await Promise.all([refresh(), refreshNuxtData('me')])
+  }
+  catch (err) { showError(err, t('account.settingFailed')) }
+}
+
 // Danger zone
 const deleteOpen = ref(false)
 const deleteConfirm = ref('')
@@ -331,6 +346,15 @@ const providerLabel: Record<string, string> = { discord: 'Discord', github: 'Git
           </h2>
           <UFormField :description="t('language.help')">
             <USelect :model-value="account.locale ?? 'auto'" :items="languageItems" class="w-56" :aria-label="t('language.label')" @update:model-value="setLanguage" />
+          </UFormField>
+        </section>
+
+        <section class="space-y-4">
+          <h2 class="text-lg font-medium">
+            {{ t('account.look.title') }}
+          </h2>
+          <UFormField :description="t('account.look.help')">
+            <USelect :model-value="account.uiStyle ?? 'flat'" :items="lookItems" class="w-56" :aria-label="t('account.look.title')" @update:model-value="setLook" />
           </UFormField>
         </section>
 

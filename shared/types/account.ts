@@ -1,5 +1,6 @@
 import type { Locale } from '../i18n'
 import type { NotificationPrefs } from '../notificationSettings'
+import type { UiStyle } from '../uiStyle'
 
 /** GET /api/me (cookie or API token; `kanso whoami`). */
 export interface Me {
@@ -11,6 +12,8 @@ export interface Me {
   isAdmin: boolean
   /** Saved UI language; null = follow the browser. */
   locale: Locale | null
+  /** Look of the app; null = flat (the default). */
+  uiStyle: UiStyle | null
 }
 
 export interface Account {
@@ -29,6 +32,7 @@ export interface Account {
   /** Whether cards the user only watches notify. */
   notifyWatching: boolean
   locale: Locale | null
+  uiStyle: UiStyle | null
   twoFactorEnabled: boolean
   /** Unused two-factor recovery codes. */
   recoveryCodesLeft: number

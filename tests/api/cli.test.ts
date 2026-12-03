@@ -97,7 +97,7 @@ describe('kanso cli against the API', () => {
 
     const who = await cli(['whoami', '--json'])
     expect(who.code).toBe(0)
-    expect(JSON.parse(who.out)).toEqual({ id: alice.id, name: 'Alice', email: alice.email, isBot: false, isAdmin: false, locale: null, url: base, profile: 'default' })
+    expect(JSON.parse(who.out)).toEqual({ id: alice.id, name: 'Alice', email: alice.email, isBot: false, isAdmin: false, locale: null, uiStyle: null, url: base, profile: 'default' })
 
     const text = await cli(['whoami'])
     expect(text.out).toMatch(/^Name: +Alice$/m)

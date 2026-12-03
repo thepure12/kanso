@@ -1800,7 +1800,7 @@ describe('account', () => {
   it('shows and edits the profile', async () => {
     const user = await signUp('Profile')
     const acc = await user.req<Account>('/api/account')
-    expect(acc.data).toEqual({ name: 'Profile', email: user.email, hasPassword: true, providers: [], digestEnabled: false, notificationPrefs: {}, notifyWatching: true, locale: null, twoFactorEnabled: false, recoveryCodesLeft: 0, avatarUrl: null })
+    expect(acc.data).toEqual({ name: 'Profile', email: user.email, hasPassword: true, providers: [], digestEnabled: false, notificationPrefs: {}, notifyWatching: true, locale: null, uiStyle: null, twoFactorEnabled: false, recoveryCodesLeft: 0, avatarUrl: null })
     expect((await user.req('/api/account', { method: 'PATCH', body: { name: 'Renamed' } })).status).toBe(200)
     expect((await user.req<Account>('/api/account')).data).toMatchObject({ name: 'Renamed' })
     expect((await user.req('/api/account', { method: 'PATCH', body: {} })).status).toBe(400)
@@ -1944,6 +1944,17 @@ describe('account', () => {
     expect((await user.req('/api/account', { method: 'PATCH', body: { locale: 'fr' } })).status).toBe(400)
     expect((await user.req('/api/account', { method: 'PATCH', body: { locale: null } })).status).toBe(200)
     expect((await user.req<{ locale: string | null }>('/api/me')).data.locale).toBeNull()
+  })
+
+  it('saves the look, shown by /api/me', async () => {
+    const user = await signUp('Depth')
+    expect((await user.req<{ uiStyle: string | null }>('/api/me')).data.uiStyle).toBeNull()
+    expect((await user.req('/api/account', { method: 'PATCH', body: { uiStyle: 'depth' } })).data).toMatchObject({ uiStyle: 'depth' })
+    expect((await user.req<{ uiStyle: string | null }>('/api/me')).data.uiStyle).toBe('depth')
+    expect((await user.req<Account>('/api/account')).data.uiStyle).toBe('depth')
+    expect((await user.req('/api/account', { method: 'PATCH', body: { uiStyle: 'skeuo' } })).status).toBe(400)
+    expect((await user.req('/api/account', { method: 'PATCH', body: { uiStyle: null } })).status).toBe(200)
+    expect((await user.req<{ uiStyle: string | null }>('/api/me')).data.uiStyle).toBeNull()
   })
 
   it('changes the password with the current one and keeps this session', async () => {

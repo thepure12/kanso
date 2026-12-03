@@ -571,7 +571,7 @@ const menu = computed(() => [
       <section
         v-for="col in columns"
         :key="col.columnId"
-        class="group/col relative flex shrink-0 snap-start flex-col rounded-lg max-h-full"
+        class="ui-column group/col relative flex shrink-0 snap-start flex-col rounded-lg max-h-full"
         :class="[!outlineOf(col) && ['ring', wipState(col) === 'over' ? 'ring-error' : 'ring-default'], backed ? 'bg-elevated/95 shadow-lg' : 'bg-elevated/60']"
         :style="columnStyle(col)"
         :data-column-id="col.columnId"

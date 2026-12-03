@@ -245,6 +245,12 @@
     "security": "Security",
     "dangerZone": "Danger zone",
     "settingFailed": "Could not save the setting",
+    "look": {
+      "title": "Look",
+      "help": "Flat keeps cards, columns and buttons plain. Depth gives them shadows and a raised feel. Saved on your account, so it follows you to every device.",
+      "flat": "Flat",
+      "depth": "Depth"
+    },
     "profile": {
       "title": "Profile",
       "saved": "Name saved",

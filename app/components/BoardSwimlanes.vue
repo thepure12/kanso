@@ -120,7 +120,7 @@ function onCollapsedDrop(laneKey: string, columnId: string, e: SortableEvent) {
       <div
         v-for="col in props.columns"
         :key="col.id"
-        class="group/col shrink-0 rounded-lg flex items-center gap-2 bg-elevated"
+        class="ui-column group/col shrink-0 rounded-lg flex items-center gap-2 bg-elevated"
         :class="[!frames[col.id] && 'ring ring-default', isCollapsed(col.id) ? 'justify-center' : 'px-3 py-2']"
         :style="[widthStyle(col.id), col.color ? { backgroundColor: col.color, color: contrastText(col.color) } : {}, frames[col.id] ?? {}]"
       >
@@ -202,7 +202,7 @@ function onCollapsedDrop(laneKey: string, columnId: string, e: SortableEvent) {
             filter=".card-title-edit"
             :prevent-on-filter="false"
             ghost-class="opacity-40"
-            class="shrink-0 rounded-lg bg-elevated/60 flex flex-col gap-2 p-2 min-h-12"
+            class="ui-column shrink-0 rounded-lg bg-elevated/60 flex flex-col gap-2 p-2 min-h-12"
             :class="!frames[col.id] && 'ring ring-default'"
             :style="[widthStyle(col.id), frames[col.id] ?? {}]"
             :data-lane="lane.key"

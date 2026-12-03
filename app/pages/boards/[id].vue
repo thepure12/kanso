@@ -1110,7 +1110,7 @@ const settingsOpen = computed({
             v-for="col in columns"
             v-show="shownColumnIds.has(col.id)"
             :key="col.id"
-            class="group/col relative shrink-0 snap-start rounded-lg flex flex-col max-h-[calc(100dvh-14rem)]"
+            class="ui-column group/col relative shrink-0 snap-start rounded-lg flex flex-col max-h-[calc(100dvh-14rem)]"
             :class="[!effectiveColumnOutline(col, board.columnOutline) && ['ring', wipState(col) === 'over' ? 'ring-error' : 'ring-default'], backed ? 'bg-elevated/95 shadow-lg' : 'bg-elevated/60']"
             :style="[collapsedColumns.isCollapsed(col.id) ? { width: `${COLLAPSED_COLUMN_WIDTH}px` } : columnWidths.styleOf(col.id), columnOutlineStyle(effectiveColumnOutline(col, board.columnOutline), wipState(col) === 'over', col.color) ?? {}]"
           >

@@ -1226,6 +1226,20 @@
       "when": 1796327779997,
       "tag": "0174_user_digest_activity_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 175,
+      "version": "7",
+      "when": 1796327780001,
+      "tag": "0175_user_ui_style",
+      "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1796327780002,
+      "tag": "0176_user_ui_style_rls",
+      "breakpoints": true
     }
   ]
 }

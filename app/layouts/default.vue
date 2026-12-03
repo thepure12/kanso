@@ -21,6 +21,10 @@ onMounted(() => watch(() => me.value?.locale, (saved) => {
   if (saved && saved !== locale.value) setLocale(saved)
 }, { immediate: true }))
 
+// Personal look (/account): 'depth' turns on the shadows and raised buttons in
+// main.css. /api/me is fetched during the server render, so no flat flash.
+useHead({ htmlAttrs: { 'data-ui-style': () => loggedIn.value && me.value?.uiStyle === 'depth' ? 'depth' : undefined } })
+
 // Phones hide the header's colour mode button; the user menu offers it instead.
 const colorMode = useColorMode()
 
