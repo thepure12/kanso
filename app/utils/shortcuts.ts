@@ -18,6 +18,7 @@ export const shortcutGroups: { label: string, items: ShortcutHelp[] }[] = [
       { kbds: ['g', 'h'], sequence: true, description: 'shortcuts.home' },
       { kbds: ['g', 'm'], sequence: true, description: 'shortcuts.myWork' },
       { kbds: ['g', 'i'], sequence: true, description: 'shortcuts.inbox' },
+      { kbds: ['g', 'd'], sequence: true, description: 'shortcuts.digests' },
     ],
   },
   {

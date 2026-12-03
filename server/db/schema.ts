@@ -292,6 +292,8 @@ export const userDigests = pgTable('user_digests', {
   active: boolean('active').notNull().default(true),
   /** Off = shown in the app only (/digests), no mail. */
   sendEmail: boolean('send_email').notNull().default(true),
+  /** Its latest run is shown on the home page (0171). */
+  showOnHome: boolean('show_on_home').notNull().default(false),
   nextRunAt: timestamp('next_run_at', { withTimezone: true }),
   lastSentAt: timestamp('last_sent_at', { withTimezone: true }),
   createdAt: createdAt(),

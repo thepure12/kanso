@@ -1,0 +1,1 @@
+ALTER TABLE "user_digests" ADD COLUMN "show_on_home" boolean DEFAULT false NOT NULL;

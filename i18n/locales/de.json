@@ -113,7 +113,8 @@
     "install": "App installieren",
     "myWork": "Meine Arbeit",
     "lightMode": "Heller Modus",
-    "darkMode": "Dunkler Modus"
+    "darkMode": "Dunkler Modus",
+    "digests": "Zusammenfassungen"
   },
   "shortcuts": {
     "title": "Tastenkürzel",
@@ -149,7 +150,8 @@
     "archiveCard": "Karte archivieren",
     "inbox": "Zum Posteingang",
     "onMyWork": "Auf Meine Arbeit",
-    "searchMyWork": "Deine Karten durchsuchen"
+    "searchMyWork": "Deine Karten durchsuchen",
+    "digests": "Zu den Zusammenfassungen"
   },
   "mail": {
     "linkExpiry": "Der Link ist {expiry} gültig. Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser:",
@@ -370,7 +372,10 @@
       "sendEmailDescription": "Aus: nur auf der Seite „Zusammenfassungen“, nie per E-Mail.",
       "appOnly": "Nur in der App",
       "view": "Ansehen",
-      "viewAll": "Deine Zusammenfassungen ansehen"
+      "viewAll": "Deine Zusammenfassungen ansehen",
+      "showOnHome": "Auf der Startseite zeigen",
+      "showOnHomeDescription": "Der letzte Lauf erscheint über deinen Boards.",
+      "onHome": "Auf der Startseite"
     },
     "delete": {
       "title": "Konto löschen",
@@ -1479,7 +1484,8 @@
     "boards": "Boards",
     "actions": "Aktionen",
     "myWork": "Meine Arbeit",
-    "inbox": "Posteingang"
+    "inbox": "Posteingang",
+    "digests": "Zusammenfassungen"
   },
   "webhooks": {
     "title": "Webhooks",
@@ -2561,7 +2567,11 @@
     "nothingDescription": "Dieser Lauf hatte keine Benachrichtigungen oder Karten.",
     "updateNow": "Jetzt aktualisieren",
     "updated": "Zusammenfassung aktualisiert",
-    "updateFailed": "Die Zusammenfassung konnte nicht aktualisiert werden"
+    "updateFailed": "Die Zusammenfassung konnte nicht aktualisiert werden",
+    "showOnHome": "Auf der Startseite zeigen",
+    "homeTitle": "Zusammenfassungen",
+    "open": "Öffnen",
+    "hideFromHome": "Von der Startseite entfernen"
   },
   "boardSettings": {
     "title": "Board-Einstellungen",

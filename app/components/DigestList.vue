@@ -27,6 +27,7 @@ function describe(d: Digest) {
   ].filter(Boolean)
   parts.push(sections.join(', '))
   if (!d.sendEmail) parts.push(t('account.digests.appOnly'))
+  if (d.showOnHome) parts.push(t('account.digests.onHome'))
   return parts.join(' · ')
 }
 

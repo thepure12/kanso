@@ -263,6 +263,8 @@ async function onLeftTeam() {
       </div>
     </div>
 
+    <HomeDigests />
+
     <section v-if="starredBoards.length || starredViews.length" data-testid="starred">
       <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
         <UIcon name="i-lucide-star" mode="svg" class="size-5 text-warning [&_*]:fill-current" />

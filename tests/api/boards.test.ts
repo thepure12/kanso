@@ -11,7 +11,7 @@ import type { AdminUser, AuditLogPage, InstanceSettings } from '#shared/types/ad
 import type { Account, AccountSession } from '#shared/types/account'
 import type { SearchResults } from '#shared/types/search'
 import type { MyWork, MyWorkOptions, MyWorkPanel } from '#shared/types/myWork'
-import { DIGESTS_MAX, type Digest, type DigestRun, type DigestRunSummary } from '../../shared/digests'
+import { DIGESTS_MAX, type Digest, type DigestRun, type DigestRunSummary, type HomeDigest } from '../../shared/digests'
 import { signEmailToken } from '../../server/utils/emailToken'
 import { base32Decode, totpCode, totpStep } from '../../server/utils/totp'
 import { setupApi } from './server'
@@ -1887,7 +1887,21 @@ describe('account', () => {
     expect((await other.req(`/api/account/digests/${id}/runs`)).status).toBe(404)
     expect((await other.req(`/api/account/digests/${id}/runs/latest`)).status).toBe(404)
     expect((await other.req(`/api/account/digests/${id}/runs/${first}`)).status).toBe(404)
+
+    // The home page lists only digests marked for it, with their latest run.
+    expect(created.data.showOnHome).toBe(false)
+    expect((await user.req<HomeDigest[]>('/api/account/digests/home')).data).toEqual([])
+    const second = await user.req<Digest>('/api/account/digests', { method: 'POST', body: { ...body, name: 'Fresh', showOnHome: true } })
+    expect(second.data.showOnHome).toBe(true)
+    expect((await user.req<Digest>(`/api/account/digests/${id}`, { method: 'PATCH', body: { showOnHome: true } })).data.showOnHome).toBe(true)
+    const home = (await user.req<HomeDigest[]>('/api/account/digests/home')).data
+    expect(home.map(h => h.digest.name)).toEqual(['App', 'Fresh'])
+    expect(home[0]!.run!.content.cards![0]!.cardTitle).toBe('Card 2')
+    expect(home[1]!.run).toBeNull()
+    expect((await other.req<HomeDigest[]>('/api/account/digests/home')).data).toEqual([])
+
     expect((await user.req(`/api/account/digests/${id}`, { method: 'DELETE' })).status).toBe(200)
+    expect((await user.req(`/api/account/digests/${second.data.id}`, { method: 'DELETE' })).status).toBe(200)
   })
 
   it('saves notification settings', async () => {

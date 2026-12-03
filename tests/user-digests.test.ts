@@ -247,4 +247,11 @@ describe('user_digest_runs', () => {
     await as(me.id, sql => sql`update user_digests set send_email = true where id = ${digest}`)
     expect((await owner`select send_email from user_digests where id = ${digest}`)[0]!.send_email).toBe(true)
   })
+
+  it('show_on_home can be changed by the user', async () => {
+    const digest = await addDigest(me)
+    expect((await owner`select show_on_home from user_digests where id = ${digest}`)[0]!.show_on_home).toBe(false)
+    await as(me.id, sql => sql`update user_digests set show_on_home = true where id = ${digest}`)
+    expect((await owner`select show_on_home from user_digests where id = ${digest}`)[0]!.show_on_home).toBe(true)
+  })
 })

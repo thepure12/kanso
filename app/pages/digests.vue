@@ -10,7 +10,7 @@ const route = useRoute()
 const router = useRouter()
 useHead({ title: () => t('digests.title') })
 
-const { data: digestData, error: digestsError } = await useFetch<Digest[]>('/api/account/digests', { key: 'account-digests', default: () => [] })
+const { data: digestData, error: digestsError, refresh: refreshDigests } = await useFetch<Digest[]>('/api/account/digests', { key: 'account-digests', default: () => [] })
 const digests = computed(() => digestData.value ?? [])
 
 const digestId = computed({
@@ -62,6 +62,23 @@ async function updateNow() {
   }
 }
 
+// Whether the digest's latest run is also shown on the home page.
+const savingHome = ref(false)
+async function setShowOnHome(value: boolean) {
+  if (!digest.value) return
+  savingHome.value = true
+  try {
+    await $fetch(`/api/account/digests/${digest.value.id}`, { method: 'PATCH', body: { showOnHome: value } })
+    await refreshDigests()
+  }
+  catch (e) {
+    showError(e, t('account.settingFailed'))
+  }
+  finally {
+    savingHome.value = false
+  }
+}
+
 const localZone = ref<string>()
 const today = ref(isoDate())
 onMounted(() => { localZone.value = browserTimeZone() })
@@ -99,8 +116,9 @@ const runItems = computed(() => (runs.value ?? []).map((r, i) => ({
       <div class="flex flex-wrap items-center gap-2">
         <USelect v-model="digestId" :items="digestItems" size="sm" class="w-56" :aria-label="t('digests.digest')" />
         <USelect v-if="runItems.length > 1" v-model="runId" :items="runItems" size="sm" class="w-64" :aria-label="t('digests.run')" />
+        <USwitch :model-value="digest.showOnHome" :loading="savingHome" :label="t('digests.showOnHome')" size="sm" class="ms-auto" @update:model-value="(v: boolean) => setShowOnHome(v)" />
         <UButton
-          icon="i-lucide-refresh-cw" color="neutral" variant="outline" size="sm" class="ms-auto"
+          icon="i-lucide-refresh-cw" color="neutral" variant="outline" size="sm"
           :label="t('digests.updateNow')" :loading="updating" @click="updateNow"
         />
       </div>

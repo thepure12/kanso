@@ -29,12 +29,14 @@ const digestFields = {
   active: z.boolean(),
   /** Off = shown in the app only (/digests), never mailed. */
   sendEmail: z.boolean(),
+  /** Its latest run is shown on the home page. */
+  showOnHome: z.boolean(),
 }
 
 const hasContent = (d: { includeNotifications?: boolean, includeDue?: boolean, cards?: MyWorkPanelConfig | null }) =>
   d.includeNotifications || d.includeDue || !!d.cards
 
-export const createDigestSchema = z.object({ ...digestFields, sendEmail: digestFields.sendEmail.default(true) }).refine(hasContent, { message: 'Pick at least one section', path: ['includeNotifications'] })
+export const createDigestSchema = z.object({ ...digestFields, sendEmail: digestFields.sendEmail.default(true), showOnHome: digestFields.showOnHome.default(false) }).refine(hasContent, { message: 'Pick at least one section', path: ['includeNotifications'] })
 /** PATCH: any subset; the database checks that something is left to send. */
 export const updateDigestSchema = z.object(digestFields).partial()
 
@@ -58,6 +60,7 @@ export const newDigest = (timeZone: string): DigestInput => ({
   cards: null,
   active: true,
   sendEmail: true,
+  showOnHome: false,
 })
 
 /** Runs kept per digest (app.record_user_digest_run). */
@@ -92,6 +95,12 @@ export interface DigestRunSummary {
 export interface DigestRun extends DigestRunSummary {
   digestId: string
   content: DigestRunContent
+}
+
+/** A digest shown on the home page with its latest run (null before the first). */
+export interface HomeDigest {
+  digest: Digest
+  run: DigestRun | null
 }
 
 /** Today (YYYY-MM-DD) in `timeZone`, for the due buckets of a card list. */

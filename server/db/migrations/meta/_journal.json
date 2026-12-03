@@ -1198,6 +1198,20 @@
       "when": 1796323373537,
       "tag": "0170_user_digest_refresh",
       "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1796323400000,
+      "tag": "0171_user_digest_show_on_home",
+      "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1796323400001,
+      "tag": "0172_user_digest_show_on_home_rls",
+      "breakpoints": true
     }
   ]
 }

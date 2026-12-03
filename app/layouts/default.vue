@@ -25,7 +25,10 @@ onMounted(() => watch(() => me.value?.locale, (saved) => {
 const colorMode = useColorMode()
 const menu = computed(() => [
   [{ label: user.value?.email, type: 'label' as const }],
-  [{ label: t('nav.account'), icon: 'i-lucide-user-cog', to: '/account' }],
+  [
+    { label: t('nav.account'), icon: 'i-lucide-user-cog', to: '/account' },
+    { label: t('nav.digests'), icon: 'i-lucide-newspaper', to: '/digests', kbds: ['g', 'd'] },
+  ],
   ...(me.value?.isAdmin ? [[{ label: t('nav.admin'), icon: 'i-lucide-shield', to: '/admin' }]] : []),
   [
     colorMode.value === 'dark'
@@ -49,6 +52,7 @@ defineShortcuts(computed(() => loggedIn.value
       'g-h': () => { if (!dialogOpen()) navigateTo('/') },
       'g-m': () => { if (!dialogOpen()) navigateTo('/my-work') },
       'g-i': () => { if (!dialogOpen()) navigateTo('/inbox') },
+      'g-d': () => { if (!dialogOpen()) navigateTo('/digests') },
     }
   : {}))
 </script>

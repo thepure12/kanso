@@ -20,6 +20,7 @@ const withCards = ref(!!start.cards)
 const cards = ref<MyWorkPanelConfig>(structuredClone(toRaw(start.cards) ?? emptyMyWorkPanelConfig()))
 const active = ref(start.active)
 const sendEmail = ref(start.sendEmail)
+const showOnHome = ref(start.showOnHome)
 
 const nameError = ref<string>()
 const zoneItems = computed(() => timeZoneOptions(timeZone.value))
@@ -43,6 +44,7 @@ function submit() {
     cards: withCards.value ? cleanMyWorkConfig(cards.value) : null,
     active: active.value,
     sendEmail: sendEmail.value,
+    showOnHome: showOnHome.value,
   })
 }
 </script>
@@ -100,6 +102,7 @@ function submit() {
         <div class="space-y-3">
           <USwitch v-model="active" :label="t('account.digests.active')" :description="t('account.digests.activeDescription')" />
           <USwitch v-model="sendEmail" :label="t('account.digests.sendEmail')" :description="t('account.digests.sendEmailDescription')" />
+          <USwitch v-model="showOnHome" :label="t('account.digests.showOnHome')" :description="t('account.digests.showOnHomeDescription')" />
         </div>
       </form>
     </template>

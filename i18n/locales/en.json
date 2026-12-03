@@ -113,7 +113,8 @@
     "install": "Install app",
     "myWork": "My work",
     "lightMode": "Light mode",
-    "darkMode": "Dark mode"
+    "darkMode": "Dark mode",
+    "digests": "Digests"
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
@@ -149,7 +150,8 @@
     "archiveCard": "Archive the card",
     "inbox": "Go to inbox",
     "onMyWork": "On My work",
-    "searchMyWork": "Search your cards"
+    "searchMyWork": "Search your cards",
+    "digests": "Go to digests"
   },
   "mail": {
     "linkExpiry": "The link expires in {expiry}. If the button does not work, paste this link into your browser:",
@@ -370,7 +372,10 @@
       "sendEmailDescription": "Off: shown only on the Digests page, never mailed.",
       "appOnly": "In the app only",
       "view": "View",
-      "viewAll": "View your digests"
+      "viewAll": "View your digests",
+      "showOnHome": "Show on the home page",
+      "showOnHomeDescription": "Its latest run appears above your boards.",
+      "onHome": "On the home page"
     },
     "delete": {
       "title": "Delete account",
@@ -1479,7 +1484,8 @@
     "boards": "Boards",
     "actions": "Actions",
     "myWork": "My work",
-    "inbox": "Inbox"
+    "inbox": "Inbox",
+    "digests": "Digests"
   },
   "webhooks": {
     "title": "Webhooks",
@@ -2561,7 +2567,11 @@
     "nothingDescription": "This run had no notifications or cards to show.",
     "updateNow": "Update now",
     "updated": "Digest updated",
-    "updateFailed": "Could not update the digest"
+    "updateFailed": "Could not update the digest",
+    "showOnHome": "Show on the home page",
+    "homeTitle": "Digests",
+    "open": "Open",
+    "hideFromHome": "Hide from the home page"
   },
   "boardSettings": {
     "title": "Board settings",
