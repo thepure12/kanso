@@ -115,7 +115,6 @@ const runItems = computed(() => (runs.value ?? []).map((r, i) => ({
           {{ t('digests.description') }}
         </p>
       </div>
-      <UButton icon="i-lucide-settings" color="neutral" variant="outline" size="sm" :label="t('digests.manage')" @click="manage()" />
     </div>
 
     <UAlert v-if="digestsError" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="t('digests.loadFailed')" />
@@ -133,6 +132,7 @@ const runItems = computed(() => (runs.value ?? []).map((r, i) => ({
           icon="i-lucide-refresh-cw" color="neutral" variant="outline" size="sm"
           :label="t('digests.updateNow')" :loading="updating" @click="updateNow"
         />
+        <UButton icon="i-lucide-settings" color="neutral" variant="outline" size="sm" :label="t('digests.manage')" @click="manage()" />
       </div>
 
       <div class="space-y-1 text-sm text-muted">
