@@ -132,14 +132,16 @@ describe('prefs', () => {
   })
 
   it('email off: left out of the digest', async () => {
-    await auth`update users set digest_enabled = true, email_verified_at = now() where id = ${cid.id}`
+    await auth`update users set email_verified_at = now() where id = ${cid.id}`
     await setPrefs(cid, { moved: { email: false } })
     const id = await newCard(cid)
     await move(ann, id)
     expect(await inbox(cid, id)).toEqual(['assigned', 'moved'])
-    const [row] = await auth`select * from app.claim_digests() where user_id = ${cid.id}`
+    await owner_`insert into user_digests (user_id, name, time_zone) values (${cid.id}, 'Test digest', 'UTC')`
+    await owner_`update user_digests set next_run_at = now() - interval '1 minute' where user_id = ${cid.id}`
+    const [row] = await auth`select * from app.claim_user_digests(${cid.id})`
     expect(row!.items.map((i: { kind: string }) => i.kind)).toEqual(['assigned'])
-    await auth`update users set digest_enabled = false where id = ${cid.id}`
+    await owner_`delete from user_digests where user_id = ${cid.id}`
     await setPrefs(cid, {})
   })
 })
@@ -234,7 +236,7 @@ describe('board overrides', () => {
     const [{ id: sid }] = await auth`insert into user_sessions (user_id, user_agent, ip) values (${cid.id}, 'test', '10.0.0.1') returning id` as any
     await as(cid.id, sql => sql`select app.save_push_subscription(${sid}::uuid, ${`https://push.example.test/${randomUUID()}`},
       ${randomBytes(65).toString('base64url')}, ${randomBytes(16).toString('base64url')}, 'test')`)
-    await auth`update users set digest_enabled = true, email_verified_at = now(), digest_sent_at = null where id = ${cid.id}`
+    await auth`update users set email_verified_at = now() where id = ${cid.id}`
     await setPrefs(cid, { assigned: { push: false } })
     await setBoard(cid, { assigned: { push: true, email: false }, moved: { push: false } })
     const id = await newCard(cid)
@@ -243,11 +245,13 @@ describe('board overrides', () => {
     const queued = await owner_`select a.kind from push_messages m join notifications n on n.id = m.notification_id
       join card_activity a on a.id = n.activity_id where n.card_id = ${id} order by a.created_at`
     expect(queued.map(x => x.kind)).toEqual(['assigned'])
-    const [row] = await auth`select * from app.claim_digests() where user_id = ${cid.id}`
+    await owner_`insert into user_digests (user_id, name, time_zone) values (${cid.id}, 'Test digest', 'UTC')`
+    await owner_`update user_digests set next_run_at = now() - interval '1 minute' where user_id = ${cid.id}`
+    const [row] = await auth`select * from app.claim_user_digests(${cid.id})`
+    await owner_`delete from user_digests where user_id = ${cid.id}`
     expect(row!.items.filter((i: { cardId: string }) => i.cardId === id).map((i: { kind: string }) => i.kind)).toEqual(['moved'])
     await owner_`delete from push_messages m using notifications n where n.id = m.notification_id and n.user_id = ${cid.id}`
     await auth`update user_sessions set revoked_at = now() where id = ${sid}`
-    await auth`update users set digest_enabled = false where id = ${cid.id}`
     await setLevel(cid, null)
     await setPrefs(cid, {})
   })
