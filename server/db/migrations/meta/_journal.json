@@ -1247,6 +1247,13 @@
       "when": 1796327780003,
       "tag": "0177_user_ui_style_options",
       "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1796331763714,
+      "tag": "0178_user_ui_style_more",
+      "breakpoints": true
     }
   ]
 }

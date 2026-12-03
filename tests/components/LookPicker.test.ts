@@ -13,6 +13,7 @@ describe('LookPicker', () => {
     expect((radios[1]!.element as HTMLInputElement).checked).toBe(true)
     expect(w.text()).toContain('Soft')
     expect(w.text()).toContain('Glass')
+    expect(w.text()).toContain('Retro')
 
     await radios[2]!.setValue(true)
     expect(w.emitted('update:modelValue')).toEqual([['raised']])

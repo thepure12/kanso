@@ -75,7 +75,7 @@ export const users = pgTable('users', {
   digestSentAt: timestamp('digest_sent_at', { withTimezone: true }),
   // UI language ('en', 'de'; null = browser). Also picks the language of mails and webhook messages.
   locale: text('locale'),
-  // Look of the app (shared/uiStyle.ts): depth | raised | paper | glass add shadows and raised buttons; null = flat (default).
+  // Look of the app (shared/uiStyle.ts): depth | raised | paper | glass | embossed | outlined | floating | neon | retro add shadows and raised buttons; null = flat (default).
   uiStyle: text('ui_style'),
   // Channels per notification event, missing = on (shared/notificationSettings.ts);
   // shape checked by app.notification_prefs_valid (0070_notification_settings_rls.sql).

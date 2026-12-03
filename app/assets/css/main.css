@@ -90,7 +90,12 @@
    - raised: stronger, tactile: columns are sunken trays, cards and buttons
      lift out of them with a gloss and a bevel;
    - paper: hard offset shadows like cut-out paper (no blur);
-   - glass: translucent frosted columns and header, soft wide glow shadows.
+   - glass: translucent frosted columns and header, soft wide glow shadows;
+   - embossed: soft UI, a light and a dark shadow on opposite sides;
+   - outlined: bold lines instead of shadows;
+   - floating: large diffuse shadows, cards hover high above the columns;
+   - neon: glows in the primary (board accent) colour;
+   - retro: bevelled edges and nearly square corners like an old desktop.
    Each style only sets the --look-* variables below; the shared rules apply
    them. The marker classes come from app.config.ts (Nuxt UI components) and
    `ui-column` on board/view columns. Tailwind's rings are box-shadows too, so
@@ -115,6 +120,7 @@
     --look-column-inset: initial;
     --look-header: initial;
     --look-header-bg: initial;
+    --look-glow: initial;
     --look-ink: initial;
     --look-pressed: initial;
     --look-pressed-move: initial;
@@ -241,6 +247,109 @@
     --look-sunken: inset 0 1px 3px 0 rgb(0 0 0 / 0.30);
   }
 
+  [data-ui-style="embossed"] {
+    --look-card: -3px -3px 7px 0 rgb(255 255 255 / 0.85), 3px 3px 8px 0 rgb(15 23 42 / 0.16);
+    --look-card-hover: -4px -4px 10px 0 rgb(255 255 255 / 0.9), 5px 5px 12px 0 rgb(15 23 42 / 0.20);
+    --look-column: -2px -2px 5px 0 rgb(255 255 255 / 0.7), 2px 2px 6px 0 rgb(15 23 42 / 0.12);
+    --look-header: 0 3px 8px -2px rgb(15 23 42 / 0.12);
+    --look-button: -2px -2px 5px 0 rgb(255 255 255 / 0.8), 2px 2px 5px 0 rgb(15 23 42 / 0.18);
+    --look-pressed: inset 2px 2px 4px 0 rgb(15 23 42 / 0.18), inset -2px -2px 4px 0 rgb(255 255 255 / 0.7);
+    --look-sunken: inset 2px 2px 4px 0 rgb(15 23 42 / 0.12), inset -2px -2px 4px 0 rgb(255 255 255 / 0.7);
+  }
+  .dark [data-ui-style="embossed"], .dark[data-ui-style="embossed"] {
+    --look-card: -3px -3px 7px 0 rgb(255 255 255 / 0.05), 3px 3px 9px 0 rgb(0 0 0 / 0.55);
+    --look-card-hover: -4px -4px 10px 0 rgb(255 255 255 / 0.06), 5px 5px 13px 0 rgb(0 0 0 / 0.65);
+    --look-column: -2px -2px 5px 0 rgb(255 255 255 / 0.04), 2px 2px 7px 0 rgb(0 0 0 / 0.45);
+    --look-header: 0 3px 8px -2px rgb(0 0 0 / 0.45);
+    --look-button: -2px -2px 5px 0 rgb(255 255 255 / 0.05), 2px 2px 6px 0 rgb(0 0 0 / 0.55);
+    --look-pressed: inset 2px 2px 4px 0 rgb(0 0 0 / 0.55), inset -2px -2px 4px 0 rgb(255 255 255 / 0.05);
+    --look-sunken: inset 2px 2px 4px 0 rgb(0 0 0 / 0.45), inset -2px -2px 4px 0 rgb(255 255 255 / 0.04);
+  }
+
+  /* Spread-only shadows draw bold lines without changing the layout. */
+  [data-ui-style="outlined"] {
+    --look-ink: rgb(24 24 27 / 0.75);
+    --look-card: 0 0 0 1.5px var(--look-ink);
+    --look-card-hover: 0 0 0 2px var(--ui-primary);
+    --look-column: 0 0 0 1.5px rgb(24 24 27 / 0.30);
+    --look-header: 0 1.5px 0 0 var(--look-ink);
+    --look-button: 0 0 0 1.5px var(--look-ink);
+    --look-pressed: 0 0 0 2px var(--ui-primary);
+    --look-sunken: inset 0 0 0 1px rgb(24 24 27 / 0.35);
+  }
+  .dark [data-ui-style="outlined"], .dark[data-ui-style="outlined"] {
+    --look-ink: rgb(244 244 245 / 0.55);
+    --look-column: 0 0 0 1.5px rgb(244 244 245 / 0.22);
+    --look-sunken: inset 0 0 0 1px rgb(244 244 245 / 0.25);
+  }
+
+  [data-ui-style="floating"] {
+    --look-card: 0 2px 4px -1px rgb(15 23 42 / 0.06), 0 12px 28px -8px rgb(15 23 42 / 0.28);
+    --look-card-hover: 0 4px 8px -2px rgb(15 23 42 / 0.08), 0 24px 44px -12px rgb(15 23 42 / 0.38);
+    --look-card-hover-move: 0 -3px;
+    --look-column: 0 18px 40px -20px rgb(15 23 42 / 0.30);
+    --look-header: 0 10px 30px -14px rgb(15 23 42 / 0.30);
+    --look-button: 0 6px 14px -6px rgb(15 23 42 / 0.35);
+    --look-pressed: 0 2px 4px -2px rgb(15 23 42 / 0.30);
+    --look-pressed-move: 0 2px;
+    --look-sunken: 0 4px 10px -6px rgb(15 23 42 / 0.20);
+  }
+  .dark [data-ui-style="floating"], .dark[data-ui-style="floating"] {
+    --look-card: 0 2px 4px -1px rgb(0 0 0 / 0.40), 0 14px 30px -8px rgb(0 0 0 / 0.70);
+    --look-card-hover: 0 4px 8px -2px rgb(0 0 0 / 0.45), 0 26px 48px -12px rgb(0 0 0 / 0.85);
+    --look-column: 0 18px 40px -20px rgb(0 0 0 / 0.70);
+    --look-header: 0 10px 30px -14px rgb(0 0 0 / 0.70);
+    --look-button: 0 6px 14px -6px rgb(0 0 0 / 0.70);
+    --look-pressed: 0 2px 4px -2px rgb(0 0 0 / 0.60);
+    --look-sunken: 0 4px 10px -6px rgb(0 0 0 / 0.50);
+  }
+
+  /* Glows in the primary colour, so it follows the board accent. */
+  [data-ui-style="neon"] {
+    --look-glow: color-mix(in oklab, var(--ui-primary) 55%, transparent);
+    --look-card: 0 0 0 1px var(--look-glow), 0 0 14px 0 var(--look-glow);
+    --look-card-hover: 0 0 0 1px var(--ui-primary), 0 0 22px 2px var(--look-glow);
+    --look-column: 0 0 0 1px color-mix(in oklab, var(--ui-primary) 20%, transparent), 0 0 24px -6px var(--look-glow);
+    --look-header: 0 1px 0 0 var(--look-glow), 0 4px 16px -8px var(--look-glow);
+    --look-button: 0 0 12px 0 var(--look-glow);
+    --look-solid-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.25);
+    --look-pressed: 0 0 4px 0 var(--look-glow);
+    --look-sunken: inset 0 0 0 1px var(--look-glow), inset 0 0 6px -2px var(--look-glow);
+  }
+  .dark [data-ui-style="neon"], .dark[data-ui-style="neon"] {
+    --look-glow: color-mix(in oklab, var(--ui-primary) 70%, transparent);
+    --look-card: 0 0 0 1px var(--look-glow), 0 0 18px 0 var(--look-glow);
+    --look-card-hover: 0 0 0 1px var(--ui-primary), 0 0 26px 3px var(--look-glow);
+  }
+
+  /* Bevelled like an old desktop: light top-left, dark bottom-right edge,
+     inverted for sunken columns, inputs and pressed buttons. */
+  [data-ui-style="retro"] {
+    --look-card: 1px 1px 0 0 rgb(0 0 0 / 0.45);
+    --look-card-inset: inset 1px 1px 0 0 rgb(255 255 255 / 0.95), inset -1px -1px 0 0 rgb(0 0 0 / 0.30), inset -2px -2px 0 0 rgb(0 0 0 / 0.10);
+    --look-card-hover: 2px 2px 0 0 rgb(0 0 0 / 0.45);
+    --look-card-hover-move: -1px -1px;
+    --look-column-inset: inset 1px 1px 0 0 rgb(0 0 0 / 0.25), inset -1px -1px 0 0 rgb(255 255 255 / 0.9);
+    --look-header: 0 1px 0 0 rgb(0 0 0 / 0.30), 0 2px 0 0 rgb(255 255 255 / 0.8);
+    --look-button: 1px 1px 0 0 rgb(0 0 0 / 0.55);
+    --look-button-inset: inset 1px 1px 0 0 rgb(255 255 255 / 0.95), inset -1px -1px 0 0 rgb(0 0 0 / 0.30);
+    --look-solid-inset: inset 1px 1px 0 0 rgb(255 255 255 / 0.45), inset -1px -1px 0 0 rgb(0 0 0 / 0.40);
+    --look-pressed: inset 1px 1px 0 0 rgb(0 0 0 / 0.40), inset -1px -1px 0 0 rgb(255 255 255 / 0.6);
+    --look-pressed-move: 1px 1px;
+    --look-sunken: inset 1px 1px 0 0 rgb(0 0 0 / 0.30), inset -1px -1px 0 0 rgb(255 255 255 / 0.9);
+  }
+  .dark [data-ui-style="retro"], .dark[data-ui-style="retro"] {
+    --look-card: 1px 1px 0 0 rgb(0 0 0 / 0.80);
+    --look-card-inset: inset 1px 1px 0 0 rgb(255 255 255 / 0.18), inset -1px -1px 0 0 rgb(0 0 0 / 0.60), inset -2px -2px 0 0 rgb(0 0 0 / 0.25);
+    --look-card-hover: 2px 2px 0 0 rgb(0 0 0 / 0.80);
+    --look-column-inset: inset 1px 1px 0 0 rgb(0 0 0 / 0.60), inset -1px -1px 0 0 rgb(255 255 255 / 0.10);
+    --look-header: 0 1px 0 0 rgb(0 0 0 / 0.70), 0 2px 0 0 rgb(255 255 255 / 0.08);
+    --look-button: 1px 1px 0 0 rgb(0 0 0 / 0.80);
+    --look-button-inset: inset 1px 1px 0 0 rgb(255 255 255 / 0.18), inset -1px -1px 0 0 rgb(0 0 0 / 0.60);
+    --look-pressed: inset 1px 1px 0 0 rgb(0 0 0 / 0.70), inset -1px -1px 0 0 rgb(255 255 255 / 0.12);
+    --look-sunken: inset 1px 1px 0 0 rgb(0 0 0 / 0.60), inset -1px -1px 0 0 rgb(255 255 255 / 0.10);
+  }
+
   /* Shared rules: every style above fills in the variables it needs. */
   [data-ui-style] :is(.ui-surface, .ui-column, .ui-header, .ui-raised, .ui-inset) {
     box-shadow:
@@ -297,4 +406,9 @@
 [data-ui-style="glass"] .ui-header:not([data-ui-style]:not([data-ui-style="glass"]) *) {
   background-color: var(--look-header-bg);
   backdrop-filter: var(--look-blur);
+}
+
+/* Retro: nearly square corners. Unlayered, so it beats the rounded-* utilities. */
+[data-ui-style="retro"] :is(.ui-surface, .ui-column, .ui-raised, .ui-inset):not([data-ui-style]:not([data-ui-style="retro"]) *) {
+  border-radius: 2px;
 }

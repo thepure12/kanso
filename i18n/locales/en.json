@@ -257,7 +257,17 @@
       "paper": "Paper",
       "paperHelp": "Hard offset shadows, like cut-out paper",
       "glass": "Glass",
-      "glassHelp": "Translucent frosted panels, best with a board background"
+      "glassHelp": "Translucent frosted panels, best with a board background",
+      "embossed": "Embossed",
+      "embossedHelp": "Soft UI: light and shade on opposite sides",
+      "outlined": "Outlined",
+      "outlinedHelp": "Bold lines instead of shadows",
+      "floating": "Floating",
+      "floatingHelp": "Large soft shadows, cards hover high",
+      "neon": "Neon",
+      "neonHelp": "Glows in the accent colour, best in dark mode",
+      "retro": "Retro",
+      "retroHelp": "Bevelled edges and square corners, like an old desktop"
     },
     "profile": {
       "title": "Profile",

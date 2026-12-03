@@ -257,7 +257,17 @@
       "paper": "Papier",
       "paperHelp": "Harte versetzte Schatten wie ausgeschnittenes Papier",
       "glass": "Glas",
-      "glassHelp": "Durchscheinende Milchglas-Flächen, am besten mit Board-Hintergrund"
+      "glassHelp": "Durchscheinende Milchglas-Flächen, am besten mit Board-Hintergrund",
+      "embossed": "Geprägt",
+      "embossedHelp": "Soft UI: Licht und Schatten auf gegenüberliegenden Seiten",
+      "outlined": "Umrandet",
+      "outlinedHelp": "Kräftige Linien statt Schatten",
+      "floating": "Schwebend",
+      "floatingHelp": "Große weiche Schatten, Karten schweben hoch",
+      "neon": "Neon",
+      "neonHelp": "Leuchtet in der Akzentfarbe, am besten im dunklen Modus",
+      "retro": "Retro",
+      "retroHelp": "Abgeschrägte Kanten und eckige Ecken wie ein alter Desktop"
     },
     "profile": {
       "title": "Profil",
