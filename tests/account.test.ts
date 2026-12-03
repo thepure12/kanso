@@ -1,5 +1,5 @@
-// Account self-service and the email digest: delete_my_account, column grants
-// on users, invites claimed after an email change, claim_digests. Same setup
+// Account self-service: delete_my_account, column grants on users, invites
+// claimed after an email change (email digests: user-digests.test.ts). Same setup
 // as admin.test.ts; created users are deleted at the end as the owner role.
 import { randomUUID } from 'node:crypto'
 import postgres from 'postgres'
@@ -80,22 +80,19 @@ describe('delete_my_account', () => {
   it('kanban_app cannot call the internal helper or the digest claim', async () => {
     const u = await createUser('plain')
     await rejectsWith(as(u.id, sql => sql`select app.remove_user_internal(${u.id})`), '42501')
-    await rejectsWith(as(u.id, sql => sql`select * from app.claim_digests()`), '42501')
+    await rejectsWith(as(u.id, sql => sql`select * from app.claim_user_digests()`), '42501')
   })
 })
 
 describe('users column grants', () => {
-  it('reads its session version and toggles only its own digest', async () => {
+  it('reads its session version but cannot change it', async () => {
     const [me, other] = [await createUser('me'), await createUser('other')]
     await as(me.id, sql => sql`select id from app.create_board('Shared', null)`).then(async ([b]) => {
       await as(me.id, sql => sql`select app.add_board_member(${b!.id}, ${other.email}, 'viewer')`)
     })
     const [row] = await as(me.id, sql => sql`select session_version from users where id = ${me.id}`)
     expect(row!.session_version).toBe(0)
-    expect((await as(me.id, sql => sql`update users set digest_enabled = true where id = ${me.id}`)).count).toBe(1)
-    expect((await as(me.id, sql => sql`update users set digest_enabled = true where id = ${other.id}`)).count).toBe(0)
     await rejectsWith(as(me.id, sql => sql`update users set session_version = 5 where id = ${me.id}`), '42501')
-    await rejectsWith(as(me.id, sql => sql`update users set digest_sent_at = now() where id = ${me.id}`), '42501')
   })
 
   it('sets only its own language, to a known locale or null', async () => {
@@ -118,50 +115,5 @@ describe('email change', () => {
     const [m] = await owner`select role from board_members where board_id = ${board!.id} and user_id = ${mover.id}`
     expect(m?.role).toBe('editor')
     expect(await owner`select 1 from invites where email = ${target}`).toHaveLength(0)
-  })
-})
-
-describe('claim_digests', () => {
-  let boardOwner: User, reader: User, idle: User, off: User
-  let cardId: string
-
-  beforeAll(async () => {
-    ;[boardOwner, reader, idle, off] = [await createUser('bo'), await createUser('reader'), await createUser('idle'), await createUser('off')]
-    await auth`update users set digest_enabled = true where id = any(${[reader.id, idle.id]})`
-    await auth`update users set locale = 'de' where id = ${reader.id}`
-    // A board created in the same transaction notifies nobody, so in two steps.
-    const [{ id: b }] = await as(boardOwner.id, sql => sql`select id from app.create_board('Digest board', null)`) as any
-    cardId = await as(boardOwner.id, async (sql) => {
-      for (const u of [reader, idle, off]) await sql`select app.add_board_member(${b}, ${u.email}, 'editor')`
-      const [{ id: col }] = await sql`insert into columns (board_id, title, position) values (${b}, 'Todo', 1) returning id` as any
-      const [{ id: card }] = await sql`insert into cards (board_id, column_id, title, position, created_by) values (${b}, ${col}, 'Digest card', 1, ${boardOwner.id}) returning id` as any
-      await sql`insert into card_assignees (card_id, user_id, board_id) values (${card}, ${reader.id}, ${b}), (${card}, ${off.id}, ${b})`
-      return card
-    })
-  })
-
-  const claim = async () => (await auth`select * from app.claim_digests()`)
-    .filter(r => [reader.id, idle.id, off.id].includes(r.user_id))
-
-  it('returns opted-in users with unread notifications, once per day', async () => {
-    const rows = await claim()
-    expect(rows.map(r => r.user_id)).toEqual([reader.id])
-    expect(rows[0]!.locale).toBe('de')
-    expect(rows[0]!.items).toEqual([expect.objectContaining({ cardId, cardTitle: 'Digest card', kind: 'assigned', actorName: 'bo' })])
-    expect(await claim()).toEqual([])
-    // Idle had nothing to report but is claimed for today too.
-    const [idleRow] = await owner`select digest_sent_at from users where id = ${idle.id}`
-    expect(idleRow!.digest_sent_at).not.toBeNull()
-  })
-
-  it('next day: only notifications since the previous digest', async () => {
-    // Pretend the first digest and its notification were from yesterday.
-    await owner`update notifications set created_at = now() - interval '2 days' where user_id = ${reader.id}`
-    await owner`update users set digest_sent_at = now() - interval '1 day' where id = ${reader.id}`
-    expect(await claim()).toEqual([])
-    await owner`update users set digest_sent_at = now() - interval '1 day' where id = ${reader.id}`
-    await as(boardOwner.id, sql => sql`insert into card_comments (card_id, board_id, author_id, body) select ${cardId}, board_id, ${boardOwner.id}, 'ping' from cards where id = ${cardId}`)
-    const rows = await claim()
-    expect(rows[0]!.items.map((i: { kind: string }) => i.kind)).toEqual(['commented'])
   })
 })

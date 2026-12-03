@@ -220,15 +220,16 @@
       "footer": "Falls du das nicht warst, kannst du diese E-Mail ignorieren."
     },
     "digest": {
-      "subject": "Deine Kanso-Zusammenfassung",
+      "subject": "Deine Kanso-Zusammenfassung: {name}",
       "greeting": "Hallo {name},",
       "heading": "Hallo {name}",
       "since": "Seit deiner letzten Zusammenfassung",
       "dueSoon": "Bald fällig",
       "due": "Fällig am {date}",
-      "turnOffText": "Du kannst diese E-Mail in deinen Kontoeinstellungen abbestellen: {url}",
-      "footer": "Du erhältst diese E-Mail, weil du die tägliche Zusammenfassung aktiviert hast.",
-      "turnOff": "Abbestellen"
+      "turnOffText": "Du kannst die Zusammenfassung „{name}“ in deinen Kontoeinstellungen ändern oder abbestellen: {url}",
+      "footer": "Du erhältst diese E-Mail, weil du die Zusammenfassung „{name}“ eingerichtet hast.",
+      "turnOff": "Ändern oder abbestellen",
+      "cards": "Karten"
     }
   },
   "webhook": {
@@ -291,8 +292,6 @@
     "notifications": {
       "title": "Benachrichtigungen",
       "thisDevice": "Auf diesem Gerät",
-      "digest": "Tägliche Zusammenfassung per E-Mail",
-      "digestDescription": "Einmal am Tag eine E-Mail mit deinen ungelesenen Benachrichtigungen und den dir zugewiesenen Karten, die bald fällig sind. An Tagen ohne Neuigkeiten kommt nichts.",
       "desktop": "Desktop-Benachrichtigungen auf diesem Gerät",
       "toasts": "Meldungen in der App auf diesem Gerät",
       "toastsDescription": "Zeigt neue Benachrichtigungen als Meldung in Kanso.",
@@ -321,7 +320,7 @@
       "channelInbox": "In der App",
       "channelPush": "Push",
       "channelEmail": "E-Mail",
-      "emailNeedsDigest": "E-Mails kommen in der täglichen Zusammenfassung. Schalte sie unten ein.",
+      "emailNeedsDigest": "E-Mails kommen in deinen Zusammenfassungen. Lege unten eine mit ungelesenen Benachrichtigungen an.",
       "events": {
         "assigned": "Mir zugewiesen",
         "mentioned": "Erwähnungen",
@@ -335,6 +334,37 @@
       "watching": "Karten, die ich beobachte",
       "watchingDescription": "Benachrichtige mich über Karten, die ich beobachte, aber die mir nicht zugewiesen sind. Zuweisungen und Erwähnungen benachrichtigen immer.",
       "boardLevels": "Im Glockenmenü jedes Boards kannst du weniger Benachrichtigungen von diesem Board einstellen oder diese Tabelle dafür ändern (Anpassen)."
+    },
+    "digests": {
+      "title": "Zusammenfassungen per E-Mail",
+      "description": "E-Mails an den Tagen und zur Uhrzeit deiner Wahl, mit ungelesenen Benachrichtigungen, bald fälligen Karten oder einer Kartenliste wie in einem „Meine Arbeit“-Bereich. Gibt es nichts zu berichten, kommt nichts.",
+      "add": "Zusammenfassung hinzufügen",
+      "empty": "Noch keine Zusammenfassungen.",
+      "addTitle": "Zusammenfassung hinzufügen",
+      "editTitle": "Zusammenfassung bearbeiten",
+      "hint": "Wird bis zu 15 Minuten nach der gewählten Uhrzeit verschickt.",
+      "name": "Name",
+      "namePlaceholder": "z. B. Morgenüberblick",
+      "nameRequired": "Gib einen Namen ein",
+      "time": "Uhrzeit",
+      "timeZone": "Zeitzone",
+      "days": "Tage",
+      "pickDays": "Wähle mindestens einen Tag",
+      "content": "Inhalt",
+      "pickSection": "Wähle mindestens einen Abschnitt",
+      "notifications": "Ungelesene Benachrichtigungen",
+      "notificationsDescription": "Neu seit der letzten Zusammenfassung, für Ereignisse, bei denen oben E-Mail an ist.",
+      "due": "Bald fällig",
+      "dueDescription": "Dir zugewiesene Karten und Checklistenpunkte, die bis morgen fällig sind.",
+      "cards": "Kartenliste",
+      "cardsDescription": "Karten, die zu einer Abfrage passen, wie in „Meine Arbeit“-Bereichen.",
+      "active": "Diese Zusammenfassung verschicken",
+      "everyDay": "Jeden Tag um {time}",
+      "weekdaysAt": "Montag bis Freitag um {time}",
+      "daysAt": "{days} um {time}",
+      "next": "Nächste: {when}",
+      "deleteTitle": "Zusammenfassung „{name}“ löschen?",
+      "saveFailed": "Zusammenfassung konnte nicht gespeichert werden"
     },
     "delete": {
       "title": "Konto löschen",

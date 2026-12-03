@@ -220,15 +220,16 @@
       "footer": "If you did not ask for this, you can ignore this email."
     },
     "digest": {
-      "subject": "Your Kanso digest",
+      "subject": "Your Kanso digest: {name}",
       "greeting": "Hi {name},",
       "heading": "Hi {name}",
       "since": "Since your last digest",
       "dueSoon": "Due soon",
       "due": "Due {date}",
-      "turnOffText": "Turn off this email in your account settings: {url}",
-      "footer": "You get this email because you turned on the daily digest.",
-      "turnOff": "Turn it off"
+      "turnOffText": "Change or turn off the digest \"{name}\" in your account settings: {url}",
+      "footer": "You get this email because you set up the digest \"{name}\".",
+      "turnOff": "Change or turn it off",
+      "cards": "Cards"
     }
   },
   "webhook": {
@@ -291,8 +292,6 @@
     "notifications": {
       "title": "Notifications",
       "thisDevice": "On this device",
-      "digest": "Daily email digest",
-      "digestDescription": "Once a day, an email with your unread notifications and the cards assigned to you that are due soon. Nothing is sent on days with nothing new.",
       "desktop": "Desktop notifications on this device",
       "toasts": "In-app messages on this device",
       "toastsDescription": "Show new notifications as a message in Kanso.",
@@ -321,7 +320,7 @@
       "channelInbox": "In app",
       "channelPush": "Push",
       "channelEmail": "Email",
-      "emailNeedsDigest": "Email goes out in the daily digest. Turn it on below.",
+      "emailNeedsDigest": "Email goes out in your digests. Add one with unread notifications below.",
       "events": {
         "assigned": "Assigned to me",
         "mentioned": "Mentions",
@@ -335,6 +334,37 @@
       "watching": "Cards I watch",
       "watchingDescription": "Notify me about cards I watch but am not assigned to. Assignments and mentions always notify.",
       "boardLevels": "Each board's bell menu can lower notifications from that board or change this table for it (Customize)."
+    },
+    "digests": {
+      "title": "Email digests",
+      "description": "Emails on the days and at the time you pick, with your unread notifications, cards due soon or a card list like a My work panel. Nothing is sent when there is nothing to report.",
+      "add": "Add digest",
+      "empty": "No digests yet.",
+      "addTitle": "Add email digest",
+      "editTitle": "Edit email digest",
+      "hint": "Sent within 15 minutes of the time you pick.",
+      "name": "Name",
+      "namePlaceholder": "e.g. Morning overview",
+      "nameRequired": "Enter a name",
+      "time": "Time",
+      "timeZone": "Time zone",
+      "days": "Days",
+      "pickDays": "Pick at least one day",
+      "content": "Content",
+      "pickSection": "Pick at least one section",
+      "notifications": "Unread notifications",
+      "notificationsDescription": "New since the previous digest, for events with email turned on above.",
+      "due": "Due soon",
+      "dueDescription": "Cards and checklist items assigned to you that are due by tomorrow.",
+      "cards": "Card list",
+      "cardsDescription": "Cards matching a query, as in My work panels.",
+      "active": "Send this digest",
+      "everyDay": "Every day at {time}",
+      "weekdaysAt": "Monday to Friday at {time}",
+      "daysAt": "{days} at {time}",
+      "next": "Next: {when}",
+      "deleteTitle": "Delete the digest \"{name}\"?",
+      "saveFailed": "Could not save the digest"
     },
     "delete": {
       "title": "Delete account",

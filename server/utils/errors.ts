@@ -30,6 +30,7 @@ export function toHttpError(err: unknown): never {
       if (pgConstraint(err) === 'card_scheduled_actions_kind_fields') throw createError({ statusCode: 400, statusMessage: 'Invalid scheduled action' })
       if (pgConstraint(err) === 'board_automations_kind_fields') throw createError({ statusCode: 400, statusMessage: 'Invalid automation' })
       if (pgConstraint(err)?.startsWith('board_rules_')) throw createError({ statusCode: 400, statusMessage: 'Invalid rule' })
+      if (pgConstraint(err) === 'user_digests_has_content') throw createError({ statusCode: 400, statusMessage: 'A digest needs at least one section' })
       if (pgConstraint(err) === 'card_links_not_self') throw createError({ statusCode: 400, statusMessage: 'A card cannot link to itself' })
       // A named check constraint is bad input; the last-owner triggers raise
       // 23514 without one.

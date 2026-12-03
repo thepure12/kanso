@@ -50,6 +50,18 @@ export function withUser<T>(userId: string, fn: (tx: Tx) => Promise<T>, clientId
   })
 }
 
+/**
+ * Runs `fn` as `userId` under RLS for background jobs (no request, no
+ * session): the email digest's card list. Never use it in a route handler.
+ */
+export function asUserInBackground<T>(userId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  appDb ??= connect(useRuntimeConfig().databaseUrl)
+  return appDb.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.user_id', ${userId}, true), set_config('app.client_id', '', true)`)
+    return fn(tx)
+  })
+}
+
 /** Throws 401 unless app.check_session says the session is live. Needs app.user_id set in `tx`. */
 export async function assertSessionLive(tx: Tx, session: SessionRef) {
   const [row] = await tx.execute<{ s: string }>(sql`select app.check_session(${session.id ?? null}::uuid, ${session.version}) as s`)

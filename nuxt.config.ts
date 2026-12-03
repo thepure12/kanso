@@ -41,9 +41,9 @@ export default defineNuxtConfig({
     // The kanso CLI (cli/dist/kanso.mjs, built by `pnpm build` before Nuxt) bundled into the
     // server and served at /cli/kanso.mjs (server/routes/cli/), next to /cli/install.sh.
     serverAssets: [{ baseName: 'cli', dir: fileURLToPath(new URL('./cli/dist', import.meta.url)) }],
-    // Daily email digest (server/tasks/notifications/digest.ts), server time;
+    // Email digests every 15 minutes, each at its own time (server/tasks/notifications/digest.ts);
     // recurring cards (server/tasks/cards/recurring.ts); board automations (server/tasks/cards/automations.ts); trash purge (server/tasks/cards/trash.ts); GitHub issue import (server/tasks/git/sync.ts); card reminders (server/tasks/cards/reminders.ts); webhook retries (server/tasks/webhooks/deliver.ts); push retries (server/tasks/push/deliver.ts).
-    scheduledTasks: { '0 7 * * *': ['notifications:digest'], '*/15 * * * *': ['cards:recurring', 'git:sync'], '0 * * * *': ['cards:automations'], '30 3 * * *': ['cards:trash'], '* * * * *': ['webhooks:deliver', 'push:deliver', 'matrix:deliver', 'cards:reminders'] },
+    scheduledTasks: { '*/15 * * * *': ['notifications:digest', 'cards:recurring', 'git:sync'], '0 * * * *': ['cards:automations'], '30 3 * * *': ['cards:trash'], '* * * * *': ['webhooks:deliver', 'push:deliver', 'matrix:deliver', 'cards:reminders'] },
   },
   // UI text lives in i18n/locales/<code>.json (lazy-loaded). No URL prefixes: the
   // locale comes from the user's saved preference (users.locale, applied by the

@@ -158,8 +158,11 @@ describe('templates', () => {
     await as(boardOwner.id, sql => sql`update cards set due_date = current_date where id = ${tpl}`)
     await as(boardOwner.id, sql => sql`insert into card_assignees (card_id, user_id, board_id) values (${tpl}, ${viewer.id}, ${boardId})`)
     expect((await owner`select count(*)::int as n from notifications where card_id = ${tpl}`)[0]!.n).toBe(0)
-    await auth`update users set digest_enabled = true, email_verified_at = now() where id = ${viewer.id}`
-    const rows = await auth`select * from app.claim_digests() where user_id = ${viewer.id}`
+    await auth`update users set email_verified_at = now() where id = ${viewer.id}`
+    await owner`insert into user_digests (user_id, name, time_zone) values (${viewer.id}, 'Test digest', 'UTC')`
+    await owner`update user_digests set next_run_at = now() - interval '1 minute' where user_id = ${viewer.id}`
+    const rows = await auth`select * from app.claim_user_digests(${viewer.id})`
+    expect(rows).toHaveLength(1)
     expect(rows.flatMap(r => r.due).some((d: { cardId: string }) => d.cardId === tpl)).toBe(false)
   })
 

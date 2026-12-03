@@ -22,6 +22,7 @@ export interface Account {
   hasPassword: boolean
   /** Linked OAuth providers, e.g. ['github']. */
   providers: string[]
+  /** An active email digest carries unread notifications (so the email channel reaches somewhere). */
   digestEnabled: boolean
   /** Channels per notification event; missing = on. */
   notificationPrefs: NotificationPrefs

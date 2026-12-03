@@ -142,15 +142,6 @@ async function onTwoFactorChanged() {
   await Promise.all([refresh(), sessionList.value?.refresh()])
 }
 
-// Notifications
-async function setDigest(enabled: boolean) {
-  try {
-    await $fetch('/api/account', { method: 'PATCH', body: { digestEnabled: enabled } })
-    await refresh()
-  }
-  catch (err) { showError(err, t('account.settingFailed')) }
-}
-
 // Desktop notifications: per device, no server state.
 const desktop = useDesktopNotifications()
 onMounted(desktop.sync)
@@ -404,17 +395,7 @@ const providerLabel: Record<string, string> = { discord: 'Discord', github: 'Git
           @changed="refresh()"
         />
 
-        <section class="space-y-4">
-          <h2 class="text-lg font-medium">
-            {{ t('common.email') }}
-          </h2>
-          <USwitch
-            :model-value="account.digestEnabled"
-            :label="t('account.notifications.digest')"
-            :description="t('account.notifications.digestDescription')"
-            @update:model-value="setDigest"
-          />
-        </section>
+        <DigestList @changed="refresh()" />
 
         <section class="space-y-4">
           <h2 class="text-lg font-medium">

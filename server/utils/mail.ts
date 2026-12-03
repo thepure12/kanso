@@ -113,24 +113,35 @@ interface DigestCard {
   cardTitle: string
 }
 
-/**
- * Daily digest of unread notifications (`text`, e.g. "Ann commented", already
- * in the recipient's language) and cards due soon. Called by the scheduled task.
- */
-export async function sendDigestEmail(i18n: I18nContext, to: string, name: string, items: (DigestCard & { text: string })[], due: (DigestCard & { dueDate: string })[]) {
+/** What one email digest holds; empty sections are left out. */
+export interface DigestContent {
+  /** The digest's name (user_digests.name). */
+  digestName: string
+  /** Unread notifications, `text` e.g. "Ann commented", already in the recipient's language. */
+  items: (DigestCard & { text: string })[]
+  due: (DigestCard & { dueDate: string })[]
+  /** The digest's card list, `detail` e.g. "In progress · Due 3 Dec", already in the recipient's language. */
+  cards: (DigestCard & { detail: string })[]
+}
+
+/** An email digest (user_digests). Called by the scheduled task. */
+export async function sendDigestEmail(i18n: I18nContext, to: string, name: string, content: DigestContent) {
   const { t } = i18n
+  const { digestName, items, due, cards } = content
   const base = siteUrl()
   const cardLink = (i: DigestCard) => `${base}/boards/${i.boardId}?card=${i.cardId}`
   const dueText = (i: { dueDate: string }) => t('mail.digest.due', { date: formatDate(i.dueDate, i18n.locale) })
+  const subject = t('mail.digest.subject', { name: digestName })
   const text = [
     t('mail.digest.greeting', { name }),
+    ...(cards.length ? ['', `${t('mail.digest.cards')}:`, ...cards.map(i => `- ${i.cardTitle} (${i.boardName}): ${i.detail}\n  ${cardLink(i)}`)] : []),
     ...(items.length ? ['', `${t('mail.digest.since')}:`, ...items.map(i => `- ${i.cardTitle} (${i.boardName}): ${i.text}\n  ${cardLink(i)}`)] : []),
     ...(due.length ? ['', `${t('mail.digest.dueSoon')}:`, ...due.map(i => `- ${i.cardTitle} (${i.boardName}): ${dueText(i)}\n  ${cardLink(i)}`)] : []),
-    '', t('mail.digest.turnOffText', { url: `${base}/account` }),
+    '', t('mail.digest.turnOffText', { name: digestName, url: `${base}/account` }),
   ].join('\n')
 
   if (!mailConfigured()) {
-    console.info(`[mail] Digest for ${to}:\n${text}`)
+    console.info(`[mail] Digest "${digestName}" for ${to}:\n${text}`)
     return
   }
   const list = <T extends DigestCard>(rows: T[], detail: (i: T) => string) => rows.map(i => `
@@ -145,13 +156,14 @@ export async function sendDigestEmail(i18n: I18nContext, to: string, name: strin
     : ''
   await sendMail({
     to,
-    subject: t('mail.digest.subject'),
+    subject,
     text,
-    html: layout(i18n.locale, t('mail.digest.subject'), `
+    html: layout(i18n.locale, subject, `
       <h1 style="margin:0;font-size:20px;line-height:28px;font-weight:600;color:#18181b;">${escapeHtml(t('mail.digest.heading', { name }))}</h1>
+      ${section(escapeHtml(t('mail.digest.cards')), list(cards, i => i.detail))}
       ${section(escapeHtml(t('mail.digest.since')), list(items, i => i.text))}
       ${section(escapeHtml(t('mail.digest.dueSoon')), list(due, dueText))}`,
-    `${escapeHtml(t('mail.digest.footer'))} <a href="${escapeHtml(base)}/account" style="color:#a1a1aa;">${escapeHtml(t('mail.digest.turnOff'))}</a>.`),
+    `${escapeHtml(t('mail.digest.footer', { name: digestName }))} <a href="${escapeHtml(base)}/account" style="color:#a1a1aa;">${escapeHtml(t('mail.digest.turnOff'))}</a>.`),
   })
 }
 

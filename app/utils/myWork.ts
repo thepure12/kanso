@@ -100,3 +100,15 @@ export function myWorkSummary(cards: MyWorkCard[], today: string): Record<MyWork
 export function withCompleted(cards: MyWorkCard[], id: string, completed: boolean): MyWorkCard[] {
   return cards.map(c => c.id === id ? { ...c, completed, done: completed || (c.done && !c.completed) } : c)
 }
+
+/** False while a panel query names people = 'people' without picking anyone. */
+export function myWorkConfigComplete(c: MyWorkPanelConfig): boolean {
+  return c.people !== 'people' || c.userIds.length > 0
+}
+
+/** A plain copy of an edited query to send (userIds only for people = 'people'). */
+export function cleanMyWorkConfig(c: MyWorkPanelConfig): MyWorkPanelConfig {
+  // JSON: a plain deep copy of a reactive form (structuredClone refuses proxies).
+  const copy = JSON.parse(JSON.stringify(c)) as MyWorkPanelConfig
+  return { ...copy, userIds: copy.people === 'people' ? copy.userIds : [] }
+}

@@ -66,7 +66,9 @@ export const users = pgTable('users', {
   emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
   // Bumped on password or email change; sessions carrying an older value are rejected.
   sessionVersion: integer('session_version').notNull().default(0),
-  // Opt-in daily email digest of unread notifications (server/tasks/notifications/digest.ts).
+  // Old on/off daily digest, replaced by user_digests (0167_user_digests_rls.sql
+  // copied it there). Unused; kept until every branch on a shared dev database
+  // has moved on, then dropped together with app.claim_digests().
   digestEnabled: boolean('digest_enabled').notNull().default(false),
   digestSentAt: timestamp('digest_sent_at', { withTimezone: true }),
   // UI language ('en', 'de'; null = browser). Also picks the language of mails and webhook messages.
@@ -268,6 +270,37 @@ export const myWorkPanels = pgTable('my_work_panels', {
   index('my_work_panels_user_idx').on(t.userId, t.position),
   check('my_work_panels_name_length', sql`char_length(${t.name}) between 1 and 50`),
   check('my_work_panels_config_shape', sql`jsonb_typeof(${t.config}) = 'object' and pg_column_size(${t.config}) < 16384`),
+])
+
+// Scheduled email digests (shared/digests.ts): each sent on its weekdays at
+// send_time in time_zone, with unread notifications, cards due soon and/or a
+// My work style card list (`cards`, null = none). Personal: each user sees and
+// changes only their own rows. next_run_at is set by a trigger; sent by
+// app.claim_user_digests (server/tasks/notifications/digest.ts). See
+// 0167_user_digests_rls.sql.
+export const userDigests = pgTable('user_digests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  sendTime: text('send_time').notNull().default('07:00'),
+  timeZone: text('time_zone').notNull(),
+  weekdays: smallint('weekdays').array().notNull().default(sql`'{1,2,3,4,5,6,7}'`),
+  includeNotifications: boolean('include_notifications').notNull().default(true),
+  includeDue: boolean('include_due').notNull().default(true),
+  cards: jsonb('cards').$type<MyWorkPanelConfig>(),
+  active: boolean('active').notNull().default(true),
+  nextRunAt: timestamp('next_run_at', { withTimezone: true }),
+  lastSentAt: timestamp('last_sent_at', { withTimezone: true }),
+  createdAt: createdAt(),
+}, t => [
+  index('user_digests_user_idx').on(t.userId),
+  index('user_digests_next_run_idx').on(t.nextRunAt).where(sql`${t.active}`),
+  uniqueIndex('user_digests_name_unique').on(t.userId, sql`lower(${t.name})`),
+  check('user_digests_name_length', sql`char_length(${t.name}) between 1 and 50`),
+  check('user_digests_send_time', sql`${t.sendTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+  check('user_digests_weekdays', sql`cardinality(${t.weekdays}) between 1 and 7 and ${t.weekdays} <@ '{1,2,3,4,5,6,7}'::smallint[]`),
+  check('user_digests_cards_shape', sql`${t.cards} is null or (jsonb_typeof(${t.cards}) = 'object' and pg_column_size(${t.cards}) < 16384)`),
+  check('user_digests_has_content', sql`${t.includeNotifications} or ${t.includeDue} or ${t.cards} is not null`),
 ])
 
 // Per-user notification settings for a board; no row = all, following the

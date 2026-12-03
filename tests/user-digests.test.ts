@@ -1,0 +1,180 @@
+// Email digests (0167_user_digests_rls.sql): personal rows, the schedule
+// trigger (app.digest_next_run) and app.claim_user_digests. Created users are
+// deleted at the end as the owner role (their digests go with them).
+import { randomUUID } from 'node:crypto'
+import postgres from 'postgres'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+const app = postgres(process.env.NUXT_DATABASE_URL!, { onnotice: () => {} })
+const auth = postgres(process.env.NUXT_AUTH_DATABASE_URL!, { onnotice: () => {} })
+const owner = postgres(process.env.MIGRATION_DATABASE_URL!, { onnotice: () => {} })
+
+function as<T>(userId: string, fn: (sql: postgres.TransactionSql) => Promise<T>) {
+  return app.begin(async (sql) => {
+    await sql`select set_config('app.user_id', ${userId}, true)`
+    return fn(sql)
+  }) as Promise<T>
+}
+
+async function rejectsWith(p: Promise<unknown>, code: string) {
+  await expect(p).rejects.toMatchObject({ code })
+}
+
+const created: string[] = []
+type User = { id: string, email: string }
+async function createUser(name: string, verified = true): Promise<User> {
+  const [u] = await auth`insert into users (email, name, email_verified_at) values (${`${name}-${randomUUID()}@test.local`}, ${name}, ${verified ? new Date() : null}) returning id, email`
+  created.push(u!.id)
+  return u as User
+}
+
+async function addDigest(user: User, fields: Record<string, unknown> = {}): Promise<string> {
+  const row = { user_id: user.id, name: `Digest ${randomUUID().slice(0, 8)}`, time_zone: 'UTC', ...fields }
+  const [d] = await as(user.id, sql => sql`insert into user_digests ${sql(row)} returning id`)
+  return d!.id
+}
+
+/** Makes a digest due now, as if its send time had just passed. */
+const makeDue = (id: string) => owner`update user_digests set next_run_at = now() - interval '1 minute' where id = ${id}`
+const claim = (user: User) => auth`select * from app.claim_user_digests(${user.id})`
+
+afterAll(async () => {
+  await owner`delete from boards where id in (select board_id from board_members where user_id = any(${created}))`
+  await owner`delete from users where id = any(${created})`
+  await Promise.all([app.end(), auth.end(), owner.end()])
+})
+
+describe('app.digest_next_run', () => {
+  const next = async (time: string, tz: string, days: number[], after: string) =>
+    (await owner`select app.digest_next_run(${time}, ${tz}, ${days}::smallint[], ${after}::timestamptz) as t`)[0]!.t as Date
+
+  it('takes today when the time has not passed, else the next picked weekday', async () => {
+    // 2026-12-02 is a Wednesday.
+    expect((await next('07:00', 'UTC', [1, 2, 3, 4, 5, 6, 7], '2026-12-02T06:00Z')).toISOString()).toBe('2026-12-02T07:00:00.000Z')
+    expect((await next('07:00', 'UTC', [1, 2, 3, 4, 5, 6, 7], '2026-12-02T07:00Z')).toISOString()).toBe('2026-12-03T07:00:00.000Z')
+    // Monday only: the following Monday.
+    expect((await next('07:00', 'UTC', [1], '2026-12-02T06:00Z')).toISOString()).toBe('2026-12-07T07:00:00.000Z')
+    // Wednesday only, already past: a week later.
+    expect((await next('07:00', 'UTC', [3], '2026-12-02T08:00Z')).toISOString()).toBe('2026-12-09T07:00:00.000Z')
+  })
+
+  it('counts the time and the weekday in the digest\'s zone', async () => {
+    // 08:30 in Berlin (UTC+1 in winter) is 07:30 UTC.
+    expect((await next('08:30', 'Europe/Berlin', [3], '2026-12-02T00:00Z')).toISOString()).toBe('2026-12-02T07:30:00.000Z')
+    // 23:00 UTC Tuesday is already Wednesday in Tokyo.
+    expect((await next('09:00', 'Asia/Tokyo', [3], '2026-12-01T23:00Z')).toISOString()).toBe('2026-12-02T00:00:00.000Z')
+  })
+})
+
+describe('user_digests rows', () => {
+  let me: User, other: User
+  beforeAll(async () => {
+    ;[me, other] = [await createUser('me'), await createUser('other')]
+  })
+
+  it('are personal: each user sees and changes only their own', async () => {
+    const id = await addDigest(me)
+    expect(await as(me.id, sql => sql`select id from user_digests where id = ${id}`)).toHaveLength(1)
+    expect(await as(other.id, sql => sql`select id from user_digests where id = ${id}`)).toHaveLength(0)
+    expect((await as(other.id, sql => sql`update user_digests set name = 'Mine' where id = ${id}`)).count).toBe(0)
+    expect((await as(other.id, sql => sql`delete from user_digests where id = ${id}`)).count).toBe(0)
+    await rejectsWith(as(other.id, sql => sql`insert into user_digests (user_id, name, time_zone) values (${me.id}, 'Sneaky', 'UTC')`), '42501')
+    // The schedule, the send state and the owner are not the user's to set.
+    await rejectsWith(as(me.id, sql => sql`update user_digests set next_run_at = now() where id = ${id}`), '42501')
+    await rejectsWith(as(me.id, sql => sql`update user_digests set last_sent_at = now() where id = ${id}`), '42501')
+    await rejectsWith(as(me.id, sql => sql`update user_digests set user_id = ${other.id} where id = ${id}`), '42501')
+  })
+
+  it('get their next send time from the schedule, and none while off', async () => {
+    const id = await addDigest(me, { send_time: '07:00', weekdays: [1] })
+    const [a] = await owner`select next_run_at, (next_run_at at time zone 'UTC')::time::text as t, extract(isodow from next_run_at at time zone 'UTC')::int as d from user_digests where id = ${id}`
+    expect(a!.next_run_at.getTime()).toBeGreaterThan(Date.now())
+    expect(a).toMatchObject({ t: '07:00:00', d: 1 })
+    await as(me.id, sql => sql`update user_digests set send_time = '18:15', weekdays = '{5}' where id = ${id}`)
+    const [b] = await owner`select (next_run_at at time zone 'UTC')::time::text as t, extract(isodow from next_run_at at time zone 'UTC')::int as d from user_digests where id = ${id}`
+    expect(b).toMatchObject({ t: '18:15:00', d: 5 })
+    await as(me.id, sql => sql`update user_digests set active = false where id = ${id}`)
+    expect((await owner`select next_run_at from user_digests where id = ${id}`)[0]!.next_run_at).toBeNull()
+    await as(me.id, sql => sql`update user_digests set active = true where id = ${id}`)
+    expect((await owner`select next_run_at from user_digests where id = ${id}`)[0]!.next_run_at).not.toBeNull()
+  })
+
+  it('refuse bad schedules and empty digests', async () => {
+    await rejectsWith(addDigest(me, { time_zone: 'Nowhere/Atlantis' }), '22023')
+    await rejectsWith(addDigest(me, { send_time: '24:00' }), '23514')
+    await rejectsWith(addDigest(me, { weekdays: [] }), '23514')
+    await rejectsWith(addDigest(me, { weekdays: [0, 1] }), '23514')
+    await rejectsWith(addDigest(me, { include_notifications: false, include_due: false }), '23514')
+    // A card list alone is enough.
+    await addDigest(me, { include_notifications: false, include_due: false, cards: owner.json({ people: 'assigned' }) })
+  })
+
+  it('have names unique per user, case-insensitively', async () => {
+    await addDigest(me, { name: 'Morning' })
+    await rejectsWith(addDigest(me, { name: 'morning' }), '23505')
+    await addDigest(other, { name: 'Morning' })
+  })
+})
+
+describe('app.claim_user_digests', () => {
+  let boardOwner: User, reader: User, unverified: User
+  let cardId: string
+
+  beforeAll(async () => {
+    ;[boardOwner, reader, unverified] = [await createUser('bo'), await createUser('reader'), await createUser('unverified', false)]
+    await auth`update users set locale = 'de' where id = ${reader.id}`
+    // A board created in the same transaction notifies nobody, so in two steps.
+    const [{ id: b }] = await as(boardOwner.id, sql => sql`select id from app.create_board('Digest board', null)`) as any
+    cardId = await as(boardOwner.id, async (sql) => {
+      await sql`select app.add_board_member(${b}, ${reader.email}, 'editor')`
+      const [{ id: col }] = await sql`insert into columns (board_id, title, position) values (${b}, 'Todo', 1) returning id` as any
+      const [{ id: card }] = await sql`insert into cards (board_id, column_id, title, position, created_by, due_date) values (${b}, ${col}, 'Digest card', 1, ${boardOwner.id}, current_date) returning id` as any
+      await sql`insert into card_assignees (card_id, user_id, board_id) values (${card}, ${reader.id}, ${b})`
+      return card
+    })
+  })
+
+  it('cannot be called by kanban_app', async () => {
+    await rejectsWith(as(reader.id, sql => sql`select * from app.claim_user_digests()`), '42501')
+  })
+
+  it('claims only digests that are due, once, and moves them on', async () => {
+    const id = await addDigest(reader)
+    expect(await claim(reader)).toEqual([])
+    await makeDue(id)
+    const rows = await claim(reader)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ digest_id: id, user_id: reader.id, locale: 'de', time_zone: 'UTC', cards: null })
+    expect(rows[0]!.items).toEqual([expect.objectContaining({ cardId, cardTitle: 'Digest card', kind: 'assigned', actorName: 'bo' })])
+    expect(rows[0]!.due).toEqual([expect.objectContaining({ cardId, cardTitle: 'Digest card' })])
+    expect(await claim(reader)).toEqual([])
+    const [d] = await owner`select next_run_at, last_sent_at from user_digests where id = ${id}`
+    expect(d!.next_run_at.getTime()).toBeGreaterThan(Date.now())
+    expect(d!.last_sent_at).not.toBeNull()
+
+    // Next time: only notifications since this send.
+    await makeDue(id)
+    expect((await claim(reader))[0]!.items).toEqual([])
+    await as(boardOwner.id, sql => sql`insert into card_comments (card_id, board_id, author_id, body) select ${cardId}, board_id, ${boardOwner.id}, 'ping' from cards where id = ${cardId}`)
+    await makeDue(id)
+    expect((await claim(reader))[0]!.items.map((i: { kind: string }) => i.kind)).toEqual(['commented'])
+    await owner`delete from user_digests where id = ${id}`
+  })
+
+  it('fills only the sections the digest asks for and returns its card query', async () => {
+    const query = { people: 'assigned', userIds: [], columns: ['Todo'], boardIds: [], tags: [], priorities: [], due: [], showDone: false }
+    const id = await addDigest(reader, { include_notifications: false, include_due: false, cards: owner.json(query) })
+    await makeDue(id)
+    const [row] = await claim(reader)
+    expect(row).toMatchObject({ items: [], due: [], cards: query })
+    await owner`delete from user_digests where id = ${id}`
+  })
+
+  it('skips digests that are off and users without a verified email', async () => {
+    const off = await addDigest(reader, { active: false })
+    await owner`update user_digests set next_run_at = now() - interval '1 minute' where id = ${off}`
+    expect(await claim(reader)).toEqual([])
+    await makeDue(await addDigest(unverified))
+    expect(await claim(unverified)).toEqual([])
+  })
+})

@@ -11,6 +11,7 @@ import type { AdminUser, AuditLogPage, InstanceSettings } from '#shared/types/ad
 import type { Account, AccountSession } from '#shared/types/account'
 import type { SearchResults } from '#shared/types/search'
 import type { MyWork, MyWorkOptions, MyWorkPanel } from '#shared/types/myWork'
+import { DIGESTS_MAX, type Digest } from '../../shared/digests'
 import { signEmailToken } from '../../server/utils/emailToken'
 import { base32Decode, totpCode, totpStep } from '../../server/utils/totp'
 import { setupApi } from './server'
@@ -1796,15 +1797,56 @@ describe('password reset', () => {
 })
 
 describe('account', () => {
-  it('shows and edits the profile and digest setting', async () => {
+  it('shows and edits the profile', async () => {
     const user = await signUp('Profile')
     const acc = await user.req<Account>('/api/account')
     expect(acc.data).toEqual({ name: 'Profile', email: user.email, hasPassword: true, providers: [], digestEnabled: false, notificationPrefs: {}, notifyWatching: true, locale: null, twoFactorEnabled: false, recoveryCodesLeft: 0, avatarUrl: null })
-    expect((await user.req('/api/account', { method: 'PATCH', body: { name: 'Renamed', digestEnabled: true } })).status).toBe(200)
-    expect((await user.req<Account>('/api/account')).data).toMatchObject({ name: 'Renamed', digestEnabled: true })
+    expect((await user.req('/api/account', { method: 'PATCH', body: { name: 'Renamed' } })).status).toBe(200)
+    expect((await user.req<Account>('/api/account')).data).toMatchObject({ name: 'Renamed' })
     expect((await user.req('/api/account', { method: 'PATCH', body: {} })).status).toBe(400)
+  })
+
+  it('adds, changes and deletes email digests', async () => {
+    const [user, other] = [await signUp('Digests'), await signUp('Outsider')]
+    const body = { name: 'Morning', sendTime: '07:30', timeZone: 'Europe/Berlin', weekdays: [5, 1, 1], includeNotifications: true, includeDue: false, cards: null, active: true }
+    const created = await user.req<Digest>('/api/account/digests', { method: 'POST', body })
+    expect(created.status).toBe(200)
+    expect(created.data).toMatchObject({ name: 'Morning', sendTime: '07:30', weekdays: [1, 5], lastSentAt: null })
+    expect(Date.parse(created.data.nextRunAt!)).toBeGreaterThan(Date.now())
+    // Email notifications now reach a digest.
+    expect((await user.req<Account>('/api/account')).data.digestEnabled).toBe(true)
+
+    const taken = await user.req('/api/account/digests', { method: 'POST', body })
+    expect(taken.status).toBe(409)
+    expect((taken.data as unknown as { data?: { problem?: string } }).data?.problem).toBe('nameTaken')
+    expect((await user.req('/api/account/digests', { method: 'POST', body: { ...body, name: 'Zone', timeZone: 'Nowhere/Atlantis' } })).status).toBe(400)
+    expect((await user.req('/api/account/digests', { method: 'POST', body: { ...body, name: 'Empty', includeNotifications: false } })).status).toBe(400)
+    expect((await user.req('/api/account/digests', { method: 'POST', body: { ...body, name: 'Late', sendTime: '25:00' } })).status).toBe(400)
+
+    const cards = { people: 'anyone', userIds: [], columns: ['Doing'], boardIds: [], tags: [], priorities: ['urgent'], due: [], showDone: false }
+    const patched = await user.req<Digest>(`/api/account/digests/${created.data.id}`, { method: 'PATCH', body: { includeNotifications: false, cards } })
+    expect(patched.data).toMatchObject({ includeNotifications: false, cards })
+    expect((await user.req<Account>('/api/account')).data.digestEnabled).toBe(false)
+    // Leaving nothing to send is refused.
+    expect((await user.req(`/api/account/digests/${created.data.id}`, { method: 'PATCH', body: { cards: null } })).status).toBe(400)
+    expect((await user.req<Digest>(`/api/account/digests/${created.data.id}`, { method: 'PATCH', body: { active: false } })).data.nextRunAt).toBeNull()
+
+    // Personal: others neither see nor change it.
+    expect((await other.req<Digest[]>('/api/account/digests')).data).toEqual([])
+    expect((await other.req(`/api/account/digests/${created.data.id}`, { method: 'PATCH', body: { name: 'Mine' } })).status).toBe(404)
+    expect((await other.req(`/api/account/digests/${created.data.id}`, { method: 'DELETE' })).status).toBe(404)
+    expect((await user.req<Digest[]>('/api/account/digests')).data.map(d => d.name)).toEqual(['Morning'])
+
+    // At most DIGESTS_MAX.
+    for (let i = 1; i < DIGESTS_MAX; i++) {
+      expect((await user.req('/api/account/digests', { method: 'POST', body: { ...body, name: `D${i}`, active: false } })).status).toBe(200)
+    }
+    expect((await user.req('/api/account/digests', { method: 'POST', body: { ...body, name: 'One too many' } })).status).toBe(409)
+
+    expect((await user.req(`/api/account/digests/${created.data.id}`, { method: 'DELETE' })).status).toBe(200)
+    expect((await user.req<Digest[]>('/api/account/digests')).data).toHaveLength(DIGESTS_MAX - 1)
     // Off again: a dev server's scheduled digest would otherwise mail this address.
-    await user.req('/api/account', { method: 'PATCH', body: { digestEnabled: false } })
+    for (const d of (await user.req<Digest[]>('/api/account/digests')).data) await user.req(`/api/account/digests/${d.id}`, { method: 'DELETE' })
   })
 
   it('saves notification settings', async () => {

@@ -1,0 +1,108 @@
+<script setup lang="ts">
+import type { MyWorkOptions } from '#shared/types/myWork'
+import { emptyMyWorkPanelConfig, type MyWorkPanelConfig } from '#shared/myWork'
+import { DIGEST_NAME_MAX, digestWeekdays, newDigest, type Digest, type DigestInput } from '#shared/digests'
+
+// Add or edit an email digest (opened through useOverlay from DigestList).
+// Closes with the digest to save, or null when cancelled.
+const props = defineProps<{ digest?: Digest, options: MyWorkOptions }>()
+const emit = defineEmits<{ close: [DigestInput | null] }>()
+const { t, locale } = useI18n()
+
+const start = props.digest ?? newDigest(browserTimeZone())
+const name = ref(start.name)
+const sendTime = ref(start.sendTime)
+const timeZone = ref(start.timeZone)
+const weekdays = ref<number[]>([...start.weekdays])
+const includeNotifications = ref(start.includeNotifications)
+const includeDue = ref(start.includeDue)
+const withCards = ref(!!start.cards)
+const cards = ref<MyWorkPanelConfig>(structuredClone(toRaw(start.cards) ?? emptyMyWorkPanelConfig()))
+const active = ref(start.active)
+
+const nameError = ref<string>()
+const zoneItems = computed(() => timeZoneOptions(timeZone.value))
+const noSection = computed(() => !includeNotifications.value && !includeDue.value && !withCards.value)
+
+function toggleDay(day: number) {
+  weekdays.value = weekdays.value.includes(day) ? weekdays.value.filter(d => d !== day) : [...weekdays.value, day].sort()
+}
+
+function submit() {
+  nameError.value = name.value.trim() ? undefined : t('account.digests.nameRequired')
+  if (nameError.value || noSection.value || !weekdays.value.length || !/^\d\d:\d\d$/.test(sendTime.value)) return
+  if (withCards.value && !myWorkConfigComplete(cards.value)) return
+  emit('close', {
+    name: name.value.trim(),
+    sendTime: sendTime.value,
+    timeZone: timeZone.value,
+    weekdays: [...weekdays.value],
+    includeNotifications: includeNotifications.value,
+    includeDue: includeDue.value,
+    cards: withCards.value ? cleanMyWorkConfig(cards.value) : null,
+    active: active.value,
+  })
+}
+</script>
+
+<template>
+  <UModal
+    :title="props.digest ? t('account.digests.editTitle') : t('account.digests.addTitle')"
+    :description="t('account.digests.hint')"
+    :close="false"
+    @update:open="(open: boolean) => { if (!open) emit('close', null) }"
+  >
+    <template #body>
+      <form id="digest-form" class="space-y-4" @submit.prevent="submit">
+        <UFormField :label="t('account.digests.name')" :error="nameError" required>
+          <UInput v-model="name" class="w-full" autofocus :maxlength="DIGEST_NAME_MAX" :placeholder="t('account.digests.namePlaceholder')" @update:model-value="nameError = undefined" />
+        </UFormField>
+
+        <div class="grid gap-4 sm:grid-cols-[8rem_1fr]">
+          <UFormField :label="t('account.digests.time')" required>
+            <UInput v-model="sendTime" type="time" class="w-full" required />
+          </UFormField>
+          <UFormField :label="t('account.digests.timeZone')">
+            <USelectMenu v-model="timeZone" :items="zoneItems" icon="i-lucide-globe" class="w-full" />
+          </UFormField>
+        </div>
+
+        <UFormField :label="t('account.digests.days')" :error="weekdays.length ? undefined : t('account.digests.pickDays')">
+          <div class="flex flex-wrap gap-1" role="group">
+            <UButton
+              v-for="day in digestWeekdays"
+              :key="day"
+              size="sm"
+              :variant="weekdays.includes(day) ? 'solid' : 'outline'"
+              :color="weekdays.includes(day) ? 'primary' : 'neutral'"
+              :label="weekdayName(day, locale)"
+              :aria-label="weekdayName(day, locale, 'long')"
+              :aria-pressed="weekdays.includes(day)"
+              @click="toggleDay(day)"
+            />
+          </div>
+        </UFormField>
+
+        <UFormField :label="t('account.digests.content')" :error="noSection ? t('account.digests.pickSection') : undefined">
+          <div class="space-y-3 pt-1">
+            <USwitch v-model="includeNotifications" :label="t('account.digests.notifications')" :description="t('account.digests.notificationsDescription')" />
+            <USwitch v-model="includeDue" :label="t('account.digests.due')" :description="t('account.digests.dueDescription')" />
+            <USwitch v-model="withCards" :label="t('account.digests.cards')" :description="t('account.digests.cardsDescription')" />
+          </div>
+        </UFormField>
+
+        <div v-if="withCards" class="rounded-md border border-default p-3">
+          <MyWorkFilterFields v-model="cards" :options="props.options" />
+        </div>
+
+        <USwitch v-model="active" :label="t('account.digests.active')" />
+      </form>
+    </template>
+    <template #footer>
+      <div class="flex justify-end gap-2 w-full">
+        <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="emit('close', null)" />
+        <UButton type="submit" form="digest-form" :label="t('common.save')" />
+      </div>
+    </template>
+  </UModal>
+</template>
