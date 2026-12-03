@@ -1554,6 +1554,8 @@
       "reminder": "Reminder",
       "snoozed": "Snoozed",
       "woke": "Back from snooze",
+      "completed": "Marked complete",
+      "reopened": "Reopened",
       "checklist_assigned": "Checklist item assigned"
     }
   },

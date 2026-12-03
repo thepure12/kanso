@@ -1554,6 +1554,8 @@
       "reminder": "Erinnerung",
       "snoozed": "Zurückgestellt",
       "woke": "Zurück aus dem Zurückstellen",
+      "completed": "Als erledigt markiert",
+      "reopened": "Wieder geöffnet",
       "checklist_assigned": "Checklistenpunkt zugewiesen"
     }
   },

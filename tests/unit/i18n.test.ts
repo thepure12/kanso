@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { baseCompile } from '@intlify/message-compiler'
 import { describe, expect, it } from 'vitest'
 import { createTranslator, locales } from '../../shared/i18n'
+import { webhookEvents } from '../../shared/webhooks'
 
 type Messages = { [key: string]: string | Messages }
 
@@ -80,5 +81,14 @@ describe('createTranslator', () => {
   it('falls back to the fallback catalogue, then the key', () => {
     expect(t('only')).toBe('fallback')
     expect(t('missing.key')).toBe('missing.key')
+  })
+})
+
+describe('event labels', () => {
+  it('names every activity kind offered by the event pickers (webhooks, Matrix, digests)', () => {
+    for (const l of locales) {
+      const flat = flatten(catalogues[l]!)
+      for (const k of webhookEvents) expect(flat[`webhooks.eventLabels.${k}`], `${l}: ${k}`).toBeTypeOf('string')
+    }
   })
 })
