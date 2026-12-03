@@ -178,3 +178,54 @@ describe('app.claim_user_digests', () => {
     expect(await claim(unverified)).toEqual([])
   })
 })
+
+describe('user_digest_runs', () => {
+  let me: User, other: User
+  beforeAll(async () => {
+    ;[me, other] = [await createUser('runs'), await createUser('runs-other')]
+  })
+  const record = (digest: string, content: unknown, emailed = false) =>
+    auth`select app.record_user_digest_run(${digest}, ${emailed}, ${auth.json(content as never)}) as id`.then(r => r[0]!.id as string | null)
+
+  it('are written only by app.record_user_digest_run, as kanban_auth', async () => {
+    const digest = await addDigest(me)
+    await rejectsWith(as(me.id, sql => sql`select app.record_user_digest_run(${digest}, false, '{}'::jsonb)`), '42501')
+    await rejectsWith(as(me.id, sql => sql`insert into user_digest_runs (digest_id, user_id, content) values (${digest}, ${me.id}, '{}')`), '42501')
+    const id = await record(digest, { items: [], due: null, cards: null }, true)
+    expect(id).toBeTruthy()
+    expect(await record(randomUUID(), {})).toBeNull()
+    const [row] = await owner`select user_id, emailed, content from user_digest_runs where id = ${id}`
+    expect(row).toMatchObject({ user_id: me.id, emailed: true, content: { items: [], due: null, cards: null } })
+  })
+
+  it('are personal: read and deleted only by their user, and go with the digest', async () => {
+    const digest = await addDigest(me)
+    const id = await record(digest, { items: [], due: [], cards: null })
+    expect(await as(me.id, sql => sql`select id from user_digest_runs where id = ${id}`)).toHaveLength(1)
+    expect(await as(other.id, sql => sql`select id from user_digest_runs where id = ${id}`)).toHaveLength(0)
+    expect((await as(other.id, sql => sql`delete from user_digest_runs where id = ${id}`)).count).toBe(0)
+    await rejectsWith(as(me.id, sql => sql`update user_digest_runs set emailed = true where id = ${id}`), '42501')
+    expect((await as(me.id, sql => sql`delete from user_digest_runs where id = ${id}`)).count).toBe(1)
+    const again = await record(digest, { items: [], due: [], cards: null })
+    await as(me.id, sql => sql`delete from user_digests where id = ${digest}`)
+    expect(await owner`select id from user_digest_runs where id = ${again}`).toHaveLength(0)
+  })
+
+  it('keep the newest 30 per digest', async () => {
+    const digest = await addDigest(me)
+    const keep = await addDigest(me)
+    await record(keep, { n: 0 })
+    for (let n = 1; n <= 32; n++) await record(digest, { n })
+    const rows = await owner`select (content->>'n')::int as n from user_digest_runs where digest_id = ${digest} order by created_at, id`
+    expect(rows).toHaveLength(30)
+    expect(rows.map(r => r.n)).not.toContain(1)
+    expect(rows.map(r => r.n)).toContain(32)
+    expect(await owner`select id from user_digest_runs where digest_id = ${keep}`).toHaveLength(1)
+  })
+
+  it('send_email can be changed by the user', async () => {
+    const digest = await addDigest(me, { send_email: false })
+    await as(me.id, sql => sql`update user_digests set send_email = true where id = ${digest}`)
+    expect((await owner`select send_email from user_digests where id = ${digest}`)[0]!.send_email).toBe(true)
+  })
+})

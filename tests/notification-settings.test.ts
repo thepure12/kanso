@@ -142,6 +142,13 @@ describe('prefs', () => {
     const [row] = await auth`select * from app.claim_user_digests(${cid.id})`
     expect(row!.items.map((i: { kind: string }) => i.kind)).toEqual(['assigned'])
     await owner_`delete from user_digests where user_id = ${cid.id}`
+    // A digest shown in the app only follows the inbox channel instead.
+    await owner_`insert into user_digests (user_id, name, time_zone, send_email) values (${cid.id}, 'App digest', 'UTC', false)`
+    await owner_`update user_digests set next_run_at = now() - interval '1 minute' where user_id = ${cid.id}`
+    const [app] = await auth`select * from app.claim_user_digests(${cid.id})`
+    expect(app!.send_email).toBe(false)
+    expect(app!.items.map((i: { kind: string }) => i.kind)).toEqual(['moved', 'assigned'])
+    await owner_`delete from user_digests where user_id = ${cid.id}`
     await setPrefs(cid, {})
   })
 })

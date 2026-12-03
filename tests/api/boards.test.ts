@@ -11,7 +11,7 @@ import type { AdminUser, AuditLogPage, InstanceSettings } from '#shared/types/ad
 import type { Account, AccountSession } from '#shared/types/account'
 import type { SearchResults } from '#shared/types/search'
 import type { MyWork, MyWorkOptions, MyWorkPanel } from '#shared/types/myWork'
-import { DIGESTS_MAX, type Digest } from '../../shared/digests'
+import { DIGESTS_MAX, type Digest, type DigestRun, type DigestRunSummary } from '../../shared/digests'
 import { signEmailToken } from '../../server/utils/emailToken'
 import { base32Decode, totpCode, totpStep } from '../../server/utils/totp'
 import { setupApi } from './server'
@@ -1847,6 +1847,37 @@ describe('account', () => {
     expect((await user.req<Digest[]>('/api/account/digests')).data).toHaveLength(DIGESTS_MAX - 1)
     // Off again: a dev server's scheduled digest would otherwise mail this address.
     for (const d of (await user.req<Digest[]>('/api/account/digests')).data) await user.req(`/api/account/digests/${d.id}`, { method: 'DELETE' })
+  })
+
+  it('keeps digests in the app only and shows their recorded runs', async () => {
+    const [user, other] = [await signUp('DigestRuns'), await signUp('RunOutsider')]
+    const body = { name: 'App', sendTime: '07:30', timeZone: 'UTC', weekdays: [1], includeNotifications: true, includeDue: false, cards: null, active: true }
+    const created = await user.req<Digest>('/api/account/digests', { method: 'POST', body })
+    // sendEmail defaults to on.
+    expect(created.data.sendEmail).toBe(true)
+    const patched = await user.req<Digest>(`/api/account/digests/${created.data.id}`, { method: 'PATCH', body: { sendEmail: false } })
+    expect(patched.data.sendEmail).toBe(false)
+    // An in-app digest carries no email notifications.
+    expect((await user.req<Account>('/api/account')).data.digestEnabled).toBe(false)
+    const id = created.data.id
+
+    expect((await user.req<DigestRunSummary[]>(`/api/account/digests/${id}/runs`)).data).toEqual([])
+    expect((await user.req(`/api/account/digests/${id}/runs/latest`)).status).toBe(404)
+    const record = (n: number) => authDb`select app.record_user_digest_run(${id}, false, ${authDb.json({ items: [], due: null, cards: [{ boardId: randomUUID(), boardName: 'B', cardId: randomUUID(), cardTitle: `Card ${n}`, columnTitle: 'Doing', dueDate: null, priority: null }] })}) as id`
+    const [{ id: first }] = await record(1) as unknown as [{ id: string }]
+    await record(2)
+    const runs = (await user.req<DigestRunSummary[]>(`/api/account/digests/${id}/runs`)).data
+    expect(runs).toHaveLength(2)
+    expect(runs[1]!.id).toBe(first)
+    expect((await user.req<DigestRun>(`/api/account/digests/${id}/runs/latest`)).data.content.cards![0]!.cardTitle).toBe('Card 2')
+    expect((await user.req<DigestRun>(`/api/account/digests/${id}/runs/${first}`)).data).toMatchObject({ id: first, digestId: id, emailed: false })
+    expect((await user.req(`/api/account/digests/${id}/runs/nope`)).status).toBe(400)
+
+    // Personal.
+    expect((await other.req(`/api/account/digests/${id}/runs`)).status).toBe(404)
+    expect((await other.req(`/api/account/digests/${id}/runs/latest`)).status).toBe(404)
+    expect((await other.req(`/api/account/digests/${id}/runs/${first}`)).status).toBe(404)
+    expect((await user.req(`/api/account/digests/${id}`, { method: 'DELETE' })).status).toBe(200)
   })
 
   it('saves notification settings', async () => {

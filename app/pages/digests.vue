@@ -1,0 +1,100 @@
+<script setup lang="ts">
+import type { Digest, DigestRun, DigestRunSummary } from '#shared/digests'
+
+// The user's digests in the app: what each held at its latest scheduled run
+// (it changes only at the digest's times), plus the earlier kept runs.
+// ?digest=<id> picks the digest, ?run=<id> an earlier run.
+const { t, locale } = useI18n()
+const i18n = useI18nContext()
+const route = useRoute()
+const router = useRouter()
+useHead({ title: () => t('digests.title') })
+
+const { data: digestData, error: digestsError } = await useFetch<Digest[]>('/api/account/digests', { key: 'account-digests', default: () => [] })
+const digests = computed(() => digestData.value ?? [])
+
+const digestId = computed({
+  get: () => {
+    const q = route.query.digest
+    return digests.value.find(d => d.id === q)?.id ?? digests.value[0]?.id
+  },
+  set: (id: string | undefined) => { router.replace({ query: { ...route.query, digest: id, run: undefined } }) },
+})
+const digest = computed(() => digests.value.find(d => d.id === digestId.value) ?? null)
+const runId = computed({
+  get: () => typeof route.query.run === 'string' ? route.query.run : 'latest',
+  set: (id: string) => { router.replace({ query: { ...route.query, run: id === 'latest' ? undefined : id } }) },
+})
+
+const { data: runs } = await useFetch<DigestRunSummary[]>(() => `/api/account/digests/${digestId.value}/runs`, {
+  immediate: !!digestId.value, watch: [digestId], default: () => [],
+})
+const { data: run, status: runStatus, error: runError } = await useFetch<DigestRun>(() => `/api/account/digests/${digestId.value}/runs/${runId.value}`, {
+  immediate: !!digestId.value, watch: [digestId, runId],
+})
+const noRunYet = computed(() => runError.value?.statusCode === 404 && runId.value === 'latest')
+
+const localZone = ref<string>()
+const today = ref(isoDate())
+onMounted(() => { localZone.value = browserTimeZone() })
+
+const digestItems = computed(() => digests.value.map(d => ({ label: d.name, value: d.id })))
+const runItems = computed(() => (runs.value ?? []).map((r, i) => ({
+  label: i === 0 ? t('digests.latestRun', { when: formatDateTime(r.createdAt, locale.value) }) : formatDateTime(r.createdAt, locale.value),
+  value: i === 0 ? 'latest' : r.id,
+  icon: r.emailed ? 'i-lucide-mail' : undefined,
+})))
+</script>
+
+<template>
+  <UContainer class="py-8 space-y-6 max-w-4xl">
+    <div class="flex flex-wrap items-center gap-3">
+      <UIcon name="i-lucide-newspaper" class="size-6 text-muted" />
+      <div class="me-auto">
+        <h1 class="text-2xl font-semibold">
+          {{ t('digests.title') }}
+        </h1>
+        <p class="text-sm text-muted">
+          {{ t('digests.description') }}
+        </p>
+      </div>
+      <UButton to="/account?tab=notifications" icon="i-lucide-settings" color="neutral" variant="outline" size="sm" :label="t('digests.manage')" />
+    </div>
+
+    <UAlert v-if="digestsError" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="t('digests.loadFailed')" />
+    <UEmpty
+      v-else-if="!digests.length" icon="i-lucide-newspaper" :title="t('digests.empty')" :description="t('digests.emptyDescription')"
+      :actions="[{ label: t('account.digests.add'), icon: 'i-lucide-plus', to: '/account?tab=notifications' }]"
+    />
+
+    <template v-else-if="digest">
+      <div class="flex flex-wrap items-center gap-2">
+        <USelect v-model="digestId" :items="digestItems" size="sm" class="w-56" :aria-label="t('digests.digest')" />
+        <USelect v-if="runItems.length > 1" v-model="runId" :items="runItems" size="sm" class="w-64" :aria-label="t('digests.run')" />
+      </div>
+
+      <div class="space-y-1 text-sm text-muted">
+        <p>
+          {{ describeDigestSchedule(digest, i18n, localZone) }}
+          · <UBadge :label="digest.sendEmail ? t('digests.byEmail') : t('account.digests.appOnly')" :icon="digest.sendEmail ? 'i-lucide-mail' : 'i-lucide-monitor'" color="neutral" variant="subtle" size="sm" />
+          <UBadge v-if="!digest.active" :label="t('digests.paused')" color="warning" variant="subtle" size="sm" class="ms-1" />
+        </p>
+        <p v-if="run">
+          {{ t('digests.asOf', { when: formatDateTime(run.createdAt, locale) }) }}
+          <template v-if="digest.active && digest.nextRunAt && runId === 'latest'">
+            · {{ t('digests.nextUpdate', { when: formatDateTime(digest.nextRunAt, locale) }) }}
+          </template>
+        </p>
+      </div>
+
+      <UEmpty
+        v-if="noRunYet" icon="i-lucide-clock"
+        :title="t('digests.noRunYet')"
+        :description="digest.active && digest.nextRunAt ? t('digests.firstUpdate', { when: formatDateTime(digest.nextRunAt, locale) }) : t('digests.pausedDescription')"
+      />
+      <UAlert v-else-if="runError" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="t('digests.loadFailed')" />
+      <USkeleton v-else-if="!run || runStatus === 'pending'" class="h-32" />
+      <DigestRunView v-else :content="run.content" :today="today" />
+    </template>
+  </UContainer>
+</template>

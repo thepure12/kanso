@@ -10,6 +10,7 @@ import { type BoardAccent, boardAccents } from '../../shared/boardAccents'
 import type { ColumnOutline } from '../../shared/columnOutline'
 import type { SavedViewConfig } from '../../shared/savedViews'
 import type { MyWorkPanelConfig } from '../../shared/myWork'
+import type { DigestRunContent } from '../../shared/digests'
 import type { ButtonAlign, ButtonColor, ButtonScope, ButtonStep } from '../../shared/buttons'
 import type { NotificationPrefs } from '../../shared/notificationSettings'
 import { reactionEmojis } from '../../shared/reactions'
@@ -289,6 +290,8 @@ export const userDigests = pgTable('user_digests', {
   includeDue: boolean('include_due').notNull().default(true),
   cards: jsonb('cards').$type<MyWorkPanelConfig>(),
   active: boolean('active').notNull().default(true),
+  /** Off = shown in the app only (/digests), no mail. */
+  sendEmail: boolean('send_email').notNull().default(true),
   nextRunAt: timestamp('next_run_at', { withTimezone: true }),
   lastSentAt: timestamp('last_sent_at', { withTimezone: true }),
   createdAt: createdAt(),
@@ -301,6 +304,23 @@ export const userDigests = pgTable('user_digests', {
   check('user_digests_weekdays', sql`cardinality(${t.weekdays}) between 1 and 7 and ${t.weekdays} <@ '{1,2,3,4,5,6,7}'::smallint[]`),
   check('user_digests_cards_shape', sql`${t.cards} is null or (jsonb_typeof(${t.cards}) = 'object' and pg_column_size(${t.cards}) < 16384)`),
   check('user_digests_has_content', sql`${t.includeNotifications} or ${t.includeDue} or ${t.cards} is not null`),
+])
+
+// What a digest held at each scheduled run (shared/digests.ts
+// DigestRunContent), shown on /digests. Written only by
+// app.record_user_digest_run (the digest task, kanban_auth), which keeps the
+// newest DIGEST_RUNS_KEPT per digest; users read and delete their own. See
+// 0169_user_digest_runs_rls.sql.
+export const userDigestRuns = pgTable('user_digest_runs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  digestId: uuid('digest_id').notNull().references(() => userDigests.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  emailed: boolean('emailed').notNull().default(false),
+  content: jsonb('content').notNull().$type<DigestRunContent>(),
+  createdAt: createdAt(),
+}, t => [
+  index('user_digest_runs_digest_idx').on(t.digestId, t.createdAt),
+  index('user_digest_runs_user_idx').on(t.userId),
 ])
 
 // Per-user notification settings for a board; no row = all, following the

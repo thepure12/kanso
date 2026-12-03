@@ -3,7 +3,7 @@ import { DigestModal } from '#components'
 import { DIGESTS_MAX, type Digest, type DigestInput } from '#shared/digests'
 import type { MyWorkOptions } from '#shared/types/myWork'
 
-// The user's email digests on /account (Notifications tab): list, add, edit,
+// The user's digests on /account (Notifications tab): list, add, edit,
 // switch on/off, delete. `changed` lets the page reload the account (whether
 // email notifications reach a digest).
 const emit = defineEmits<{ changed: [] }>()
@@ -26,6 +26,7 @@ function describe(d: Digest) {
     d.includeDue ? t('account.digests.due') : null,
   ].filter(Boolean)
   parts.push(sections.join(', '))
+  if (!d.sendEmail) parts.push(t('account.digests.appOnly'))
   return parts.join(' · ')
 }
 
@@ -90,6 +91,9 @@ async function remove(digest: Digest) {
         </h2>
         <p class="text-sm text-muted">
           {{ t('account.digests.description') }}
+          <ULink to="/digests" class="text-primary">
+            {{ t('account.digests.viewAll') }}
+          </ULink>
         </p>
       </div>
       <UButton
@@ -117,6 +121,9 @@ async function remove(digest: Digest) {
             {{ t('account.digests.next', { when: formatDateTime(d.nextRunAt, locale) }) }}
           </p>
         </div>
+        <UTooltip :text="t('account.digests.view')">
+          <UButton icon="i-lucide-eye" color="neutral" variant="ghost" :to="`/digests?digest=${d.id}`" :aria-label="t('account.digests.view')" />
+        </UTooltip>
         <UButton icon="i-lucide-pencil" color="neutral" variant="ghost" :aria-label="t('common.edit')" @click="edit(d)" />
         <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" :aria-label="t('common.delete')" @click="remove(d)" />
       </li>

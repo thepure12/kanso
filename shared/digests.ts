@@ -1,8 +1,10 @@
-// Scheduled email digests (user_digests, 0167_user_digests_rls.sql): each sent
+// Scheduled digests (user_digests, 0167_user_digests_rls.sql): each run
 // on its weekdays at a time in a time zone, with unread notifications, cards
-// due soon and/or a card list from a My work query (shared/myWork.ts).
+// due soon and/or a card list from a My work query (shared/myWork.ts). Every
+// run is kept for the app (user_digest_runs, 0169); `sendEmail` off = app only.
 import { z } from 'zod'
 import { myWorkPanelConfigSchema, type MyWorkPanelConfig } from './myWork'
+import type { Activity, ActivityKind, Priority } from './types/board'
 
 export const DIGEST_NAME_MAX = 50
 export const DIGESTS_MAX = 10
@@ -25,12 +27,14 @@ const digestFields = {
   /** A My work query for a card list; null = no card list. */
   cards: myWorkPanelConfigSchema.nullable(),
   active: z.boolean(),
+  /** Off = shown in the app only (/digests), never mailed. */
+  sendEmail: z.boolean(),
 }
 
 const hasContent = (d: { includeNotifications?: boolean, includeDue?: boolean, cards?: MyWorkPanelConfig | null }) =>
   d.includeNotifications || d.includeDue || !!d.cards
 
-export const createDigestSchema = z.object(digestFields).refine(hasContent, { message: 'Pick at least one section', path: ['includeNotifications'] })
+export const createDigestSchema = z.object({ ...digestFields, sendEmail: digestFields.sendEmail.default(true) }).refine(hasContent, { message: 'Pick at least one section', path: ['includeNotifications'] })
 /** PATCH: any subset; the database checks that something is left to send. */
 export const updateDigestSchema = z.object(digestFields).partial()
 
@@ -53,7 +57,42 @@ export const newDigest = (timeZone: string): DigestInput => ({
   includeDue: true,
   cards: null,
   active: true,
+  sendEmail: true,
 })
+
+/** Runs kept per digest (app.record_user_digest_run). */
+export const DIGEST_RUNS_KEPT = 30
+
+interface DigestRunCard {
+  boardId: string
+  boardName: string
+  cardId: string
+  cardTitle: string
+}
+
+/**
+ * What a digest held at one scheduled run (user_digest_runs.content), stored
+ * as data so the page words it in the reader's language. A section is null
+ * when the digest did not ask for it.
+ */
+export interface DigestRunContent {
+  items: (DigestRunCard & { actorName: string | null, kind: ActivityKind, data: Activity['data'], createdAt: string })[] | null
+  due: (DigestRunCard & { dueDate: string })[] | null
+  cards: (DigestRunCard & { columnTitle: string, dueDate: string | null, priority: Priority | null })[] | null
+}
+
+/** One run in the list of GET /api/account/digests/:id/runs. */
+export interface DigestRunSummary {
+  id: string
+  createdAt: string
+  /** Whether it went out by mail (only runs with something to report). */
+  emailed: boolean
+}
+
+export interface DigestRun extends DigestRunSummary {
+  digestId: string
+  content: DigestRunContent
+}
 
 /** Today (YYYY-MM-DD) in `timeZone`, for the due buckets of a card list. */
 export function todayIn(timeZone: string, now = new Date()): string {

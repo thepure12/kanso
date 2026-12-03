@@ -31,7 +31,7 @@ describe('DigestModal', () => {
     await flushPromises()
     await submit()
     const [[saved]] = w.emitted('close') as [[Record<string, unknown>]]
-    expect(saved).toMatchObject({ name: 'Morning', sendTime: '07:00', weekdays: [1, 2, 3, 4, 5], includeNotifications: true, includeDue: true, active: true })
+    expect(saved).toMatchObject({ name: 'Morning', sendTime: '07:00', weekdays: [1, 2, 3, 4, 5], includeNotifications: true, includeDue: true, active: true, sendEmail: true })
     expect(saved.cards).toMatchObject({ people: 'assigned', columns: [] })
     w.unmount()
   })

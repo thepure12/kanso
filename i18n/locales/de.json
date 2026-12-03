@@ -336,8 +336,8 @@
       "boardLevels": "Im Glockenmenü jedes Boards kannst du weniger Benachrichtigungen von diesem Board einstellen oder diese Tabelle dafür ändern (Anpassen)."
     },
     "digests": {
-      "title": "Zusammenfassungen per E-Mail",
-      "description": "E-Mails an den Tagen und zur Uhrzeit deiner Wahl, mit ungelesenen Benachrichtigungen, bald fälligen Karten oder einer Kartenliste wie in einem „Meine Arbeit“-Bereich. Gibt es nichts zu berichten, kommt nichts.",
+      "title": "Zusammenfassungen",
+      "description": "Überblicke an den Tagen und zur Uhrzeit deiner Wahl, mit ungelesenen Benachrichtigungen, bald fälligen Karten oder einer Kartenliste wie in einem „Meine Arbeit“-Bereich. Jeder Lauf erscheint in der App und kommt, wenn du E-Mail nicht ausschaltest, auch per E-Mail, sofern es etwas zu berichten gibt.",
       "add": "Zusammenfassung hinzufügen",
       "empty": "Noch keine Zusammenfassungen.",
       "addTitle": "Zusammenfassung hinzufügen",
@@ -353,18 +353,24 @@
       "content": "Inhalt",
       "pickSection": "Wähle mindestens einen Abschnitt",
       "notifications": "Ungelesene Benachrichtigungen",
-      "notificationsDescription": "Neu seit der letzten Zusammenfassung, für Ereignisse, bei denen oben E-Mail an ist.",
+      "notificationsDescription": "Neu seit der vorigen Zusammenfassung, für Ereignisse mit E-Mail oben (nur in der App: Ereignisse im Posteingang).",
       "due": "Bald fällig",
       "dueDescription": "Dir zugewiesene Karten und Checklistenpunkte, die bis morgen fällig sind.",
       "cards": "Kartenliste",
       "cardsDescription": "Karten, die zu einer Abfrage passen, wie in „Meine Arbeit“-Bereichen.",
-      "active": "Diese Zusammenfassung verschicken",
+      "active": "Ein",
       "everyDay": "Jeden Tag um {time}",
       "weekdaysAt": "Montag bis Freitag um {time}",
       "daysAt": "{days} um {time}",
       "next": "Nächste: {when}",
       "deleteTitle": "Zusammenfassung „{name}“ löschen?",
-      "saveFailed": "Zusammenfassung konnte nicht gespeichert werden"
+      "saveFailed": "Zusammenfassung konnte nicht gespeichert werden",
+      "activeDescription": "Wird zu ihren Zeiten aktualisiert. Aus pausiert sie.",
+      "sendEmail": "Per E-Mail senden",
+      "sendEmailDescription": "Aus: nur auf der Seite „Zusammenfassungen“, nie per E-Mail.",
+      "appOnly": "Nur in der App",
+      "view": "Ansehen",
+      "viewAll": "Deine Zusammenfassungen ansehen"
     },
     "delete": {
       "title": "Konto löschen",
@@ -2531,7 +2537,28 @@
     "markRead": "Als gelesen markieren",
     "markUnread": "Als ungelesen markieren",
     "remove": "Aus dem Posteingang entfernen",
-    "loadMore": "Mehr laden"
+    "loadMore": "Mehr laden",
+    "digests": "Zusammenfassungen"
+  },
+  "digests": {
+    "title": "Zusammenfassungen",
+    "description": "Was deine Zusammenfassungen beim letzten Lauf enthielten. Sie werden zu ihren Zeiten aktualisiert.",
+    "manage": "Zusammenfassungen verwalten",
+    "loadFailed": "Die Zusammenfassung konnte nicht geladen werden",
+    "empty": "Noch keine Zusammenfassungen",
+    "emptyDescription": "Füge eine Zusammenfassung hinzu, um hier regelmäßig einen Überblick zu bekommen, auf Wunsch auch per E-Mail.",
+    "digest": "Zusammenfassung",
+    "run": "Lauf",
+    "latestRun": "Neueste: {when}",
+    "byEmail": "Per E-Mail",
+    "paused": "Pausiert",
+    "pausedDescription": "Diese Zusammenfassung ist aus und wird nicht aktualisiert.",
+    "asOf": "Stand {when}",
+    "nextUpdate": "Nächste Aktualisierung: {when}",
+    "noRunYet": "Noch nicht gelaufen",
+    "firstUpdate": "Erste Aktualisierung: {when}",
+    "nothing": "Nichts zu berichten",
+    "nothingDescription": "Dieser Lauf hatte keine Benachrichtigungen oder Karten."
   },
   "boardSettings": {
     "title": "Board-Einstellungen",

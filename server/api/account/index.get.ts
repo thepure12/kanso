@@ -15,7 +15,7 @@ export default defineEventHandler(async (event): Promise<Account> => {
     db.select({ provider: schema.oauthAccounts.provider }).from(schema.oauthAccounts).where(eq(schema.oauthAccounts.userId, userId)),
     twoFactorEnabled(userId),
     recoveryCodesLeft(userId),
-    db.select({ id: d.id }).from(d).where(and(eq(d.userId, userId), eq(d.active, true), eq(d.includeNotifications, true))).limit(1),
+    db.select({ id: d.id }).from(d).where(and(eq(d.userId, userId), eq(d.active, true), eq(d.sendEmail, true), eq(d.includeNotifications, true))).limit(1),
   ])
   if (!user) {
     await clearUserSession(event)

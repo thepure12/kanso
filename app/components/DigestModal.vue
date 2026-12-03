@@ -19,6 +19,7 @@ const includeDue = ref(start.includeDue)
 const withCards = ref(!!start.cards)
 const cards = ref<MyWorkPanelConfig>(structuredClone(toRaw(start.cards) ?? emptyMyWorkPanelConfig()))
 const active = ref(start.active)
+const sendEmail = ref(start.sendEmail)
 
 const nameError = ref<string>()
 const zoneItems = computed(() => timeZoneOptions(timeZone.value))
@@ -41,6 +42,7 @@ function submit() {
     includeDue: includeDue.value,
     cards: withCards.value ? cleanMyWorkConfig(cards.value) : null,
     active: active.value,
+    sendEmail: sendEmail.value,
   })
 }
 </script>
@@ -95,7 +97,10 @@ function submit() {
           <MyWorkFilterFields v-model="cards" :options="props.options" />
         </div>
 
-        <USwitch v-model="active" :label="t('account.digests.active')" />
+        <div class="space-y-3">
+          <USwitch v-model="active" :label="t('account.digests.active')" :description="t('account.digests.activeDescription')" />
+          <USwitch v-model="sendEmail" :label="t('account.digests.sendEmail')" :description="t('account.digests.sendEmailDescription')" />
+        </div>
       </form>
     </template>
     <template #footer>

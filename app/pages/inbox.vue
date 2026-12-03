@@ -75,6 +75,7 @@ function dayLabel(g: { key: string, day: string }) {
       <UDropdownMenu :items="[[{ label: filter.boardId ? t('inbox.clearBoardRead') : t('inbox.clearRead'), icon: 'i-lucide-trash-2', onSelect: clearRead }]]">
         <UButton icon="i-lucide-ellipsis" color="neutral" variant="ghost" :aria-label="t('inbox.more')" />
       </UDropdownMenu>
+      <UButton to="/digests" icon="i-lucide-newspaper" color="neutral" variant="ghost" size="sm" :label="t('inbox.digests')" />
       <UTooltip :text="t('inbox.refresh')">
         <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" :loading="loading" :aria-label="t('inbox.refresh')" @click="reload(true)" />
       </UTooltip>
