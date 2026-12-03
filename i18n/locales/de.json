@@ -267,7 +267,28 @@
       "neon": "Neon",
       "neonHelp": "Leuchtet in der Akzentfarbe, am besten im dunklen Modus",
       "retro": "Retro",
-      "retroHelp": "Abgeschrägte Kanten und eckige Ecken wie ein alter Desktop"
+      "retroHelp": "Abgeschrägte Kanten und eckige Ecken wie ein alter Desktop",
+      "mock": {
+        "board": "Website-Relaunch",
+        "search": "Suchen",
+        "filter": "Filter",
+        "add": "Neu",
+        "todo": "Zu erledigen",
+        "doing": "In Arbeit",
+        "done": "Erledigt",
+        "card1": "Neue Startseite skizzieren",
+        "card2": "Login-Button springt auf dem Handy",
+        "card3": "Preistabelle bauen",
+        "card4": "Farbpalette wählen",
+        "tagDesign": "Design",
+        "tagBug": "Fehler",
+        "tagWeb": "Web",
+        "due1": "Fr",
+        "due2": "Gestern",
+        "addCard": "Karte hinzufügen",
+        "caption": "Vorschau: {look}. Fahre über eine Karte oder drücke einen Button, um die Wirkung zu sehen.",
+        "background": "Mit Board-Hintergrund"
+      }
     },
     "profile": {
       "title": "Profil",

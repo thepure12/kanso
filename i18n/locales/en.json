@@ -267,7 +267,28 @@
       "neon": "Neon",
       "neonHelp": "Glows in the accent colour, best in dark mode",
       "retro": "Retro",
-      "retroHelp": "Bevelled edges and square corners, like an old desktop"
+      "retroHelp": "Bevelled edges and square corners, like an old desktop",
+      "mock": {
+        "board": "Website relaunch",
+        "search": "Search",
+        "filter": "Filter",
+        "add": "Add",
+        "todo": "To do",
+        "doing": "In progress",
+        "done": "Done",
+        "card1": "Sketch the new home page",
+        "card2": "Login button jumps on mobile",
+        "card3": "Build the pricing table",
+        "card4": "Pick a colour palette",
+        "tagDesign": "Design",
+        "tagBug": "Bug",
+        "tagWeb": "Web",
+        "due1": "Fri",
+        "due2": "Yesterday",
+        "addCard": "Add card",
+        "caption": "Preview: {look}. Hover a card or press a button to see it move.",
+        "background": "With board background"
+      }
     },
     "profile": {
       "title": "Profile",

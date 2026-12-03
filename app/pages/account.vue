@@ -357,6 +357,7 @@ const providerLabel: Record<string, string> = { discord: 'Discord', github: 'Git
           <p class="text-sm text-muted">
             {{ t('account.look.help') }}
           </p>
+          <LookMockBoard :look="look" />
           <LookPicker :model-value="look" @update:model-value="setLook" />
         </section>
 

@@ -19,3 +19,17 @@ describe('LookPicker', () => {
     expect(w.emitted('update:modelValue')).toEqual([['raised']])
   })
 })
+
+describe('LookMockBoard', () => {
+  it('draws a mock board in the given look', async () => {
+    const LookMockBoard = (await import('~/components/LookMockBoard.vue')).default
+    const w = await mountSuspended(LookMockBoard, { props: { look: 'retro' } })
+    expect(w.find('[data-look-mock]').attributes('data-ui-style')).toBe('retro')
+    expect(w.findAll('.ui-column')).toHaveLength(3)
+    expect(w.findAll('.ui-surface').length).toBeGreaterThanOrEqual(4)
+    expect(w.text()).toContain('Preview: Retro')
+
+    await w.setProps({ look: 'glass' })
+    expect(w.find('[data-look-mock]').attributes('data-ui-style')).toBe('glass')
+  })
+})
