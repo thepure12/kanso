@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BOARD_TABS_MAX, boardTabPath, closeBoardTab, moveBoardTab, openBoardTab, parseBoardTabs, reorderBoardTabs, serializeBoardTabs, stepBoardTab } from '../../app/utils/boardTabs'
+import { addTabToGroup, BOARD_TABS_MAX, type BoardTab, type BoardTabGroup, boardTabPath, closeBoardTab, dropBoardTab, moveBoardTab, nextTabGroupColor, normalizeTabGroups, openBoardTab, parseBoardTabs, parseBoardTabsState, removeTabFromGroup, reorderBoardTabs, serializeBoardTabs, shownBoardTabs, stepBoardTab, TAB_GROUP_NAME_MAX, ungroupTabs, updateTabGroup } from '../../app/utils/boardTabs'
 
 const a = { id: 'a', name: 'A' }
 const b = { id: 'b', name: 'B' }
@@ -69,5 +69,81 @@ describe('board tabs', () => {
     expect(moveBoardTab(tabs, 'b', 5)).toEqual([a, c, b])
     expect(moveBoardTab(tabs, 'a', -1)).toBe(tabs)
     expect(moveBoardTab(tabs, 'x', 1)).toBe(tabs)
+  })
+})
+
+describe('board tab groups', () => {
+  const d = { id: 'd', name: 'D' }
+  const state = (tabs: BoardTab[], groups: BoardTabGroup[] = []) => ({ tabs, groups })
+
+  it('stores groups with the tabs and drops bad or empty ones', () => {
+    const g: BoardTabGroup = { id: 'g', name: 'Work', color: 'blue', collapsed: true }
+    const raw = serializeBoardTabs([{ ...a, groupId: 'g' }, b], 'u1', [g])
+    expect(parseBoardTabsState(raw, 'u1')).toEqual({ tabs: [{ ...a, groupId: 'g' }, b], groups: [g] })
+    // Old storage without groups still reads.
+    expect(parseBoardTabsState(serializeBoardTabs([a], 'u1'), 'u1')).toEqual({ tabs: [a], groups: [] })
+    const messy = JSON.stringify({
+      userId: 'u1',
+      tabs: [{ ...a, groupId: 'gone' }, { ...b, groupId: 'g' }, { ...c, groupId: 'g' }],
+      groups: [{ id: 'g', name: 'G', color: 'nope' }, { id: 'empty', name: 'E', color: 'red' }, { id: 1 }],
+    })
+    expect(parseBoardTabsState(messy, 'u1')).toEqual({
+      tabs: [a, { ...b, groupId: 'g' }, { ...c, groupId: 'g' }],
+      groups: [{ id: 'g', name: 'G', color: 'grey' }],
+    })
+  })
+
+  it('keeps a group\'s tabs together', () => {
+    const g: BoardTabGroup = { id: 'g', name: '', color: 'red' }
+    const s = normalizeTabGroups([{ ...a, groupId: 'g' }, b, { ...c, groupId: 'g' }], [g])
+    expect(s.tabs.map(t => t.id)).toEqual(['a', 'c', 'b'])
+    const same = state([a, b], [])
+    expect(normalizeTabGroups(same.tabs, same.groups).tabs).toBe(same.tabs)
+  })
+
+  it('adds tabs to new and existing groups and takes them out again', () => {
+    let s = addTabToGroup(state([a, b, c, d]), 'b', { newGroupId: 'g' })
+    expect(s.groups).toEqual([{ id: 'g', name: '', color: 'grey' }])
+    expect(s.tabs).toEqual([a, { ...b, groupId: 'g' }, c, d])
+    s = addTabToGroup(s, 'd', { groupId: 'g' })
+    expect(s.tabs.map(t => [t.id, t.groupId])).toEqual([['a', undefined], ['b', 'g'], ['d', 'g'], ['c', undefined]])
+    s = addTabToGroup(s, 'a', { newGroupId: 'h' })
+    expect(s.groups.map(g => g.color)).toEqual(['grey', 'blue'])
+    s = removeTabFromGroup(s, 'b')
+    expect(s.tabs.map(t => [t.id, t.groupId])).toEqual([['a', 'h'], ['d', 'g'], ['b', undefined], ['c', undefined]])
+    s = removeTabFromGroup(s, 'd')
+    expect(s.groups.map(g => g.id)).toEqual(['h'])
+    s = ungroupTabs(s, 'h')
+    expect(s).toEqual({ tabs: [a, d, b, c], groups: [] })
+  })
+
+  it('keeps the group when a tab is renamed', () => {
+    expect(openBoardTab([{ ...a, groupId: 'g' }], { id: 'a', name: 'A2' })).toEqual([{ id: 'a', name: 'A2', groupId: 'g' }])
+  })
+
+  it('renames, recolours and collapses groups', () => {
+    const groups: BoardTabGroup[] = [{ id: 'g', name: '', color: 'grey' }]
+    expect(updateTabGroup(groups, 'g', { name: `  ${'x'.repeat(60)} ` })[0]!.name).toHaveLength(TAB_GROUP_NAME_MAX)
+    expect(updateTabGroup(groups, 'g', { color: 'pink', collapsed: true })[0]).toEqual({ id: 'g', name: '', color: 'pink', collapsed: true })
+    expect(updateTabGroup([{ ...groups[0]!, collapsed: true }], 'g', { collapsed: false })[0]).toEqual(groups[0])
+  })
+
+  it('joins or leaves groups by where a tab is dropped', () => {
+    const groups: BoardTabGroup[] = [{ id: 'g', name: '', color: 'grey' }]
+    const s = state([a, { ...b, groupId: 'g' }, { ...c, groupId: 'g' }, d], groups)
+    // Between two tabs of the group: joins it.
+    expect(dropBoardTab(s, ['b', 'a', 'c', 'd'], 'a').tabs.map(t => [t.id, t.groupId])).toEqual([['b', 'g'], ['a', 'g'], ['c', 'g'], ['d', undefined]])
+    // Next to its group: stays in it.
+    expect(dropBoardTab(s, ['a', 'c', 'b', 'd'], 'c').tabs.map(t => [t.id, t.groupId])).toEqual([['a', undefined], ['c', 'g'], ['b', 'g'], ['d', undefined]])
+    // Away from its group: leaves it.
+    expect(dropBoardTab(s, ['a', 'b', 'd', 'c'], 'c').tabs.map(t => [t.id, t.groupId])).toEqual([['a', undefined], ['b', 'g'], ['d', undefined], ['c', undefined]])
+  })
+
+  it('hides collapsed groups\' tabs except the current one', () => {
+    const tabs = [a, { ...b, groupId: 'g' }, { ...c, groupId: 'g' }]
+    const groups: BoardTabGroup[] = [{ id: 'g', name: '', color: 'grey', collapsed: true }]
+    expect([...shownBoardTabs(tabs, groups, 'a')]).toEqual(['a'])
+    expect([...shownBoardTabs(tabs, groups, 'c')]).toEqual(['a', 'c'])
+    expect(nextTabGroupColor(groups)).toBe('blue')
   })
 })
