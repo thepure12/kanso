@@ -1043,6 +1043,7 @@ const settingsOpen = computed({
         :can-edit="canEdit"
         :today="today"
         :selected-ids="selected"
+        :widths-key="listWidthsKey(id)"
         @open="cardId => editingCardId = cardId"
         @move="(card, columnId) => moveCard(card, columnId)"
         @select="select"

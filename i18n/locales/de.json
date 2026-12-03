@@ -1675,7 +1675,10 @@
     "statusOf": "Status von {title}",
     "empty": "Keine Karten anzuzeigen.",
     "select": "{title} auswählen",
-    "selectAll": "Alle Karten dieser Gruppe auswählen"
+    "selectAll": "Alle Karten dieser Gruppe auswählen",
+    "resize": "Spalte {column} in der Breite ändern",
+    "resizeHint": "Ziehen zum Ändern der Breite, Doppelklick zum Zurücksetzen",
+    "resetWidths": "Spaltenbreiten zurücksetzen"
   },
   "swimlanes": {
     "none": "Keine Gruppierung",

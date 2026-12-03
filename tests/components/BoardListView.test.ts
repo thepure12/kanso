@@ -87,4 +87,23 @@ describe('BoardListView', () => {
     expect(w.emitted('select')).toEqual([[['b'], true], [['b', 'a'], true]])
     expect((await mount(false)).find('[aria-label="Select Card b"]').exists()).toBe(false)
   })
+  it('resizes columns with the handles between them and keeps the widths', async () => {
+    localStorage.removeItem('kanban:list-widths:test')
+    const w = await mountSuspended(BoardListView, { props: { cards, columns, members, tags: [], fields, canEdit: true, today: '2026-10-14', selectedIds: new Set<string>(), widthsKey: 'kanban:list-widths:test' } })
+    const handle = () => w.find('[role="separator"][aria-label="Resize column Title"]')
+    expect(handle().exists()).toBe(true)
+    expect(w.find('[aria-label="Resize column Customer"]').exists()).toBe(true)
+    expect(w.find('table').classes()).not.toContain('table-fixed')
+    await handle().trigger('keydown', { key: 'ArrowRight' })
+    expect(w.find('table').classes()).toContain('table-fixed')
+    const stored = JSON.parse(localStorage.getItem('kanban:list-widths:test')!)
+    expect(stored.title).toBeGreaterThan(0)
+    const th = handle().element.closest('th')!
+    expect(th.style.width).toBe(`${stored.title}px`)
+    // The reset button drops every width.
+    const reset = w.findAll('button').find(b => b.text() === 'Reset column widths')!
+    await reset.trigger('click')
+    expect(w.find('table').classes()).not.toContain('table-fixed')
+    expect(localStorage.getItem('kanban:list-widths:test')).toBeNull()
+  })
 })

@@ -1675,7 +1675,10 @@
     "statusOf": "Status of {title}",
     "empty": "No cards to show.",
     "select": "Select {title}",
-    "selectAll": "Select all cards in this group"
+    "selectAll": "Select all cards in this group",
+    "resize": "Resize column {column}",
+    "resizeHint": "Drag to resize, double-click to reset",
+    "resetWidths": "Reset column widths"
   },
   "swimlanes": {
     "none": "No grouping",

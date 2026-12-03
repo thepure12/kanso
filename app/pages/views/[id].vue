@@ -547,6 +547,7 @@ const menu = computed(() => [
         :can-edit="false"
         :today="today"
         :selected-ids="noSelection"
+        :widths-key="viewListWidthsKey(id)"
         @open="openById"
       />
     </div>

@@ -13,6 +13,8 @@ const props = defineProps<{
   today: string
   /** Cards picked for a bulk action. */
   selectedIds: Set<string>
+  /** localStorage key for the column widths (none = not kept). */
+  widthsKey?: string
 }>()
 const emit = defineEmits<{ open: [cardId: string], move: [card: Card, columnId: string], select: [cardIds: string[], selected: boolean] }>()
 
@@ -31,7 +33,7 @@ function toggleSort(key: CardSortKey) {
 function sortHeader(label: string, key: CardSortKey) {
   return () => {
     const active = sort.value?.key === key
-    return h(UButton, {
+    const button = h(UButton, {
       color: 'neutral',
       variant: 'ghost',
       size: 'xs',
@@ -41,14 +43,40 @@ function sortHeader(label: string, key: CardSortKey) {
       'aria-label': active ? t(sort.value!.desc ? 'listView.sortedDesc' : 'listView.sortedAsc', { column: label }) : t('listView.sortBy', { column: label }),
       onClick: () => toggleSort(key),
     })
+    return [button, resizeHandle(key, label)]
   }
+}
+
+/**
+ * Drag handle on the right edge of a header cell (between two columns): drag,
+ * arrow keys, double-click or Home to reset. Rendered inside the `relative` th.
+ */
+function resizeHandle(id: string, label: string) {
+  return h('div', {
+    'role': 'separator',
+    'aria-orientation': 'vertical',
+    'tabindex': 0,
+    'aria-label': t('listView.resize', { column: label }),
+    'aria-valuenow': listWidths.fixed.value ? listWidths.widthOf(id) : undefined,
+    'aria-valuemin': LIST_COLUMN_MIN,
+    'aria-valuemax': LIST_COLUMN_MAX,
+    'title': t('listView.resizeHint'),
+    'data-list-resize': id,
+    'class': 'absolute inset-y-0 -right-1.5 z-10 w-3 cursor-col-resize touch-none group/resize flex justify-center focus:outline-none',
+    'onPointerdown': (e: PointerEvent) => listWidths.startResize(id, e),
+    'onDblclick': () => listWidths.resetWidth(id),
+    'onKeydown': (e: KeyboardEvent) => listWidths.onResizeKey(id, e),
+    'onClick': (e: MouseEvent) => e.stopPropagation(),
+  }, [h('span', {
+    class: ['w-0.5 my-2.5 rounded-full transition-colors group-hover/resize:bg-primary group-focus-visible/resize:bg-primary', listWidths.resizing.value === id ? 'bg-primary' : 'bg-(--ui-border-accented)'],
+  })])
 }
 
 const shownFields = computed(() => props.fields.filter(f => f.showOnCard))
 
 // Empty cells return null, not '': an empty string renders no text node on the
 // server, so the cell's fragment fails to hydrate.
-const tableColumns = computed<TableColumn<Card>[]>(() => [
+const baseColumns = computed<TableColumn<Card>[]>(() => [
   ...(props.canEdit ? [{ id: 'select' }] : []),
   { id: 'title', header: sortHeader(t('listView.title'), 'title') },
   { id: 'column', header: sortHeader(t('listView.status'), 'column') },
@@ -72,8 +100,23 @@ const tableColumns = computed<TableColumn<Card>[]>(() => [
 const narrow = useMediaMatch('(max-width: 767px)')
 const essential = new Set(['select', 'title', 'column', 'due'])
 const columnVisibility = computed(() => narrow.value
-  ? Object.fromEntries(tableColumns.value.flatMap(c => c.id && !essential.has(c.id) ? [[c.id, false]] : []))
+  ? Object.fromEntries(baseColumns.value.flatMap(c => c.id && !essential.has(c.id) ? [[c.id, false]] : []))
   : {})
+
+// Column widths: automatic until someone drags a handle, then fixed for every shown column.
+const allColumnIds = computed(() => baseColumns.value.map(c => c.id!))
+const shownColumnIds = computed(() => allColumnIds.value.filter(id => (columnVisibility.value as Record<string, boolean>)[id] !== false))
+const listWidths = useListColumnWidths(toRef(() => props.widthsKey), allColumnIds)
+const fixedWidths = computed(() => listWidths.fixed.value ? fixedListColumnWidths(listWidths.widths.value, shownColumnIds.value) : null)
+const tableWidth = computed(() => fixedWidths.value ? Object.values(fixedWidths.value).reduce((a, b) => a + b, 0) : 0)
+const tableColumns = computed<TableColumn<Card>[]>(() => baseColumns.value.map((c) => {
+  const px = fixedWidths.value?.[c.id!]
+  const style = px ? { width: `${px}px` } : undefined
+  return { ...c, meta: { class: { th: 'relative' }, style: { th: style, td: style } } }
+}))
+const tableUi = computed(() => fixedWidths.value
+  ? { base: 'table-fixed min-w-0 w-(--list-width)', td: 'py-2 overflow-hidden text-ellipsis' }
+  : { td: 'py-2' })
 
 // Grouping: the column (status) or a swimlane grouping.
 const groupBy = ref<'column' | GroupBy>('none')
@@ -121,6 +164,16 @@ const dueClass = (card: Card) => {
     <div class="flex items-center gap-2">
       <USelect v-model="groupBy" :items="groupItems" :icon="groupBy === 'none' ? 'i-lucide-rows-3' : groupItems.find(i => i.value === groupBy)?.icon ?? 'i-lucide-rows-3'" class="w-44" :aria-label="t('listView.groupBy')" />
       <span class="text-sm text-muted">{{ t('listView.cardCount', { n: props.cards.length }, props.cards.length) }}</span>
+      <UButton
+        v-if="listWidths.fixed.value"
+        color="neutral"
+        variant="ghost"
+        size="xs"
+        icon="i-lucide-move-horizontal"
+        :label="t('listView.resetWidths')"
+        class="ms-auto"
+        @click="listWidths.resetAll()"
+      />
     </div>
     <!-- Grows with the cards up to the window height, then scrolls; a single table scrolls itself so its header stays visible. -->
     <div class="min-h-0 overflow-y-auto flex flex-col gap-4">
@@ -140,7 +193,8 @@ const dueClass = (card: Card) => {
           :empty="t('listView.noCards')"
           sticky="header"
           class="min-h-0"
-          :ui="{ td: 'py-2' }"
+          :style="fixedWidths ? { '--list-width': `${tableWidth}px` } : undefined"
+          :ui="tableUi"
         >
           <template #select-header>
             <UCheckbox
@@ -157,7 +211,7 @@ const dueClass = (card: Card) => {
             />
           </template>
           <template #title-cell="{ row }">
-            <button type="button" class="text-left font-medium hover:underline focus-visible:underline max-w-48 sm:max-w-80 truncate block" :class="row.original.completedAt && 'line-through text-muted'" @click="emit('open', row.original.id)">
+            <button type="button" class="text-left font-medium hover:underline focus-visible:underline truncate block" :class="[row.original.completedAt && 'line-through text-muted', fixedWidths ? 'max-w-full' : 'max-w-48 sm:max-w-80']" @click="emit('open', row.original.id)">
               {{ row.original.title }}
             </button>
           </template>
@@ -167,7 +221,7 @@ const dueClass = (card: Card) => {
               :model-value="row.original.columnId"
               :items="columnItems"
               size="xs"
-              class="w-36"
+              class="w-36 max-w-full"
               :aria-label="t('listView.statusOf', { title: row.original.title })"
               @update:model-value="(v: string) => v !== row.original.columnId && emit('move', row.original, v)"
             />
