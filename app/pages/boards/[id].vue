@@ -1494,8 +1494,9 @@ const settingsOpen = computed({
                       <template #autoplay-speed="{ item }">
                         <UIcon :name="item.icon!" class="shrink-0 size-5 text-dimmed" />
                         <span class="shrink-0">{{ item.label }}</span>
-                        <!-- Keep the slider's own keys and drags from the menu's item navigation and focus. -->
-                        <div class="flex-1 min-w-24 px-1" @keydown="sliderMenuKey" @pointermove.stop @pointerdown.stop>
+                        <!-- Keep the slider's own keys and drags from the menu's item navigation and focus.
+                             Menu items align their children to the top (items-start), so centre the slider on the label. -->
+                        <div class="flex-1 min-w-24 px-1 self-center flex items-center" @keydown="sliderMenuKey" @pointermove.stop @pointerdown.stop>
                           <USlider
                             :model-value="carouselAutoplay.speedOf(col.id) ?? AUTOPLAY_DEFAULT"
                             :min="AUTOPLAY_MIN"
