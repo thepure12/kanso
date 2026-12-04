@@ -956,15 +956,21 @@ function columnMenu(col: Column) {
   const selectable = selectableInColumn(col.id)
   const allSelected = selectable.length > 0 && selectable.every(cardId => selected.value.has(cardId))
   // Personal display options, for everyone (viewers too).
+  // Short labels under a "Cards" heading; auto-scroll reads "Auto-advance"
+  // in a carousel column, where it steps through the cards instead.
+  const carouselOn = carouselColumns.isCollapsed(col.id)
   const display = [{
+    label: t('board.column.cardsHeading'),
+    type: 'label' as const,
+  }, {
     label: t('board.column.carousel'),
     icon: 'i-lucide-gallery-horizontal-end',
     type: 'checkbox' as const,
-    checked: carouselColumns.isCollapsed(col.id),
+    checked: carouselOn,
     onUpdateChecked: (on: boolean) => carouselColumns.setCollapsed(col.id, on),
   }, {
-    label: t('board.column.carouselAutoplay'),
-    icon: 'i-lucide-circle-play',
+    label: t(carouselOn ? 'board.column.autoAdvance' : 'board.column.autoScroll'),
+    icon: carouselOn ? 'i-lucide-circle-play' : 'i-lucide-infinity',
     type: 'checkbox' as const,
     checked: carouselAutoplay.speedOf(col.id) !== null,
     onUpdateChecked: (on: boolean) => {
