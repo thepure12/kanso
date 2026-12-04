@@ -251,6 +251,21 @@ describe('app.claim_user_digests', () => {
     await owner`update boards set archived_at = null where id = ${boardId}`
   })
 
+  it('app.my_board_activity adds comment and description text with details', async () => {
+    const since = new Date(Date.now() - 60_000)
+    const [boardId] = (await owner`select board_id from cards where id = ${cardId}`).map(r => r.board_id as string)
+    await as(boardOwner.id, sql => sql`insert into card_comments (card_id, board_id, author_id, body) values (${cardId}, ${boardId}, ${boardOwner.id}, ${`Hi @[reader](user:${reader.id})\n\nsee ![shot.png](attachment:${randomUUID()})`})`)
+    await as(boardOwner.id, sql => sql`update cards set description = ${'x'.repeat(400)} where id = ${cardId}`)
+    type Entry = { kind: string, detail?: string }
+    const list = (details: boolean) => as(reader.id, sql => sql`select * from app.my_board_activity(${since}, '{}'::uuid[], '{commented,described}'::text[], 100, ${details})`).then(r => r[0]!.entries as Entry[])
+    const withDetails = await list(true)
+    expect(withDetails).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'commented', detail: 'Hi @reader see [shot.png]' })]))
+    const described = withDetails.find(e => e.kind === 'described')!.detail!
+    expect(described).toHaveLength(300)
+    expect(described.endsWith('…')).toBe(true)
+    expect((await list(false)).every(e => e.detail === undefined)).toBe(true)
+  })
+
   it('skips digests that are off and users without a verified email', async () => {
     const off = await addDigest(reader, { active: false })
     await owner`update user_digests set next_run_at = now() - interval '1 minute' where id = ${off}`

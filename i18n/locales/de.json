@@ -432,7 +432,9 @@
       "activityAllBoards": "Alle Boards",
       "activityKinds": "Ereignisse",
       "activityKindsHelp": "Keins ausgewählt: alle Ereignisse.",
-      "activityAllKinds": "Alle Ereignisse"
+      "activityAllKinds": "Alle Ereignisse",
+      "activityDetails": "Details anzeigen",
+      "activityDetailsDescription": "Auch den Text neuer Kommentare und geänderter Beschreibungen anzeigen."
     },
     "delete": {
       "title": "Konto löschen",

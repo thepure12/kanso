@@ -94,9 +94,9 @@ async function digestCards(r: DigestRow): Promise<RunCard[] | null> {
 async function digestActivity(r: DigestRow, now = new Date()): Promise<DigestRunContent['activity']> {
   if (!r.activity) return null
   const since = r.since ? new Date(r.since) : new Date(now.getTime() - DIGEST_ACTIVITY_FIRST_HOURS * 3600_000)
-  const { boardIds, kinds } = r.activity
+  const { boardIds, kinds, details } = r.activity
   const [row] = await asUserInBackground(r.user_id, tx => tx.execute<{ entries: DigestActivityEntry[], total: number }>(
-    sql`select * from app.my_board_activity(${since.toISOString()}::timestamptz, ${`{${(boardIds ?? []).join(',')}}`}::uuid[], ${`{${(kinds ?? []).join(',')}}`}::text[], ${DIGEST_ACTIVITY_MAX})`,
+    sql`select * from app.my_board_activity(${since.toISOString()}::timestamptz, ${`{${(boardIds ?? []).join(',')}}`}::uuid[], ${`{${(kinds ?? []).join(',')}}`}::text[], ${DIGEST_ACTIVITY_MAX}, ${!!details})`,
   ))
   const entries = row?.entries ?? []
   return { entries, more: Math.max(0, (row?.total ?? 0) - entries.length) }
@@ -116,7 +116,7 @@ export async function digestRunContent(r: DigestRow): Promise<DigestRunContent> 
 export function digestActivityMail(activity: NonNullable<DigestRunContent['activity']>, i18n: I18nContext): DigestActivityMail {
   const cards = groupDigestActivity(activity.entries).flatMap(b => b.cards.map(c => ({
     boardId: b.boardId, boardName: b.boardName, cardId: c.cardId, cardTitle: c.cardTitle,
-    lines: c.entries.map(e => `${actorLabel(e.actorName, e, i18n)} ${describeActivity(e, i18n)}`),
+    lines: c.entries.map(e => ({ text: `${actorLabel(e.actorName, e, i18n)} ${describeActivity(e, i18n)}`, ...(e.detail ? { detail: e.detail } : {}) })),
   })))
   return { cards, more: activity.more }
 }

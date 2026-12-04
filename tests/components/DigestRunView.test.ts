@@ -39,6 +39,7 @@ describe('DigestRunView', () => {
         entries: [
           { ...card, actorName: 'Ann', kind: 'moved', data: { from: 'Todo', to: 'Doing' }, createdAt: '2026-12-03T08:00:00Z' },
           { ...card, actorName: null, kind: 'archived', data: { automation: true }, createdAt: '2026-12-03T09:00:00Z' },
+          { ...card, actorName: 'Ann', kind: 'commented', data: {}, createdAt: '2026-12-03T10:00:00Z', detail: 'Looks good to me' },
         ],
         more: 2,
       },
@@ -51,6 +52,7 @@ describe('DigestRunView', () => {
     expect(section.text()).toContain('Doing')
     expect(section.text()).toContain('Automation')
     expect(section.text()).toContain('2 more')
+    expect(section.findAll('[data-detail]').map(d => d.text())).toEqual(['Looks good to me'])
     expect(section.find('a[href="/boards/b1?card=c1"]').exists()).toBe(true)
     expect(w.text()).not.toContain('Nothing to report')
   })

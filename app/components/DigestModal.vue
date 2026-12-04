@@ -23,6 +23,7 @@ const cards = ref<MyWorkPanelConfig>(structuredClone(toRaw(start.cards) ?? empty
 const withActivity = ref(!!start.activity)
 const activityBoards = ref<string[]>([...(start.activity?.boardIds ?? [])])
 const activityKinds = ref<ActivityKind[]>([...(start.activity?.kinds ?? [])])
+const activityDetails = ref(!!start.activity?.details)
 const boardItems = computed(() => props.options.boards.map(b => ({ label: b.name, value: b.id })))
 const kindItems = computed(() => webhookEvents.map(k => ({ label: t(`webhooks.eventLabels.${k}`), value: k })))
 const active = ref(start.active)
@@ -51,7 +52,7 @@ function submit() {
     cards: withCards.value ? cleanMyWorkConfig(cards.value) : null,
     // Boards no longer offered (left, deleted) drop out.
     activity: withActivity.value
-      ? { boardIds: activityBoards.value.filter(id => props.options.boards.some(b => b.id === id)), kinds: [...activityKinds.value] }
+      ? { boardIds: activityBoards.value.filter(id => props.options.boards.some(b => b.id === id)), kinds: [...activityKinds.value], details: activityDetails.value }
       : null,
     active: active.value,
     sendEmail: sendEmail.value,
@@ -124,6 +125,7 @@ function submit() {
               :placeholder="t('account.digests.activityAllKinds')" icon="i-lucide-activity"
             />
           </UFormField>
+          <USwitch v-model="activityDetails" :label="t('account.digests.activityDetails')" :description="t('account.digests.activityDetailsDescription')" data-testid="digest-activity-details" />
         </div>
 
         <div class="space-y-3">

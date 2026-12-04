@@ -127,7 +127,8 @@ export interface DigestContent {
 }
 
 export interface DigestActivityMail {
-  cards: (DigestCard & { lines: string[] })[]
+  /** `detail`: the comment or description text when the digest shows details. */
+  cards: (DigestCard & { lines: { text: string, detail?: string }[] })[]
   /** Entries left out past DIGEST_ACTIVITY_MAX. */
   more: number
 }
@@ -148,7 +149,7 @@ export async function sendDigestEmail(i18n: I18nContext, to: string, name: strin
     ...(items.length ? ['', `${t('mail.digest.since')}:`, ...items.map(i => `- ${i.cardTitle} (${i.boardName}): ${i.text}\n  ${cardLink(i)}`)] : []),
     ...(due.length ? ['', `${t('mail.digest.dueSoon')}:`, ...due.map(i => `- ${i.cardTitle} (${i.boardName}): ${dueText(i)}\n  ${cardLink(i)}`)] : []),
     ...(activity.cards.length
-      ? ['', `${t('mail.digest.activity')}:`, ...activity.cards.map(i => `- ${i.cardTitle} (${i.boardName})\n${i.lines.map(l => `    ${l}`).join('\n')}\n  ${cardLink(i)}`), ...(moreText ? [moreText] : [])]
+      ? ['', `${t('mail.digest.activity')}:`, ...activity.cards.map(i => `- ${i.cardTitle} (${i.boardName})\n${i.lines.map(l => `    ${l.text}${l.detail ? `\n      "${l.detail}"` : ''}`).join('\n')}\n  ${cardLink(i)}`), ...(moreText ? [moreText] : [])]
       : []),
     '', t('mail.digest.turnOffText', { name: digestName, url: `${base}/account` }),
   ].join('\n')
@@ -177,7 +178,7 @@ export async function sendDigestEmail(i18n: I18nContext, to: string, name: strin
       ${section(escapeHtml(t('mail.digest.cards')), list(cards, i => i.detail))}
       ${section(escapeHtml(t('mail.digest.since')), list(items, i => i.text))}
       ${section(escapeHtml(t('mail.digest.dueSoon')), list(due, dueText))}
-      ${section(escapeHtml(t('mail.digest.activity')), list(activity.cards, () => '', i => i.lines.map(escapeHtml).join('<br>')) + (moreText ? `<tr><td style="padding:10px 0;border-top:1px solid #e4e4e7;font-size:13px;color:#71717a;">${escapeHtml(moreText)}</td></tr>` : ''))}`,
+      ${section(escapeHtml(t('mail.digest.activity')), list(activity.cards, () => '', i => i.lines.map(l => escapeHtml(l.text) + (l.detail ? `<br><span style="display:block;margin:2px 0 4px 12px;padding-left:8px;border-left:2px solid #e4e4e7;color:#71717a;">${escapeHtml(l.detail)}</span>` : '')).join('<br>')) + (moreText ? `<tr><td style="padding:10px 0;border-top:1px solid #e4e4e7;font-size:13px;color:#71717a;">${escapeHtml(moreText)}</td></tr>` : ''))}`,
     `${escapeHtml(t('mail.digest.footer', { name: digestName }))} <a href="${escapeHtml(base)}/account" style="color:#a1a1aa;">${escapeHtml(t('mail.digest.turnOff'))}</a>.`),
   })
 }

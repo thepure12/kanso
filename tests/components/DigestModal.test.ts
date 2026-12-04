@@ -45,7 +45,7 @@ describe('DigestModal', () => {
     expect(document.body.textContent).toContain('Kanso')
     await submit()
     const [[saved]] = w.emitted('close') as [[Record<string, unknown>]]
-    expect(saved.activity).toEqual({ boardIds: ['b1'], kinds: ['moved'] })
+    expect(saved.activity).toEqual({ boardIds: ['b1'], kinds: ['moved'], details: false })
     w.unmount()
   })
 

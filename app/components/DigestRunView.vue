@@ -101,10 +101,13 @@ const activityBoards = computed(() => groupDigestActivity(props.content.activity
           <li v-for="c in b.cards" :key="c.cardId" class="group flex items-center" @click.capture="openHere($event, b.boardId, c.cardId)">
             <NuxtLink :to="cardLink(b.boardId, c.cardId)" class="block min-w-0 flex-1 px-3 py-2 text-sm hover:bg-elevated/50">
               <span class="block font-medium truncate">{{ c.cardTitle }}</span>
-              <span v-for="(e, i) in c.entries" :key="i" class="flex gap-2">
-                <span class="min-w-0 flex-1">{{ actorLabel(e.actorName, e, i18n) }} {{ describeActivity(e, i18n) }}</span>
-                <span class="text-xs text-muted shrink-0">{{ formatDateTime(e.createdAt, locale) }}</span>
-              </span>
+              <template v-for="(e, i) in c.entries" :key="i">
+                <span class="flex gap-2">
+                  <span class="min-w-0 flex-1">{{ actorLabel(e.actorName, e, i18n) }} {{ describeActivity(e, i18n) }}</span>
+                  <span class="text-xs text-muted shrink-0">{{ formatDateTime(e.createdAt, locale) }}</span>
+                </span>
+                <span v-if="e.detail" class="my-1 block border-l-2 border-default pl-2 text-muted whitespace-pre-line break-words" data-detail>{{ e.detail }}</span>
+              </template>
             </NuxtLink>
             <DigestBoardLink :to="cardLink(b.boardId, c.cardId)" />
           </li>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { describeDigestSchedule, weekdayName } from '../../app/utils/digests'
 import { cleanMyWorkConfig, myWorkConfigComplete } from '../../app/utils/myWork'
-import { createDigestSchema, groupDigestActivity, newDigest, todayIn, type DigestActivityEntry } from '../../shared/digests'
+import { createDigestSchema, digestActivitySchema, groupDigestActivity, newDigest, todayIn, type DigestActivityEntry } from '../../shared/digests'
 import { digestActivityMail } from '../../server/utils/digests'
 import { emptyMyWorkPanelConfig } from '../../shared/myWork'
 import { serverI18n } from '../../server/utils/i18n'
@@ -76,7 +76,17 @@ describe('groupDigestActivity', () => {
     const mail = digestActivityMail({ entries: [e('Alpha', 'a1', '2026-12-03T07:00:00Z', 'archived'), { ...e('Alpha', 'a1', '2026-12-03T08:00:00Z', 'restored'), actorName: null, data: { automation: true } }], more: 3 }, en)
     expect(mail.more).toBe(3)
     expect(mail.cards).toHaveLength(1)
-    expect(mail.cards[0]!.lines).toEqual([`Ann ${en.t('activity.archived')}`, `${en.t('activity.automation')} ${en.t('activity.restored')}`])
+    expect(mail.cards[0]!.lines).toEqual([{ text: `Ann ${en.t('activity.archived')}` }, { text: `${en.t('activity.automation')} ${en.t('activity.restored')}` }])
+  })
+
+  it('keeps the detail of an entry for the mail', () => {
+    const mail = digestActivityMail({ entries: [{ ...e('Alpha', 'a1', '2026-12-03T07:00:00Z'), detail: 'Looks good' }], more: 0 }, en)
+    expect(mail.cards[0]!.lines).toEqual([{ text: `Ann ${en.t('activity.commented')}`, detail: 'Looks good' }])
+  })
+
+  it('takes an optional details switch in the activity section', () => {
+    expect(digestActivitySchema.parse({ boardIds: [], kinds: [], details: true })).toEqual({ boardIds: [], kinds: [], details: true })
+    expect(digestActivitySchema.parse({ boardIds: [], kinds: [] })).toEqual({ boardIds: [], kinds: [] })
   })
 })
 

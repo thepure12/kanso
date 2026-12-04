@@ -432,7 +432,9 @@
       "activityAllBoards": "All boards",
       "activityKinds": "Events",
       "activityKindsHelp": "None picked: every event.",
-      "activityAllKinds": "All events"
+      "activityAllKinds": "All events",
+      "activityDetails": "Show details",
+      "activityDetailsDescription": "Also show the text of new comments and changed descriptions."
     },
     "delete": {
       "title": "Delete account",

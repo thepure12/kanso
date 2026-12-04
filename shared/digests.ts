@@ -27,6 +27,8 @@ export const DIGEST_ACTIVITY_FIRST_HOURS = 24
 export const digestActivitySchema = z.object({
   boardIds: z.array(z.uuid()).max(200).transform(ids => [...new Set(ids)]),
   kinds: z.array(z.enum(webhookEvents as [ActivityKind, ...ActivityKind[]])).max(webhookEvents.length).transform(k => [...new Set(k)]),
+  /** Also the text of new comments and changed descriptions (absent = off, as in digests from before 0181). */
+  details: z.boolean().optional(),
 })
 export type DigestActivityConfig = z.infer<typeof digestActivitySchema>
 
@@ -106,7 +108,14 @@ export interface DigestRunContent {
   activity?: { entries: DigestActivityEntry[], more: number } | null
 }
 
-export type DigestActivityEntry = DigestRunCard & { actorName: string | null, kind: ActivityKind, data: Activity['data'], createdAt: string }
+export type DigestActivityEntry = DigestRunCard & {
+  actorName: string | null
+  kind: ActivityKind
+  data: Activity['data']
+  createdAt: string
+  /** With `details`: the comment's text or the card's description as plain text, cut to 300 characters. */
+  detail?: string
+}
 
 export interface DigestActivityCard { cardId: string, cardTitle: string, entries: DigestActivityEntry[] }
 export interface DigestActivityBoard { boardId: string, boardName: string, cards: DigestActivityCard[] }
