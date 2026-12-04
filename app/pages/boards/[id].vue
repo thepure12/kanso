@@ -460,7 +460,9 @@ function carouselGo(columnId: string, step: number, wrap = false) {
 
 // Auto-playing columns (personal, per board and column): a carousel's shown card moves on
 // every few seconds, round in a loop; any other column scrolls its cards on by itself in an
-// endless loop (copies of its cards follow the real ones, see `loopScrollFrame`). Both wait
+// endless loop like a queue: the card leaving the top comes back at the bottom (copies of its
+// cards follow the real ones, see `loopScrollFrame`; the scrollbar is hidden meanwhile, since
+// its thumb would jump back to the start on each round). Both wait
 // while the column is hovered or holds keyboard focus, and while the board view is hidden,
 // a card is dragged or a dialog is open; carousels also while paused with the play/pause
 // button (this page only).
@@ -1548,7 +1550,7 @@ const settingsOpen = computed({
                 :set-data="cardDragData"
                 class="flex gap-2 px-3 py-2"
                 :data-loop-list="col.id"
-                :class="[rows ? 'items-start min-h-24 overflow-x-auto sm:col-start-2 sm:row-start-1 sm:row-span-3 *:shrink-0 *:w-(--card-width)' : 'flex-col min-h-8 overflow-y-auto', loopingColumns.has(col.id) && '[overflow-anchor:none]']"
+                :class="[rows ? 'items-start min-h-24 overflow-x-auto sm:col-start-2 sm:row-start-1 sm:row-span-3 *:shrink-0 *:w-(--card-width)' : 'flex-col min-h-8 overflow-y-auto', loopingColumns.has(col.id) && '[overflow-anchor:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden']"
                 :style="rows ? { '--card-width': `${columnWidths.widthOf(col.id) - 24}px` } : undefined"
                 @start="onCardDragStart"
                 @end="onCardDragEnd"
