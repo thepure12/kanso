@@ -2681,7 +2681,10 @@
     "homeTitle": "Zusammenfassungen",
     "open": "Öffnen",
     "hideFromHome": "Von der Startseite entfernen",
-    "activityMore": "und {count} weitere Änderung | und {count} weitere Änderungen"
+    "activityMore": "und {count} weitere Änderung | und {count} weitere Änderungen",
+    "openOnBoard": "Auf seinem Board öffnen",
+    "cardMissing": "Diese Karte lässt sich nicht öffnen",
+    "cardMissingDescription": "Sie ist archiviert, zurückgestellt, gelöscht oder für dich nicht mehr sichtbar."
   },
   "boardSettings": {
     "title": "Board-Einstellungen",

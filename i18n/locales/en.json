@@ -2681,7 +2681,10 @@
     "homeTitle": "Digests",
     "open": "Open",
     "hideFromHome": "Hide from the home page",
-    "activityMore": "and {count} more change | and {count} more changes"
+    "activityMore": "and {count} more change | and {count} more changes",
+    "openOnBoard": "Open on its board",
+    "cardMissing": "That card cannot be opened",
+    "cardMissingDescription": "It is archived, snoozed, deleted or no longer visible to you."
   },
   "boardSettings": {
     "title": "Board settings",

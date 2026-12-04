@@ -1,25 +1,35 @@
 <script setup lang="ts">
-// A card of some board opened outside its board page (custom views, /views/:id):
-// loads that board through useBoard so the dialog edits it as on the board.
-// Mount inside <Suspense> (useBoard is async).
+// A card of some board opened outside its board page (custom views, /views/:id;
+// digests): loads that board through useBoard so the dialog edits it as on the
+// board. Mount inside <Suspense> (useBoard is async). `missing` comes before
+// `close` when the card was never shown (archived, snoozed, trashed or no
+// longer visible), so the page can say why nothing opened.
 const props = defineProps<{ boardId: string, cardId: string }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: [], missing: [] }>()
 const { t } = useI18n()
 const toast = useToast()
 const base = basePath()
+let shown = false
 
 const {
   board, lists, columns, tags, fields, assigneeGroups, buttons, remoteVersion, archived, offline, canEdit, isOwner, limited,
   canEditCard, canCommentOn, canAddToColumn,
   addTag, updateTag, updateCard, setCardCounts, archiveCard, snoozeCard, deleteCard, cardLinkChanged, setFieldValue, moveCard,
   saveAsTemplate, runButton, setButtonOnCard,
-} = await useBoard(props.boardId, { onGone: () => emit('close') })
+} = await useBoard(props.boardId, { onGone: () => gone() })
 
 const currentId = ref(props.cardId)
 const allCards = computed(() => Object.values(lists.value).flat())
 const card = computed(() => allCards.value.find(c => c.id === currentId.value) ?? null)
 // The card is gone (archived, trashed or moved out of sight): close.
-watch(card, (c) => { if (!c) emit('close') }, { immediate: true })
+function gone() {
+  if (!shown) emit('missing')
+  emit('close')
+}
+watch(card, (c) => {
+  if (c) shown = true
+  else gone()
+}, { immediate: true })
 const open = computed({ get: () => !!card.value, set: (v) => { if (!v) emit('close') } })
 const cardButtons = computed(() => buttons.value.filter(b => b.scope === 'card'))
 const link = computed(() => card.value && import.meta.client

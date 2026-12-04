@@ -1,7 +1,17 @@
-import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { mockComponent, mountSuspended } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import DigestRunView from '~/components/DigestRunView.vue'
 import type { DigestRunContent } from '#shared/digests'
+
+mockComponent('ViewCardDialog', async () => {
+  const { defineComponent, h } = await import('vue')
+  return defineComponent({
+    props: { boardId: String, cardId: String },
+    emits: ['close', 'missing'],
+    setup: (p, { emit }) => () => h('div', { 'data-dialog': `${p.boardId}:${p.cardId}`, 'onClick': () => emit('close') }),
+  })
+})
 
 const card = { boardId: 'b1', boardName: 'Kanso', cardId: 'c1', cardTitle: 'Ship it' }
 
@@ -48,5 +58,34 @@ describe('DigestRunView', () => {
   it('says when there is nothing to report', async () => {
     const w = await mountSuspended(DigestRunView, { props: { content: { items: [], due: [], cards: null }, today: '2026-12-03' } })
     expect(w.text()).toContain('Nothing to report')
+  })
+
+  it('opens a clicked card in place, and follows the link on modified clicks or the board button', async () => {
+    const content: DigestRunContent = { cards: [{ ...card, columnTitle: 'Doing', dueDate: null, priority: null }], items: null, due: null }
+    const w = await mountSuspended(DigestRunView, {
+      props: { content, today: '2026-12-03' },
+    })
+    const link = w.find('[data-section="cards"] a[href="/boards/b1?card=c1"]')
+    const plain = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+
+    link.element.dispatchEvent(plain)
+    await flushPromises()
+    expect(plain.defaultPrevented).toBe(true)
+    expect(w.find('[data-dialog="b1:c1"]').exists()).toBe(true)
+
+    await w.find('[data-dialog]').trigger('click')
+    expect(w.find('[data-dialog]').exists()).toBe(false)
+
+    const ctrl = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey: true })
+    link.element.dispatchEvent(ctrl)
+    await flushPromises()
+    expect(w.find('[data-dialog]').exists()).toBe(false)
+
+    const button = w.find('[data-section="cards"] [data-open-board]')
+    expect(button.attributes('href')).toBe('/boards/b1?card=c1')
+    const toBoard = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+    button.element.dispatchEvent(toBoard)
+    await flushPromises()
+    expect(w.find('[data-dialog]').exists()).toBe(false)
   })
 })
