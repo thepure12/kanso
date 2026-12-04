@@ -123,3 +123,7 @@ export function loopScroll(pos: number, step: number, loop: number): number {
   const next = pos + step
   return ((next % loop) + loop) % loop
 }
+
+/** A custom view's own carousel columns and auto-play settings (same formats as a board's). */
+export const viewCarouselColumnsKey = (viewId: string) => `kanban:custom-view:carousel-columns:${viewId}`
+export const viewCarouselAutoplayKey = (viewId: string) => `kanban:custom-view:carousel-autoplay:${viewId}`

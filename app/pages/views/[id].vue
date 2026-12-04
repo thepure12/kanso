@@ -149,6 +149,29 @@ onMounted(() => {
   catch { /* storage unavailable */ }
 })
 
+// Carousel columns (one card at a time) and auto-play (a carousel steps round, any other
+// column scrolls in an endless loop), as on the board but kept per view (personal,
+// localStorage `kanban:custom-view:carousel-columns:<view>` and
+// `kanban:custom-view:carousel-autoplay:<view>`). They wait while another view tab is
+// shown, a card is open or a dialog is open.
+const columnCardIds = computed(() => new Map(columns.value.map(c => [c.columnId, c.cards.map(card => card.id)])))
+const autoplay = useColumnAutoplay({
+  columnIds: viewColumnIds,
+  carouselKey: viewCarouselColumnsKey(id),
+  autoplayKey: viewCarouselAutoplayKey(id),
+  slides: columnId => columnCardIds.value.get(columnId) ?? [],
+  collapsed: columnId => collapsedColumns.isCollapsed(columnId),
+  waiting: () => viewKind.value !== 'board' || !!openCard.value || dialogOpen(),
+  horizontal: () => rows.value,
+})
+/** The cards a column shows: only the shown one in a carousel. */
+function shownCards(col: ViewCol) {
+  const c = autoplay.carousels.value.get(col.columnId)
+  return c ? col.cards.filter(card => card.id === c.ids[c.index]) : col.cards
+}
+/** Display-only copies after the real cards of an auto-scrolling column whose cards overflow. */
+const loopCopies = (col: ViewCol) => autoplay.looping.value.has(col.columnId) ? col.cards : []
+
 // Column controls as on the board, for editors (owner/editor, not limited,
 // archived or offline; the server decides). Menu choices go to that board's
 // ViewColumnTools, mounted on first use and kept, which loads the board with
@@ -168,7 +191,10 @@ function toolsGone(boardId: string) {
 function columnMenu(col: ViewCol) {
   const b = col.boardId
   const columnId = col.columnId
-  return [[
+  // Personal display options for everyone, then the board's column actions for editors.
+  const display = autoplay.menuItems(columnId)
+  if (!canEditBoard(col.board)) return [display]
+  return [display, [
     { label: t('board.column.edit'), icon: 'i-lucide-pencil', onSelect: () => requestTool(b, { kind: 'edit', columnId }) },
     { label: t('board.column.colour'), icon: 'i-lucide-palette', onSelect: () => requestTool(b, { kind: 'colour', columnId }) },
     { label: t('board.column.rules'), icon: 'i-lucide-zap', onSelect: () => requestTool(b, { kind: 'rules', columnId }) },
@@ -283,6 +309,8 @@ async function addCard(boardId: string, columnId: string, title: string, openIt:
     // Column rules run on the server; the reload shows their result.
     const card = await api<Card>(`/api/boards/${boardId}/cards`, { method: 'POST', body: { columnId, title } })
     await loadBoard(boardId)
+    // A new card in a carousel becomes its shown card, as on the board.
+    autoplay.carouselShow(columnId, card.id)
     if (openIt) open(boardId, card)
   }
   catch (err) { showError(err, t('board.errors.addCard')) }
@@ -597,10 +625,14 @@ const menu = computed(() => [
         :key="col.columnId"
         class="ui-column group/col relative shrink-0 rounded-lg"
         :class="[
-          !rows ? 'snap-start flex flex-col max-h-full' : collapsedColumns.isCollapsed(col.columnId) ? 'flex flex-col' : 'grid grid-cols-1 sm:grid-cols-[16rem_minmax(0,1fr)] sm:grid-rows-[auto_1fr]',
+          !rows ? 'snap-start flex flex-col max-h-full' : collapsedColumns.isCollapsed(col.columnId) ? 'flex flex-col' : 'grid grid-cols-1 sm:grid-cols-[16rem_minmax(0,1fr)] sm:grid-rows-[auto_auto_1fr]',
           !outlineOf(col) && ['ring', wipState(col) === 'over' ? 'ring-error' : 'ring-default'], backed ? 'bg-elevated/95 shadow-lg' : 'bg-elevated/60']"
         :style="columnStyle(col)"
         :data-column-id="col.columnId"
+        @pointerenter="autoplay.holdEnter(col.columnId, $event)"
+        @pointerleave="autoplay.holdLeave(col.columnId, $event)"
+        @focusin="autoplay.holdFocusIn(col.columnId, $event)"
+        @focusout="autoplay.holdFocusOut(col.columnId, $event)"
       >
         <!-- Collapsed: a narrow strip with the title and card count; click expands. -->
         <button
@@ -691,7 +723,10 @@ const menu = computed(() => [
                     @click="collapsedColumns.setCollapsed(col.columnId, true)"
                   />
                 </UTooltip>
-                <UDropdownMenu v-if="canEditBoard(col.board)" :items="columnMenu(col)">
+                <UDropdownMenu :items="columnMenu(col)">
+                  <template #autoplay-speed="{ item }">
+                    <AutoplaySpeedItem :icon="item.icon" :label="item.label" :speed="autoplay.autoplay.speedOf(col.columnId)" @update="v => autoplay.autoplay.setAutoplay(col.columnId, v)" />
+                  </template>
                   <UButton icon="i-lucide-ellipsis" size="xs" color="neutral" variant="ghost" class="pointer-coarse:p-1.5" :aria-label="t('board.column.actions')" :class="col.color && 'text-inherit hover:bg-black/10'" />
                 </UDropdownMenu>
               </div>
@@ -742,13 +777,15 @@ const menu = computed(() => [
           </header>
           <div
             class="flex gap-2 px-3 py-2"
-            :class="rows ? 'items-start min-h-24 overflow-x-auto sm:col-start-2 sm:row-start-1 sm:row-span-2 *:shrink-0 *:w-(--card-width)' : 'flex-col min-h-8 overflow-y-auto'"
+            :class="[rows ? 'items-start min-h-24 overflow-x-auto sm:col-start-2 sm:row-start-1 sm:row-span-3 *:shrink-0 *:w-(--card-width)' : 'flex-col min-h-8 overflow-y-auto', autoplay.looping.value.has(col.columnId) && '[overflow-anchor:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden']"
             :style="rows ? { '--card-width': `${columnWidths.widthOf(col.columnId) - 24}px` } : undefined"
+            :data-loop-list="col.columnId"
             data-testid="view-column-cards"
           >
             <BoardCard
-              v-for="card in col.cards"
+              v-for="card in shownCards(col)"
               :key="card.id"
+              :class="autoplay.carousels.value.has(col.columnId) && 'carousel-slide'"
               :data-card-id="card.id"
               :card="card"
               :tags="col.board.tags"
@@ -767,11 +804,41 @@ const menu = computed(() => [
               @delete="deleteCard(col.boardId, card)"
               @run-button="b => runButton(col.boardId, b, card)"
             />
+            <!-- Auto-play scrolling: copies of the cards after the real ones, so the list goes round without a jump. Display only. -->
+            <div v-if="loopCopies(col).length" data-loop-copy inert aria-hidden="true" class="contents pointer-events-none">
+              <BoardCard
+                v-for="card in loopCopies(col)"
+                :key="card.id"
+                :card="card"
+                :tags="col.board.tags"
+                :fields="col.board.fields"
+                :members="col.board.members"
+                :can-edit="false"
+                :selectable="false"
+                :today="today"
+                :blocked="linkMarks[col.boardId]?.blocked.has(card.id)"
+                :blocking="linkMarks[col.boardId]?.blocking.has(card.id)"
+                :buttons="cardButtons(col.board)"
+                :button-align="col.board.buttonAlign"
+              />
+            </div>
             <p v-if="!col.cards.length" class="px-1 text-sm text-muted">
               {{ t('customViews.noCards') }}
             </p>
           </div>
-          <div v-if="canAddTo(col.board, col.columnId)" class="px-3 pb-2" :class="rows && 'sm:col-start-1 sm:row-start-2 sm:pt-1'">
+          <!-- Carousel: one card at a time; previous / next and the position. -->
+          <CarouselControls
+            v-if="autoplay.carousels.value.get(col.columnId)?.ids.length"
+            class="px-3 pb-2"
+            :class="rows && 'sm:col-start-1 sm:row-start-2 sm:justify-start'"
+            :index="autoplay.carousels.value.get(col.columnId)!.index"
+            :count="autoplay.carousels.value.get(col.columnId)!.ids.length"
+            :autoplay="autoplay.autoplay.speedOf(col.columnId) !== null"
+            :playing="autoplay.playing(col.columnId)"
+            @step="(step, wrap) => autoplay.carouselGo(col.columnId, step, wrap)"
+            @toggle="autoplay.togglePause(col.columnId)"
+          />
+          <div v-if="canAddTo(col.board, col.columnId)" class="px-3 pb-2" :class="rows && 'sm:col-start-1 sm:row-start-3 sm:pt-1'">
             <InlineAdd :label="t('board.addCard')" :placeholder="t('board.cardTitle')" :maxlength="CARD_TITLE_MAX" openable @add="(title, openIt) => addCard(col.boardId, col.columnId, title, openIt)" />
           </div>
         </template>

@@ -4,10 +4,11 @@ import type { AutoplaySetting, AutoplaySpeed } from '~/utils/carouselColumns'
 /**
  * Auto-playing columns (`app/utils/carouselColumns.ts`): speed and direction per column.
  * Carousels step through their cards, other columns scroll in an endless loop. Personal,
- * per board, localStorage `kanban:carousel-autoplay:<boardId>`; loads after mount.
+ * per board, localStorage `kanban:carousel-autoplay:<boardId>` (or `opts.key`, e.g. a custom
+ * view's); loads after mount.
  */
-export function useCarouselAutoplay(boardId: string, columnIds: Ref<string[]>) {
-  const key = carouselAutoplayKey(boardId)
+export function useCarouselAutoplay(boardId: string, columnIds: Ref<string[]>, opts: { key?: string } = {}) {
+  const key = opts.key ?? carouselAutoplayKey(boardId)
   const autoplay = ref<Record<string, AutoplaySetting>>({})
 
   onMounted(() => {

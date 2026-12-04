@@ -240,12 +240,18 @@ describe('custom view page', () => {
     expect(patched).toEqual({ columnIds: ['b1c2', 'b2c1'] })
   })
 
-  it('offers the column menu only to editors and renames a column inline through its board', async () => {
+  it('offers the column actions only to editors and renames a column inline through its board', async () => {
     viewerOnly = true
     try {
       const w = await mountPage()
-      expect(w.find('[data-column-id="b2c1"] button[aria-label="Column actions"]').exists()).toBe(false)
-      expect(w.find('[data-column-id="b1c2"] button[aria-label="Column actions"]').exists()).toBe(true)
+      // Everyone gets the menu for the personal card display; only editors the column actions.
+      const menus = w.findAllComponents({ name: 'UDropdownMenu' })
+      const menuOf = (columnId: string) => menus.find(m => w.find(`[data-column-id="${columnId}"]`).element.contains(m.element))!
+      const labels = (columnId: string) => (menuOf(columnId).props('items') as { label: string }[][]).flat().map(i => i.label)
+      expect(labels('b2c1')).toContain('One at a time')
+      expect(labels('b2c1')).not.toContain('Edit column')
+      expect(labels('b1c2')).toContain('One at a time')
+      expect(labels('b1c2')).toContain('Edit column')
       // Viewers cannot rename.
       await w.find('[data-column-id="b2c1"] h2').trigger('dblclick')
       expect(w.find('[data-column-id="b2c1"] input').exists()).toBe(false)
@@ -257,6 +263,57 @@ describe('custom view page', () => {
       await vi.waitFor(() => expect(columnPatch).toEqual({ title: 'Checked' }))
     }
     finally { viewerOnly = false }
+  })
+
+  it('shows a carousel column one card at a time, kept per view', async () => {
+    b1Cards.push(card('c7', 'b1c2', 'Second slide'))
+    localStorage.setItem('kanban:custom-view:carousel-columns:v1', JSON.stringify(['b1c2']))
+    try {
+      const w = await mountPage()
+      const section = () => w.find('[data-column-id="b1c2"]')
+      expect(section().text()).toContain('Review me')
+      expect(section().text()).not.toContain('Second slide')
+      expect(section().find('[data-testid="carousel-controls"]').text()).toContain('1 / 2')
+      await section().find('button[aria-label="Next card"]').trigger('click')
+      expect(section().text()).toContain('Second slide')
+      expect(section().text()).not.toContain('Review me')
+      expect(section().find('[data-testid="carousel-controls"]').text()).toContain('2 / 2')
+      // Without auto-play there is no play button and the last card does not wrap.
+      expect(section().find('button[aria-label="Next card"]').attributes('disabled')).toBeDefined()
+      // Other columns and the board's own setting are untouched.
+      expect(w.find('[data-column-id="b2c1"] [data-testid="carousel-controls"]').exists()).toBe(false)
+      expect(localStorage.getItem('kanban:carousel-columns:b1')).toBeNull()
+    }
+    finally {
+      b1Cards.splice(b1Cards.findIndex(c => c.id === 'c7'), 1)
+      localStorage.removeItem('kanban:custom-view:carousel-columns:v1')
+    }
+  })
+
+  it('auto-plays a carousel and offers auto-scroll with speed and direction in the column menu', async () => {
+    b1Cards.push(card('c7', 'b1c2', 'Second slide'))
+    localStorage.setItem('kanban:custom-view:carousel-columns:v1', JSON.stringify(['b1c2']))
+    localStorage.setItem('kanban:custom-view:carousel-autoplay:v1', JSON.stringify({ b1c2: 5 }))
+    try {
+      const w = await mountPage()
+      const section = w.find('[data-column-id="b1c2"]')
+      expect(section.find('button[aria-label="Pause carousel"]').exists()).toBe(true)
+      // With auto-play the arrows go round.
+      expect(section.find('button[aria-label="Previous card"]').attributes('disabled')).toBeUndefined()
+      const menus = w.findAllComponents({ name: 'UDropdownMenu' })
+      const items = (columnId: string) => (menus.find(m => w.find(`[data-column-id="${columnId}"]`).element.contains(m.element))!
+        .props('items') as { label: string, onUpdateChecked?: (on: boolean) => void }[][]).flat()
+      expect(items('b1c2').map(i => i.label)).toEqual(expect.arrayContaining(['Auto-advance', 'Speed']))
+      // Turning auto-scroll on for a plain column saves it for this view only.
+      items('b2c1').find(i => i.label === 'Auto-scroll')!.onUpdateChecked!(true)
+      expect(JSON.parse(localStorage.getItem('kanban:custom-view:carousel-autoplay:v1')!)).toMatchObject({ b1c2: 5, b2c1: 5 })
+      expect(localStorage.getItem('kanban:carousel-autoplay:b2')).toBeNull()
+    }
+    finally {
+      b1Cards.splice(b1Cards.findIndex(c => c.id === 'c7'), 1)
+      localStorage.removeItem('kanban:custom-view:carousel-columns:v1')
+      localStorage.removeItem('kanban:custom-view:carousel-autoplay:v1')
+    }
   })
 
   it('adds a card to a column of its board and shows it after the reload', async () => {
