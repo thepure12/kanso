@@ -50,8 +50,8 @@ export default defineUserHandler(async (event, tx, userId): Promise<Inbox> => {
   const { notifications: n, cards, boards, cardAssignees: ca, checklistItems: ci } = schema
 
   // RLS limits notifications to the caller's own, on boards they can still see.
-  // Due soon leaves out archived boards (as the digest does).
-  const open = and(isNull(cards.archivedAt), eq(cards.isTemplate, false), isNull(boards.archivedAt))
+  // Due soon leaves out completed cards and archived boards (as the digest does).
+  const open = and(isNull(cards.archivedAt), isNull(cards.completedAt), eq(cards.isTemplate, false), isNull(boards.archivedAt))
   const where = [
     q.before ? sql`(n.created_at, n.id) < (${q.before.ts}::timestamptz, ${q.before.id}::uuid)` : undefined,
     q.unread === '1' ? sql`n.read_at is null` : undefined,

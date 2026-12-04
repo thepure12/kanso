@@ -1541,6 +1541,9 @@ describe('notifications', () => {
     await alice.req(`/api/cards/${card.id}`, { method: 'PATCH', body: { dueDate: today, assigneeIds: [userId('Bob')] } })
     expect((await bob.req<Inbox>('/api/notifications')).data.dueSoon).toContainEqual(
       { boardId, boardName: 'API test', cardId: card.id, cardTitle: 'Due soon', dueDate: today })
+    // Not once it is marked complete.
+    await alice.req(`/api/cards/${card.id}`, { method: 'PATCH', body: { completed: true } })
+    expect((await bob.req<Inbox>('/api/notifications')).data.dueSoon.some(d => d.cardId === card.id)).toBe(false)
   })
 
   it('assigns checklist items, notifies the assignee and lists open ones due soon', async () => {

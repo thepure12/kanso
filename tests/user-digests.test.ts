@@ -191,6 +191,25 @@ describe('app.claim_user_digests', () => {
     await owner`delete from user_digests where id = ${id}`
   })
 
+  it('leaves completed cards and their checklist items out of due soon', async () => {
+    const id = await addDigest(reader, { include_notifications: false })
+    const done = await as(boardOwner.id, async (sql) => {
+      const [k] = await sql`select board_id, column_id from cards where id = ${cardId}` as any
+      const [{ id: card }] = await sql`insert into cards (board_id, column_id, title, position, created_by, due_date) values (${k.board_id}, ${k.column_id}, 'Done card', 2, ${boardOwner.id}, current_date) returning id` as any
+      await sql`insert into card_assignees (card_id, user_id, board_id) values (${card}, ${reader.id}, ${k.board_id})`
+      await sql`insert into checklist_items (card_id, board_id, text, position, assignee_id, due_date) values (${card}, ${k.board_id}, 'Step', 1, ${reader.id}, current_date)`
+      return card as string
+    })
+    const dueIds = async () => ((await as(reader.id, sql => sql`select * from app.my_digest_now(${id})`))[0]!.due as { cardId: string }[]).map(d => d.cardId)
+    expect((await dueIds()).filter(c => c === done)).toHaveLength(2)
+    await as(boardOwner.id, sql => sql`update cards set completed_at = now() where id = ${done}`)
+    expect(await dueIds()).toEqual([cardId])
+    await makeDue(id)
+    expect((await claim(reader))[0]!.due.map((d: { cardId: string }) => d.cardId)).toEqual([cardId])
+    await owner`delete from cards where id = ${done}`
+    await owner`delete from user_digests where id = ${id}`
+  })
+
   it('returns the board activity settings and the previous run as since', async () => {
     const activity = { boardIds: [], kinds: ['moved'] }
     const id = await addDigest(reader, { include_notifications: false, include_due: false, activity: owner.json(activity) })
