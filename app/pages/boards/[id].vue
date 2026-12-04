@@ -9,6 +9,7 @@ import { backgroundStyle } from '#shared/boardBackgrounds'
 import { columnOutlineStyle, effectiveColumnOutline } from '#shared/columnOutline'
 import { CARD_TITLE_MAX } from '#shared/cards'
 import type { CardBox } from '~/utils/cardFocus'
+import type { CarouselSpot } from '~/utils/carouselColumns'
 import type { BoardSettingsSection } from '~/utils/boardSettings'
 import type { QuickEditMode } from '~/utils/shortcuts'
 
@@ -416,6 +417,45 @@ onMounted(() => {
 const columnWidths = useColumnWidths(id, computed(() => columns.value.map(c => c.id)))
 // Collapsed columns (narrow strip with title and count; personal, per board).
 const collapsedColumns = useCollapsedColumns(id, computed(() => columns.value.map(c => c.id)))
+// Carousel columns (one card at a time with previous/next; personal, per board, either orientation).
+const carouselColumns = useCollapsedColumns(id, computed(() => columns.value.map(c => c.id)), { key: carouselColumnsKey(id) })
+// The card each carousel shows (this page only, not stored).
+const carouselSpots = ref<Record<string, CarouselSpot>>({})
+/** Shown card ids of a column in order, the carousel's slides. */
+const carouselIds = (columnId: string) => (lists.value[columnId] ?? []).filter(c => visibleIds.value.has(c.id)).map(c => c.id)
+/** Per carousel column: its slide ids and the index of the shown one. */
+const carousels = computed(() => {
+  const map = new Map<string, { ids: string[], index: number }>()
+  for (const col of columns.value) {
+    if (!carouselColumns.isCollapsed(col.id)) continue
+    const ids = carouselIds(col.id)
+    map.set(col.id, { ids, index: carouselIndex(ids, carouselSpots.value[col.id]) })
+  }
+  return map
+})
+/** Cards a carousel keeps out of sight (every slide but the shown one), by the column lists. */
+const carouselHidden = computed(() => {
+  const hidden = new Set<string>()
+  for (const [columnId, c] of carousels.value) {
+    for (const card of lists.value[columnId] ?? []) if (card.id !== c.ids[c.index]) hidden.add(card.id)
+  }
+  return hidden
+})
+const carouselShownId = (columnId: string) => {
+  const c = carousels.value.get(columnId)
+  return c ? c.ids[c.index] : undefined
+}
+function carouselShow(columnId: string, cardId: string) {
+  const index = carouselIds(columnId).indexOf(cardId)
+  if (index >= 0) carouselSpots.value = { ...carouselSpots.value, [columnId]: { id: cardId, index } }
+}
+/** Steps a carousel; false at either end. */
+function carouselGo(columnId: string, step: number) {
+  const next = carouselStep(carouselIds(columnId), carouselSpots.value[columnId], step)
+  if (!next) return false
+  carouselSpots.value = { ...carouselSpots.value, [columnId]: next }
+  return true
+}
 
 // A deleted select field ends grouping by it.
 watch(fields, (list) => {
@@ -508,6 +548,7 @@ async function revealCard(card: { id: string } | undefined) {
 /** Ctrl/Cmd+Enter in the add box (`open`) also opens the new card. */
 async function addCardAndReveal(columnId: string, title: string, open = false) {
   const card = await addCard(columnId, title)
+  if (card && carouselColumns.isCollapsed(columnId)) carouselShow(columnId, card.id)
   revealCard(card)
   if (open && card) editingCardId.value = card.id
 }
@@ -588,6 +629,15 @@ function onCardKey(e: KeyboardEvent) {
     if (!cardId) {
       const first = els.map(cardBox).sort((a, b) => a.left - b.left || a.top - b.top)[0]
       if (first) focusCard(first.id)
+      return
+    }
+    // In a carousel, the column's own direction (down/up, or right/left in rows) steps it.
+    const inCarousel = cardId ? [...carousels.value].find(([, c]) => c.ids.includes(cardId))?.[0] : undefined
+    const step = !inCarousel
+      ? 0
+      : rows.value ? (dir === 'right' ? 1 : dir === 'left' ? -1 : 0) : (dir === 'down' ? 1 : dir === 'up' ? -1 : 0)
+    if (step && carouselGo(inCarousel!, step)) {
+      nextTick(() => { const id = carouselShownId(inCarousel!); if (id) focusCard(id) })
       return
     }
     const next = neighbourCard(cardBox(target!), els.map(cardBox), dir)
@@ -710,13 +760,17 @@ function draggedAlong(cardId: string) {
 function boardCardClass(card: Card) {
   const classes = []
   if (!visibleIds.value.has(card.id) || draggedAlong(card.id)) classes.push(HIDDEN_CLASS)
+  else if (carouselHidden.value.has(card.id)) classes.push(HIDDEN_CLASS)
   if (!canEditCard(card)) classes.push('card-locked')
   return classes.join(' ') || undefined
 }
 
 // Draggable handlers run after vue-draggable-plus has updated the bound arrays.
 function onCardDrop(columnId: string, e: SortableEvent) {
-  const others = dragCompanions((e.item as HTMLElement).dataset.cardId)
+  const droppedId = (e.item as HTMLElement).dataset.cardId
+  const others = dragCompanions(droppedId)
+  // A card dropped into a carousel becomes its shown card.
+  if (droppedId && carouselColumns.isCollapsed(columnId)) nextTick(() => carouselShow(columnId, droppedId))
   nextTick(() => others.length ? cardsMoved(columnId, e.newIndex!, others) : cardMoved(columnId, e.newIndex!))
 }
 
@@ -1142,7 +1196,7 @@ const settingsOpen = computed({
             :class="[
               !effectiveColumnOutline(col, board.columnOutline) && ['ring', wipState(col) === 'over' ? 'ring-error' : 'ring-default'],
               backed ? 'bg-elevated/95 shadow-lg' : 'bg-elevated/60',
-              !rows ? 'shrink-0 snap-start flex flex-col max-h-[calc(100dvh-14rem)]' : collapsedColumns.isCollapsed(col.id) ? 'flex flex-col' : 'grid grid-cols-1 sm:grid-cols-[16rem_minmax(0,1fr)] sm:grid-rows-[auto_1fr]',
+              !rows ? 'shrink-0 snap-start flex flex-col max-h-[calc(100dvh-14rem)]' : collapsedColumns.isCollapsed(col.id) ? 'flex flex-col' : 'grid grid-cols-1 sm:grid-cols-[16rem_minmax(0,1fr)] sm:grid-rows-[auto_auto_1fr]',
             ]"
             :style="[rows ? {} : collapsedColumns.isCollapsed(col.id) ? { width: `${COLLAPSED_COLUMN_WIDTH}px` } : columnWidths.styleOf(col.id), columnOutlineStyle(effectiveColumnOutline(col, board.columnOutline), wipState(col) === 'over', col.color) ?? {}]"
           >
@@ -1235,6 +1289,18 @@ const settingsOpen = computed({
                       />
                     </UTooltip>
                     <UBadge v-else color="neutral" variant="soft" size="sm" class="hidden @min-[15rem]:inline-flex" :label="String(lists[col.id]?.length ?? 0)" />
+                    <UTooltip :text="carouselColumns.isCollapsed(col.id) ? t('board.column.carouselOff') : t('board.column.carouselOn')">
+                      <UButton
+                        :icon="carouselColumns.isCollapsed(col.id) ? 'i-lucide-list' : 'i-lucide-gallery-horizontal-end'"
+                        size="xs"
+                        color="neutral"
+                        variant="ghost"
+                        :class="[collapseButtonClass, col.color && 'text-inherit hover:bg-black/10']"
+                        :aria-label="carouselColumns.isCollapsed(col.id) ? t('board.column.carouselOff') : t('board.column.carouselOn')"
+                        :aria-pressed="carouselColumns.isCollapsed(col.id)"
+                        @click="carouselColumns.toggle(col.id)"
+                      />
+                    </UTooltip>
                     <UTooltip :text="t('board.column.collapse')">
                       <UButton
                         :icon="rows ? 'i-lucide-fold-vertical' : 'i-lucide-fold-horizontal'"
@@ -1325,7 +1391,7 @@ const settingsOpen = computed({
                 ghost-class="opacity-40"
                 :set-data="cardDragData"
                 class="flex gap-2 px-3 py-2"
-                :class="rows ? 'items-start min-h-24 overflow-x-auto sm:col-start-2 sm:row-start-1 sm:row-span-2 *:shrink-0 *:w-(--card-width)' : 'flex-col min-h-8 overflow-y-auto'"
+                :class="rows ? 'items-start min-h-24 overflow-x-auto sm:col-start-2 sm:row-start-1 sm:row-span-3 *:shrink-0 *:w-(--card-width)' : 'flex-col min-h-8 overflow-y-auto'"
                 :style="rows ? { '--card-width': `${columnWidths.widthOf(col.id) - 24}px` } : undefined"
                 @start="onCardDragStart"
                 @end="onCardDragEnd"
@@ -1359,7 +1425,34 @@ const settingsOpen = computed({
                 />
               </VueDraggable>
 
-              <div v-if="canAddToColumn(col.id)" class="px-3 pb-3 flex items-start gap-1" :class="rows && 'sm:col-start-1 sm:row-start-2 sm:pt-1'">
+              <!-- Carousel: one card at a time; previous / next and the position. -->
+              <div
+                v-if="carousels.get(col.id)?.ids.length"
+                class="px-3 pb-2 flex items-center justify-center gap-2 text-sm text-muted"
+                :class="rows && 'sm:col-start-1 sm:row-start-2 sm:justify-start'"
+              >
+                <UButton
+                  icon="i-lucide-chevron-left"
+                  size="xs"
+                  color="neutral"
+                  variant="ghost"
+                  :disabled="carousels.get(col.id)!.index <= 0"
+                  :aria-label="t('board.column.carouselPrev')"
+                  @click="carouselGo(col.id, -1)"
+                />
+                <span aria-live="polite" class="tabular-nums" :aria-label="t('board.column.carouselPosition', { n: carousels.get(col.id)!.index + 1, count: carousels.get(col.id)!.ids.length })">{{ carousels.get(col.id)!.index + 1 }} / {{ carousels.get(col.id)!.ids.length }}</span>
+                <UButton
+                  icon="i-lucide-chevron-right"
+                  size="xs"
+                  color="neutral"
+                  variant="ghost"
+                  :disabled="carousels.get(col.id)!.index >= carousels.get(col.id)!.ids.length - 1"
+                  :aria-label="t('board.column.carouselNext')"
+                  @click="carouselGo(col.id, 1)"
+                />
+              </div>
+
+              <div v-if="canAddToColumn(col.id)" class="px-3 pb-3 flex items-start gap-1" :class="rows && 'sm:col-start-1 sm:row-start-3 sm:pt-1'">
                 <InlineAdd :ref="el => { cardAdds[col.id] = el as { open: () => void } | null }" :label="t('board.addCard')" :placeholder="t('board.cardTitle')" :maxlength="CARD_TITLE_MAX" openable class="flex-1 min-w-0" @add="(title, open) => addCardAndReveal(col.id, title, open)" />
                 <UDropdownMenu v-if="templates.length" :items="templateMenu(col)" :content="{ align: 'end' }">
                   <UTooltip :text="t('board.fromTemplate')">
