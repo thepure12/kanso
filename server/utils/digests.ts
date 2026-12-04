@@ -13,7 +13,7 @@ export async function loadDigests(tx: Tx, id?: string): Promise<Digest[]> {
   const { userDigests: d } = schema
   const rows = await tx.select({
     id: d.id, name: d.name, sendTime: d.sendTime, timeZone: d.timeZone, weekdays: d.weekdays,
-    includeNotifications: d.includeNotifications, includeDue: d.includeDue, dueBoardIds: d.dueBoardIds, cards: d.cards, activity: d.activity, active: d.active, sendEmail: d.sendEmail, showOnHome: d.showOnHome,
+    includeNotifications: d.includeNotifications, includeDue: d.includeDue, dueBoardIds: d.dueBoardIds, notificationBoardIds: d.notificationBoardIds, cards: d.cards, activity: d.activity, active: d.active, sendEmail: d.sendEmail, showOnHome: d.showOnHome,
     nextRunAt: d.nextRunAt, lastSentAt: d.lastSentAt,
   }).from(d)
     .where(id ? eq(d.id, id) : undefined)

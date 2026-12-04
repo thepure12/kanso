@@ -191,6 +191,24 @@ describe('app.claim_user_digests', () => {
     await owner`delete from user_digests where id = ${id}`
   })
 
+  it('limits the notifications to the digest\'s boards when it names some', async () => {
+    const boardId = (await owner`select board_id from cards where id = ${cardId}`)[0]!.board_id as string
+    const id = await addDigest(reader, { notification_board_ids: [randomUUID()] })
+    const items = async () => (await as(reader.id, sql => sql`select * from app.my_digest_now(${id})`))[0]!.items as { cardId: string }[]
+    expect(await items()).toEqual([])
+    await as(reader.id, sql => sql`update user_digests set notification_board_ids = ${[boardId]} where id = ${id}`)
+    expect((await items()).map(i => i.cardId)).toContain(cardId)
+    // Due soon is not limited.
+    await as(reader.id, sql => sql`update user_digests set notification_board_ids = ${[randomUUID()]} where id = ${id}`)
+    await makeDue(id)
+    const [row] = await claim(reader)
+    expect(row!.items).toEqual([])
+    expect(row!.due).toEqual([expect.objectContaining({ cardId })])
+    // An empty list is refused (null means every board).
+    await rejectsWith(as(reader.id, sql => sql`update user_digests set notification_board_ids = '{}' where id = ${id}`), '23514')
+    await owner`delete from user_digests where id = ${id}`
+  })
+
   it('leaves completed cards and their checklist items out of due soon', async () => {
     const id = await addDigest(reader, { include_notifications: false })
     const done = await as(boardOwner.id, async (sql) => {

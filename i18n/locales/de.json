@@ -429,6 +429,8 @@
       "activityDescription": "Was andere seit der letzten Zusammenfassung auf deinen Boards getan haben; die Optionen unten können das erweitern.",
       "dueBoards": "Boards für bald Fälliges",
       "dueBoardsHelp": "Keins ausgewählt: fällige Karten aller Boards.",
+      "notificationBoards": "Benachrichtigungen aus",
+      "notificationBoardsHelp": "Keins ausgewählt: Benachrichtigungen aus allen Boards.",
       "activityBoards": "Boards",
       "activityBoardsHelp": "Keins ausgewählt: alle Boards, die du siehst.",
       "activityAllBoards": "Alle Boards",

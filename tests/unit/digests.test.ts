@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { describeDigestSchedule, weekdayName } from '../../app/utils/digests'
 import { cleanMyWorkConfig, myWorkConfigComplete } from '../../app/utils/myWork'
-import { createDigestSchema, digestActivitySchema, digestActivitySince, groupDigestActivity, newDigest, newestDigestActivity, todayIn, type DigestActivityEntry } from '../../shared/digests'
+import { createDigestSchema, updateDigestSchema, digestActivitySchema, digestActivitySince, groupDigestActivity, newDigest, newestDigestActivity, todayIn, type DigestActivityEntry } from '../../shared/digests'
 import { digestActivityMail } from '../../server/utils/digests'
 import { emptyMyWorkPanelConfig } from '../../shared/myWork'
 import { serverI18n } from '../../server/utils/i18n'
@@ -53,6 +53,19 @@ describe('createDigestSchema', () => {
     expect(createDigestSchema.parse({ ...base, activity: { boardIds: [b, b], kinds: ['moved', 'moved'] } }).activity).toEqual({ boardIds: [b], kinds: ['moved'] })
     expect(createDigestSchema.safeParse({ ...base, activity: { boardIds: [], kinds: ['nope'] } }).success).toBe(false)
     expect(createDigestSchema.parse({ ...newDigest('UTC'), name: 'Daily' }).activity).toBeNull()
+  })
+})
+
+describe('notificationBoardIds', () => {
+  it('dedupes boards and treats an empty list or none as every board', () => {
+    const base = { ...newDigest('UTC'), name: 'Daily' }
+    const b = '7c9dfede-2b8b-4773-bb65-5043705a0ae9'
+    expect(createDigestSchema.parse(base).notificationBoardIds).toBeNull()
+    expect(createDigestSchema.parse({ ...base, notificationBoardIds: undefined }).notificationBoardIds).toBeNull()
+    expect(createDigestSchema.parse({ ...base, notificationBoardIds: [] }).notificationBoardIds).toBeNull()
+    expect(createDigestSchema.parse({ ...base, notificationBoardIds: [b, b] }).notificationBoardIds).toEqual([b])
+    expect(updateDigestSchema.parse({ notificationBoardIds: [] })).toEqual({ notificationBoardIds: null })
+    expect(createDigestSchema.safeParse({ ...base, notificationBoardIds: ['nope'] }).success).toBe(false)
   })
 })
 

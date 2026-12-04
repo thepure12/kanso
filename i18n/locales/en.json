@@ -429,6 +429,8 @@
       "activityDescription": "What others did on your boards since the previous digest; the options below can widen it.",
       "dueBoards": "Due soon boards",
       "dueBoardsHelp": "None picked: due cards on every board.",
+      "notificationBoards": "Notifications from",
+      "notificationBoardsHelp": "None picked: notifications from every board.",
       "activityBoards": "Boards",
       "activityBoardsHelp": "None picked: every board you can see.",
       "activityAllBoards": "All boards",

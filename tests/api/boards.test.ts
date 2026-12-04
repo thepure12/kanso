@@ -1817,6 +1817,10 @@ describe('account', () => {
     const created = await user.req<Digest>('/api/account/digests', { method: 'POST', body })
     expect(created.status).toBe(200)
     expect(created.data).toMatchObject({ name: 'Morning', sendTime: '07:30', weekdays: [1, 5], lastSentAt: null })
+    expect(created.data.notificationBoardIds).toBeNull()
+    const boardIds = [randomUUID()]
+    expect((await user.req<Digest>(`/api/account/digests/${created.data.id}`, { method: 'PATCH', body: { notificationBoardIds: boardIds } })).data.notificationBoardIds).toEqual(boardIds)
+    expect((await user.req<Digest>(`/api/account/digests/${created.data.id}`, { method: 'PATCH', body: { notificationBoardIds: [] } })).data.notificationBoardIds).toBeNull()
     expect(Date.parse(created.data.nextRunAt!)).toBeGreaterThan(Date.now())
     // Email notifications now reach a digest.
     expect((await user.req<Account>('/api/account')).data.digestEnabled).toBe(true)

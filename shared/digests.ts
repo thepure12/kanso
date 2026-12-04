@@ -61,6 +61,8 @@ const digestFields = {
   includeDue: z.boolean(),
   /** Boards the due soon section is limited to; empty = every board. */
   dueBoardIds: z.array(z.uuid()).max(200).transform(ids => [...new Set(ids)]),
+  /** Unread notifications only from these boards; null (or empty) = every board. */
+  notificationBoardIds: z.array(z.uuid()).max(200).nullable().transform(ids => ids?.length ? [...new Set(ids)] : null),
   /** A My work query for a card list; null = no card list. */
   cards: myWorkPanelConfigSchema.nullable(),
   /** Board activity since the previous run; null = no such section. */
@@ -75,7 +77,7 @@ const digestFields = {
 const hasContent = (d: { includeNotifications?: boolean, includeDue?: boolean, cards?: MyWorkPanelConfig | null, activity?: DigestActivityConfig | null }) =>
   d.includeNotifications || d.includeDue || !!d.cards || !!d.activity
 
-export const createDigestSchema = z.object({ ...digestFields, dueBoardIds: digestFields.dueBoardIds.default([]), activity: digestFields.activity.default(null), sendEmail: digestFields.sendEmail.default(true), showOnHome: digestFields.showOnHome.default(false) }).refine(hasContent, { message: 'Pick at least one section', path: ['includeNotifications'] })
+export const createDigestSchema = z.object({ ...digestFields, dueBoardIds: digestFields.dueBoardIds.default([]), notificationBoardIds: digestFields.notificationBoardIds.default(null), activity: digestFields.activity.default(null), sendEmail: digestFields.sendEmail.default(true), showOnHome: digestFields.showOnHome.default(false) }).refine(hasContent, { message: 'Pick at least one section', path: ['includeNotifications'] })
 /** PATCH: any subset; the database checks that something is left to send. */
 export const updateDigestSchema = z.object(digestFields).partial()
 
@@ -97,6 +99,7 @@ export const newDigest = (timeZone: string): DigestInput => ({
   includeNotifications: true,
   includeDue: true,
   dueBoardIds: [],
+  notificationBoardIds: null,
   cards: null,
   activity: null,
   active: true,

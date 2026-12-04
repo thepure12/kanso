@@ -19,6 +19,7 @@ const weekdays = ref<number[]>([...start.weekdays])
 const includeNotifications = ref(start.includeNotifications)
 const includeDue = ref(start.includeDue)
 const dueBoards = ref<string[]>([...(start.dueBoardIds ?? [])])
+const notificationBoards = ref<string[]>([...(start.notificationBoardIds ?? [])])
 const withCards = ref(!!start.cards)
 const cards = ref<MyWorkPanelConfig>(structuredClone(toRaw(start.cards) ?? emptyMyWorkPanelConfig()))
 const withActivity = ref(!!start.activity)
@@ -53,6 +54,8 @@ function toggleDay(day: number) {
   weekdays.value = weekdays.value.includes(day) ? weekdays.value.filter(d => d !== day) : [...weekdays.value, day].sort()
 }
 
+const knownBoards = (ids: string[]) => ids.filter(id => props.options.boards.some(b => b.id === id))
+
 function submit() {
   nameError.value = name.value.trim() ? undefined : t('account.digests.nameRequired')
   if (nameError.value || noSection.value || !weekdays.value.length || !/^\d\d:\d\d$/.test(sendTime.value)) return
@@ -65,10 +68,12 @@ function submit() {
     includeNotifications: includeNotifications.value,
     includeDue: includeDue.value,
     dueBoardIds: dueBoards.value.filter(id => props.options.boards.some(b => b.id === id)),
+    // Boards no longer offered (left, deleted) drop out; none left = every board.
+    notificationBoardIds: knownBoards(notificationBoards.value).length ? knownBoards(notificationBoards.value) : null,
     cards: withCards.value ? cleanMyWorkConfig(cards.value) : null,
     // Boards no longer offered (left, deleted) drop out.
     activity: withActivity.value
-      ? { boardIds: activityBoards.value.filter(id => props.options.boards.some(b => b.id === id)), kinds: [...activityKinds.value],
+      ? { boardIds: knownBoards(activityBoards.value), kinds: [...activityKinds.value],
           details: activityDetails.value,
           ...(activityLookBack.value ? { lookBackDays: activityLookBack.value } : {}),
           ...(activityOwn.value ? { includeOwn: true } : {}),
@@ -127,6 +132,15 @@ function submit() {
             <USwitch v-model="withActivity" :label="t('account.digests.activity')" :description="t('account.digests.activityDescription')" data-testid="digest-activity" />
           </div>
         </UFormField>
+
+        <div v-if="includeNotifications" class="rounded-md border border-default p-3">
+          <UFormField :label="t('account.digests.notificationBoards')" :help="t('account.digests.notificationBoardsHelp')">
+            <USelectMenu
+              v-model="notificationBoards" :items="boardItems" value-key="value" multiple class="w-full"
+              :placeholder="t('account.digests.activityAllBoards')" icon="i-lucide-square-kanban" data-testid="digest-notification-boards"
+            />
+          </UFormField>
+        </div>
 
         <div v-if="includeDue" class="rounded-md border border-default p-3">
           <UFormField :label="t('account.digests.dueBoards')" :help="t('account.digests.dueBoardsHelp')">

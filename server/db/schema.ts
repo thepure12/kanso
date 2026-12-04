@@ -293,6 +293,8 @@ export const userDigests = pgTable('user_digests', {
   includeDue: boolean('include_due').notNull().default(true),
   /** Boards the due soon section is limited to (0183); empty = every board. */
   dueBoardIds: uuid('due_board_ids').array().notNull().default(sql`'{}'`),
+  /** Unread notifications only from these boards (0185); null = every board. */
+  notificationBoardIds: uuid('notification_board_ids').array(),
   cards: jsonb('cards').$type<MyWorkPanelConfig>(),
   /** Board activity section (0173): which boards and kinds; null = none. */
   activity: jsonb('activity').$type<DigestActivityConfig>(),
@@ -313,6 +315,7 @@ export const userDigests = pgTable('user_digests', {
   check('user_digests_weekdays', sql`cardinality(${t.weekdays}) between 1 and 7 and ${t.weekdays} <@ '{1,2,3,4,5,6,7}'::smallint[]`),
   check('user_digests_cards_shape', sql`${t.cards} is null or (jsonb_typeof(${t.cards}) = 'object' and pg_column_size(${t.cards}) < 16384)`),
   check('user_digests_activity_shape', sql`${t.activity} is null or (jsonb_typeof(${t.activity}) = 'object' and pg_column_size(${t.activity}) < 16384)`),
+  check('user_digests_notification_boards', sql`${t.notificationBoardIds} is null or cardinality(${t.notificationBoardIds}) between 1 and 200`),
   check('user_digests_has_content', sql`${t.includeNotifications} or ${t.includeDue} or ${t.cards} is not null or ${t.activity} is not null`),
 ])
 

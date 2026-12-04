@@ -62,6 +62,29 @@ describe('DigestModal', () => {
     w.unmount()
   })
 
+  it('keeps the notification boards, dropping boards no longer offered', async () => {
+    const digest = {
+      id: 'd1', name: 'Boards', sendTime: '07:00', timeZone: 'UTC', weekdays: [1], includeNotifications: true, includeDue: false, cards: null,
+      notificationBoardIds: ['b1', 'gone'], activity: null, active: true, sendEmail: true, showOnHome: false, nextRunAt: null, lastSentAt: null,
+    } as Digest
+    const w = await mount(digest)
+    expect(document.body.querySelector('[data-testid="digest-notification-boards"]')?.textContent).toContain('Kanso')
+    await submit()
+    expect((w.emitted('close') as [[Record<string, unknown>]])[0][0].notificationBoardIds).toEqual(['b1'])
+    w.unmount()
+  })
+
+  it('sends every board when no notification board is left', async () => {
+    const digest = {
+      id: 'd1', name: 'Boards', sendTime: '07:00', timeZone: 'UTC', weekdays: [1], includeNotifications: true, includeDue: false, cards: null,
+      notificationBoardIds: ['gone'], activity: null, active: true, sendEmail: true, showOnHome: false, nextRunAt: null, lastSentAt: null,
+    } as Digest
+    const w = await mount(digest)
+    await submit()
+    expect((w.emitted('close') as [[Record<string, unknown>]])[0][0].notificationBoardIds).toBeNull()
+    w.unmount()
+  })
+
   it('keeps the period, own changes and entry cap of the board activity', async () => {
     const digest = {
       id: 'd1', name: 'Boards', sendTime: '07:00', timeZone: 'UTC', weekdays: [1], includeNotifications: false, includeDue: false, cards: null,
