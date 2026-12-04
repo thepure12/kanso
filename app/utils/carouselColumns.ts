@@ -53,21 +53,45 @@ export const carouselStepSeconds: Record<AutoplaySpeed, number> = { slow: 8, nor
 /** Pixels per second an auto-playing column scrolls. */
 export const scrollPixelsPerSecond: Record<AutoplaySpeed, number> = { slow: 20, normal: 40, fast: 80 }
 
-/** Reads stored auto-play settings, keeping only ids with a known speed. */
-export function parseCarouselAutoplay(raw: string | null): Record<string, AutoplaySpeed> {
+/**
+ * Auto-play of one column: its speed, and `reverse` to run the other way (a carousel steps
+ * back through its cards, a scrolling column scrolls up, or left when columns are rows).
+ */
+export interface AutoplaySetting {
+  speed: AutoplaySpeed
+  reverse: boolean
+}
+
+const isSpeed = (value: unknown): value is AutoplaySpeed => (autoplaySpeeds as readonly unknown[]).includes(value)
+
+/**
+ * Reads stored auto-play settings, keeping only ids with a known speed. A column is stored as
+ * its speed (forward, the older format) or as `{speed, reverse: true}`.
+ */
+export function parseCarouselAutoplay(raw: string | null): Record<string, AutoplaySetting> {
   if (!raw) return {}
   try {
     const parsed: unknown = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
-    const out: Record<string, AutoplaySpeed> = {}
-    for (const [id, speed] of Object.entries(parsed)) {
-      if (id && (autoplaySpeeds as readonly unknown[]).includes(speed)) out[id] = speed as AutoplaySpeed
+    const out: Record<string, AutoplaySetting> = {}
+    for (const [id, value] of Object.entries(parsed)) {
+      if (!id) continue
+      if (isSpeed(value)) out[id] = { speed: value, reverse: false }
+      else if (value && typeof value === 'object' && isSpeed((value as { speed?: unknown }).speed)) {
+        out[id] = { speed: (value as { speed: AutoplaySpeed }).speed, reverse: (value as { reverse?: unknown }).reverse === true }
+      }
     }
     return out
   }
   catch {
     return {}
   }
+}
+
+/** The stored form of auto-play settings: the bare speed unless reversed. */
+export function serializeCarouselAutoplay(autoplay: Record<string, AutoplaySetting>): string {
+  return JSON.stringify(Object.fromEntries(Object.entries(autoplay)
+    .map(([id, { speed, reverse }]) => [id, reverse ? { speed, reverse: true } : speed])))
 }
 
 /** Keeps only entries of columns that still exist. */

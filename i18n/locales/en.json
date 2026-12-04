@@ -747,6 +747,15 @@
         "normal": "Normal",
         "fast": "Fast"
       },
+      "autoplayDirection": "Direction: {direction}",
+      "direction": {
+        "forward": "Forward",
+        "backward": "Backward",
+        "down": "Down",
+        "up": "Up",
+        "right": "Right",
+        "left": "Left"
+      },
       "carouselPause": "Pause carousel",
       "carouselPlay": "Play carousel",
       "expand": "Expand {title} ({count})",

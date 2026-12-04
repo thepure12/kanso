@@ -515,7 +515,7 @@ function carouselTick() {
       carouselLastStep[columnId] = now
       continue
     }
-    if (now - last >= seconds * 1000) carouselGo(columnId, 1, true)
+    if (now - last >= seconds * 1000) carouselGo(columnId, carouselAutoplay.reversed(columnId) ? -1 : 1, true)
   }
 }
 let carouselTimer: ReturnType<typeof setInterval> | undefined
@@ -574,7 +574,8 @@ function loopScrollFrame(time: number) {
     // Scrolled by hand (or by the browser) since the last frame: go on from there.
     if (pos === undefined || Math.abs(current - pos) > 2) pos = current
     if (!waiting && !carouselHeld.value.has(columnId) && list.querySelector('[data-loop-copy]')) {
-      pos = loopScroll(pos, scrollPixelsPerSecond[carouselAutoplay.speedOf(columnId)!] * dt, loop)
+      const step = scrollPixelsPerSecond[carouselAutoplay.speedOf(columnId)!] * dt
+      pos = loopScroll(pos, carouselAutoplay.reversed(columnId) ? -step : step, loop)
       if (horizontal) list.scrollLeft = pos
       else list.scrollTop = pos
     }
@@ -959,6 +960,7 @@ function columnMenu(col: Column) {
   // Short labels under a "Cards" heading; auto-scroll reads "Auto-advance"
   // in a carousel column, where it steps through the cards instead.
   const carouselOn = carouselColumns.isCollapsed(col.id)
+  const autoplayDirections = carouselOn ? ['forward', 'backward'] as const : rows.value ? ['right', 'left'] as const : ['down', 'up'] as const
   const display = [{
     label: t('board.column.cardsHeading'),
     type: 'label' as const,
@@ -985,6 +987,16 @@ function columnMenu(col: Column) {
       type: 'checkbox' as const,
       checked: carouselAutoplay.speedOf(col.id) === speed,
       onUpdateChecked: () => carouselAutoplay.setAutoplay(col.id, speed),
+    })),
+  }, {
+    // Forward/backward through a carousel, else down/up (right/left when columns are rows).
+    label: t('board.column.autoplayDirection', { direction: t(`board.column.direction.${autoplayDirections[Number(carouselAutoplay.reversed(col.id))]}`) }),
+    icon: 'i-lucide-arrow-down-up',
+    children: autoplayDirections.map((direction, i) => ({
+      label: t(`board.column.direction.${direction}`),
+      type: 'checkbox' as const,
+      checked: carouselAutoplay.reversed(col.id) === (i === 1),
+      onUpdateChecked: () => carouselAutoplay.setReversed(col.id, i === 1),
     })),
   }])]
   if (!canEdit.value) return [display]

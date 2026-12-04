@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AUTOPLAY_DEFAULT, autoplaySpeeds, carouselAutoplayKey, carouselColumnsKey, carouselIndex, carouselStep, carouselStepSeconds, loopScroll, parseCarouselAutoplay, pruneCarouselAutoplay, scrollPixelsPerSecond } from '../../app/utils/carouselColumns'
+import { AUTOPLAY_DEFAULT, autoplaySpeeds, carouselAutoplayKey, carouselColumnsKey, carouselIndex, carouselStep, carouselStepSeconds, loopScroll, parseCarouselAutoplay, pruneCarouselAutoplay, scrollPixelsPerSecond, serializeCarouselAutoplay } from '../../app/utils/carouselColumns'
 
 describe('carouselIndex', () => {
   const ids = ['a', 'b', 'c']
@@ -51,7 +51,14 @@ describe('auto-play settings', () => {
     expect(parseCarouselAutoplay(null)).toEqual({})
     expect(parseCarouselAutoplay('nope')).toEqual({})
     expect(parseCarouselAutoplay('[1]')).toEqual({})
-    expect(parseCarouselAutoplay('{"a":"slow","b":5,"c":"fast","d":"warp"}')).toEqual({ a: 'slow', c: 'fast' })
+    expect(parseCarouselAutoplay('{"a":"slow","b":5,"c":"fast","d":"warp"}')).toEqual({ a: { speed: 'slow', reverse: false }, c: { speed: 'fast', reverse: false } })
+  })
+  it('reads and writes the direction, keeping the bare speed for forward columns', () => {
+    const autoplay = { a: { speed: 'slow' as const, reverse: true }, b: { speed: 'fast' as const, reverse: false } }
+    const raw = serializeCarouselAutoplay(autoplay)
+    expect(JSON.parse(raw)).toEqual({ a: { speed: 'slow', reverse: true }, b: 'fast' })
+    expect(parseCarouselAutoplay(raw)).toEqual(autoplay)
+    expect(parseCarouselAutoplay('{"a":{"speed":"warp","reverse":true},"b":{"speed":"slow","reverse":"yes"}}')).toEqual({ b: { speed: 'slow', reverse: false } })
   })
   it('prunes gone columns', () => {
     expect(pruneCarouselAutoplay({ a: 'slow', b: 'fast' }, ['b'])).toEqual({ b: 'fast' })
@@ -74,6 +81,10 @@ describe('loopScroll', () => {
     expect(loopScroll(98, 5, 100)).toBe(3)
     expect(loopScroll(100, 0, 100)).toBe(0)
     expect(loopScroll(250, 0, 100)).toBe(50)
+  })
+  it('runs backwards round the start into the copies', () => {
+    expect(loopScroll(10, -5, 100)).toBe(5)
+    expect(loopScroll(2, -5, 100)).toBe(97)
   })
   it('stays at the start without a loop', () => {
     expect(loopScroll(10, 5, 0)).toBe(0)

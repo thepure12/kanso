@@ -747,6 +747,15 @@
         "normal": "Normal",
         "fast": "Schnell"
       },
+      "autoplayDirection": "Richtung: {direction}",
+      "direction": {
+        "forward": "Vorwärts",
+        "backward": "Rückwärts",
+        "down": "Nach unten",
+        "up": "Nach oben",
+        "right": "Nach rechts",
+        "left": "Nach links"
+      },
       "carouselPause": "Karussell anhalten",
       "carouselPlay": "Karussell abspielen",
       "expand": "{title} aufklappen ({count})",
