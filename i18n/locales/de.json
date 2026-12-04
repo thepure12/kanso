@@ -739,8 +739,12 @@
       "carouselNext": "Nächste Karte",
       "carouselPosition": "Karte {n} von {count}",
       "carouselAutoplay": "Karten automatisch abspielen",
-      "carouselInterval": "Nächste Karte alle {seconds} s",
-      "carouselSeconds": "{seconds} Sekunde | {seconds} Sekunden",
+      "autoplaySpeed": "Tempo: {speed}",
+      "speed": {
+        "slow": "Langsam",
+        "normal": "Normal",
+        "fast": "Schnell"
+      },
       "carouselPause": "Karussell anhalten",
       "carouselPlay": "Karussell abspielen",
       "expand": "{title} aufklappen ({count})",

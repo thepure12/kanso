@@ -1,12 +1,14 @@
 import type { Ref } from 'vue'
+import type { AutoplaySpeed } from '~/utils/carouselColumns'
 
 /**
- * Auto-playing carousel columns (`app/utils/carouselColumns.ts`): seconds between cards per
- * column. Personal, per board, localStorage `kanban:carousel-autoplay:<boardId>`; loads after mount.
+ * Auto-playing columns (`app/utils/carouselColumns.ts`): speed per column. Carousels step
+ * through their cards, other columns scroll in an endless loop. Personal, per board,
+ * localStorage `kanban:carousel-autoplay:<boardId>`; loads after mount.
  */
 export function useCarouselAutoplay(boardId: string, columnIds: Ref<string[]>) {
   const key = carouselAutoplayKey(boardId)
-  const autoplay = ref<Record<string, number>>({})
+  const autoplay = ref<Record<string, AutoplaySpeed>>({})
 
   onMounted(() => {
     try {
@@ -24,17 +26,17 @@ export function useCarouselAutoplay(boardId: string, columnIds: Ref<string[]>) {
     catch { /* storage unavailable */ }
   }
 
-  /** Seconds between cards, or null when the column does not play by itself. */
-  const secondsOf = (columnId: string): number | null => autoplay.value[columnId] ?? null
+  /** The column's speed, or null when it does not play by itself. */
+  const speedOf = (columnId: string): AutoplaySpeed | null => autoplay.value[columnId] ?? null
 
-  /** Turns auto-play on with the given seconds, or off with null. */
-  function setAutoplay(columnId: string, seconds: number | null) {
+  /** Turns auto-play on at the given speed, or off with null. */
+  function setAutoplay(columnId: string, speed: AutoplaySpeed | null) {
     const next = { ...autoplay.value }
-    if (seconds) next[columnId] = seconds
+    if (speed) next[columnId] = speed
     else delete next[columnId]
     autoplay.value = next
     save()
   }
 
-  return { autoplay, secondsOf, setAutoplay }
+  return { autoplay, speedOf, setAutoplay }
 }

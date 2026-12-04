@@ -38,25 +38,30 @@ export function carouselStep(ids: readonly string[], spot: CarouselSpot | undefi
 }
 
 /**
- * Auto-play of carousel columns: the shown card moves on by itself every few seconds, round
- * in a loop. Personal, per board, localStorage `kanban:carousel-autoplay:<boardId>`:
- * a map column id → seconds between cards.
+ * Auto-play of a column: a carousel column steps to the next card every few seconds, any
+ * other column scrolls its cards on by itself in an endless loop. Personal, per board,
+ * localStorage `kanban:carousel-autoplay:<boardId>`: a map column id → speed.
  */
 export const carouselAutoplayKey = (boardId: string) => `kanban:carousel-autoplay:${boardId}`
 
-/** Seconds between cards the column menu offers; the first one is the default. */
-export const carouselAutoplaySeconds = [5, 3, 10, 20, 60] as const
-export const CAROUSEL_AUTOPLAY_DEFAULT = carouselAutoplaySeconds[0]
+export const autoplaySpeeds = ['slow', 'normal', 'fast'] as const
+export type AutoplaySpeed = typeof autoplaySpeeds[number]
+export const AUTOPLAY_DEFAULT: AutoplaySpeed = 'normal'
 
-/** Reads stored auto-play settings, keeping only ids with a whole number of seconds (1-3600). */
-export function parseCarouselAutoplay(raw: string | null): Record<string, number> {
+/** Seconds between cards of an auto-playing carousel. */
+export const carouselStepSeconds: Record<AutoplaySpeed, number> = { slow: 8, normal: 5, fast: 3 }
+/** Pixels per second an auto-playing column scrolls. */
+export const scrollPixelsPerSecond: Record<AutoplaySpeed, number> = { slow: 20, normal: 40, fast: 80 }
+
+/** Reads stored auto-play settings, keeping only ids with a known speed. */
+export function parseCarouselAutoplay(raw: string | null): Record<string, AutoplaySpeed> {
   if (!raw) return {}
   try {
     const parsed: unknown = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
-    const out: Record<string, number> = {}
-    for (const [id, seconds] of Object.entries(parsed)) {
-      if (id && Number.isInteger(seconds) && (seconds as number) >= 1 && (seconds as number) <= 3600) out[id] = seconds as number
+    const out: Record<string, AutoplaySpeed> = {}
+    for (const [id, speed] of Object.entries(parsed)) {
+      if (id && (autoplaySpeeds as readonly unknown[]).includes(speed)) out[id] = speed as AutoplaySpeed
     }
     return out
   }
@@ -66,7 +71,18 @@ export function parseCarouselAutoplay(raw: string | null): Record<string, number
 }
 
 /** Keeps only entries of columns that still exist. */
-export function pruneCarouselAutoplay(autoplay: Record<string, number>, columnIds: Iterable<string>): Record<string, number> {
+export function pruneCarouselAutoplay<T>(autoplay: Record<string, T>, columnIds: Iterable<string>): Record<string, T> {
   const keep = new Set(columnIds)
   return Object.fromEntries(Object.entries(autoplay).filter(([id]) => keep.has(id)))
+}
+
+/**
+ * Next scroll offset of an endlessly scrolling list: `pos` moves on by `step` and goes back by
+ * `loop` (the length of one set of cards, gap included) once past it, where the copies after
+ * the real cards look the same as the start.
+ */
+export function loopScroll(pos: number, step: number, loop: number): number {
+  if (loop <= 0) return 0
+  const next = pos + step
+  return ((next % loop) + loop) % loop
 }

@@ -739,8 +739,12 @@
       "carouselNext": "Next card",
       "carouselPosition": "Card {n} of {count}",
       "carouselAutoplay": "Play cards automatically",
-      "carouselInterval": "Next card every {seconds} s",
-      "carouselSeconds": "{seconds} second | {seconds} seconds",
+      "autoplaySpeed": "Speed: {speed}",
+      "speed": {
+        "slow": "Slow",
+        "normal": "Normal",
+        "fast": "Fast"
+      },
       "carouselPause": "Pause carousel",
       "carouselPlay": "Play carousel",
       "expand": "Expand {title} ({count})",

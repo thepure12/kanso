@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CAROUSEL_AUTOPLAY_DEFAULT, carouselAutoplayKey, carouselAutoplaySeconds, carouselColumnsKey, carouselIndex, carouselStep, parseCarouselAutoplay, pruneCarouselAutoplay } from '../../app/utils/carouselColumns'
+import { AUTOPLAY_DEFAULT, autoplaySpeeds, carouselAutoplayKey, carouselColumnsKey, carouselIndex, carouselStep, carouselStepSeconds, loopScroll, parseCarouselAutoplay, pruneCarouselAutoplay, scrollPixelsPerSecond } from '../../app/utils/carouselColumns'
 
 describe('carouselIndex', () => {
   const ids = ['a', 'b', 'c']
@@ -46,18 +46,36 @@ describe('carouselStep with wrap', () => {
   })
 })
 
-describe('carousel auto-play settings', () => {
-  it('reads only whole seconds per column', () => {
+describe('auto-play settings', () => {
+  it('reads only known speeds per column', () => {
     expect(parseCarouselAutoplay(null)).toEqual({})
     expect(parseCarouselAutoplay('nope')).toEqual({})
     expect(parseCarouselAutoplay('[1]')).toEqual({})
-    expect(parseCarouselAutoplay('{"a":5,"b":"5","c":0,"d":2.5,"e":3600,"f":3601}')).toEqual({ a: 5, e: 3600 })
+    expect(parseCarouselAutoplay('{"a":"slow","b":5,"c":"fast","d":"warp"}')).toEqual({ a: 'slow', c: 'fast' })
   })
   it('prunes gone columns', () => {
-    expect(pruneCarouselAutoplay({ a: 5, b: 10 }, ['b'])).toEqual({ b: 10 })
+    expect(pruneCarouselAutoplay({ a: 'slow', b: 'fast' }, ['b'])).toEqual({ b: 'fast' })
   })
-  it('has a board key and a default among the choices', () => {
+  it('has a board key, a default among the speeds and a rate for each', () => {
     expect(carouselAutoplayKey('x')).toBe('kanban:carousel-autoplay:x')
-    expect(carouselAutoplaySeconds).toContain(CAROUSEL_AUTOPLAY_DEFAULT)
+    expect(autoplaySpeeds).toContain(AUTOPLAY_DEFAULT)
+    for (const speed of autoplaySpeeds) {
+      expect(carouselStepSeconds[speed]).toBeGreaterThan(0)
+      expect(scrollPixelsPerSecond[speed]).toBeGreaterThan(0)
+    }
+    expect(scrollPixelsPerSecond.slow).toBeLessThan(scrollPixelsPerSecond.fast)
+    expect(carouselStepSeconds.slow).toBeGreaterThan(carouselStepSeconds.fast)
+  })
+})
+
+describe('loopScroll', () => {
+  it('moves on and goes back by one loop past its end', () => {
+    expect(loopScroll(10, 5, 100)).toBe(15)
+    expect(loopScroll(98, 5, 100)).toBe(3)
+    expect(loopScroll(100, 0, 100)).toBe(0)
+    expect(loopScroll(250, 0, 100)).toBe(50)
+  })
+  it('stays at the start without a loop', () => {
+    expect(loopScroll(10, 5, 0)).toBe(0)
   })
 })
