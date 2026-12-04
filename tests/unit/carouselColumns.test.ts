@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AUTOPLAY_DEFAULT, autoplaySpeeds, carouselAutoplayKey, carouselColumnsKey, carouselIndex, carouselStep, carouselStepSeconds, loopScroll, parseCarouselAutoplay, pruneCarouselAutoplay, scrollPixelsPerSecond, serializeCarouselAutoplay } from '../../app/utils/carouselColumns'
+import { AUTOPLAY_DEFAULT, AUTOPLAY_MAX, AUTOPLAY_MIN, carouselAutoplayKey, carouselColumnsKey, carouselIndex, carouselStep, carouselStepSeconds, loopScroll, parseCarouselAutoplay, pruneCarouselAutoplay, scrollPixelsPerSecond, serializeCarouselAutoplay } from '../../app/utils/carouselColumns'
 
 describe('carouselIndex', () => {
   const ids = ['a', 'b', 'c']
@@ -51,27 +51,38 @@ describe('auto-play settings', () => {
     expect(parseCarouselAutoplay(null)).toEqual({})
     expect(parseCarouselAutoplay('nope')).toEqual({})
     expect(parseCarouselAutoplay('[1]')).toEqual({})
-    expect(parseCarouselAutoplay('{"a":"slow","b":5,"c":"fast","d":"warp"}')).toEqual({ a: { speed: 'slow', reverse: false }, c: { speed: 'fast', reverse: false } })
+    expect(parseCarouselAutoplay('{"a":1,"b":10,"c":0,"d":11,"e":2.5,"f":"warp","g":null}')).toEqual({ a: { speed: 1, reverse: false }, b: { speed: 10, reverse: false } })
+  })
+  it('reads the old named speeds as levels', () => {
+    expect(parseCarouselAutoplay('{"a":"slow","b":"normal","c":"fast"}')).toEqual({ a: { speed: 3, reverse: false }, b: { speed: 5, reverse: false }, c: { speed: 7, reverse: false } })
+    expect(parseCarouselAutoplay('{"a":{"speed":"slow","reverse":true}}')).toEqual({ a: { speed: 3, reverse: true } })
   })
   it('reads and writes the direction, keeping the bare speed for forward columns', () => {
-    const autoplay = { a: { speed: 'slow' as const, reverse: true }, b: { speed: 'fast' as const, reverse: false } }
+    const autoplay = { a: { speed: 2, reverse: true }, b: { speed: 8, reverse: false } }
     const raw = serializeCarouselAutoplay(autoplay)
-    expect(JSON.parse(raw)).toEqual({ a: { speed: 'slow', reverse: true }, b: 'fast' })
+    expect(JSON.parse(raw)).toEqual({ a: { speed: 2, reverse: true }, b: 8 })
     expect(parseCarouselAutoplay(raw)).toEqual(autoplay)
-    expect(parseCarouselAutoplay('{"a":{"speed":"warp","reverse":true},"b":{"speed":"slow","reverse":"yes"}}')).toEqual({ b: { speed: 'slow', reverse: false } })
+    expect(parseCarouselAutoplay('{"a":{"speed":"warp","reverse":true},"b":{"speed":4,"reverse":"yes"}}')).toEqual({ b: { speed: 4, reverse: false } })
   })
   it('prunes gone columns', () => {
-    expect(pruneCarouselAutoplay({ a: 'slow', b: 'fast' }, ['b'])).toEqual({ b: 'fast' })
+    expect(pruneCarouselAutoplay({ a: 2, b: 8 }, ['b'])).toEqual({ b: 8 })
   })
   it('has a board key, a default among the speeds and a rate for each', () => {
     expect(carouselAutoplayKey('x')).toBe('kanban:carousel-autoplay:x')
-    expect(autoplaySpeeds).toContain(AUTOPLAY_DEFAULT)
-    for (const speed of autoplaySpeeds) {
-      expect(carouselStepSeconds[speed]).toBeGreaterThan(0)
-      expect(scrollPixelsPerSecond[speed]).toBeGreaterThan(0)
+    expect(AUTOPLAY_DEFAULT).toBeGreaterThanOrEqual(AUTOPLAY_MIN)
+    expect(AUTOPLAY_DEFAULT).toBeLessThanOrEqual(AUTOPLAY_MAX)
+    // The default and the old named speeds keep their rates.
+    expect(carouselStepSeconds(5)).toBe(5)
+    expect(scrollPixelsPerSecond(5)).toBe(40)
+    expect(scrollPixelsPerSecond(3)).toBe(20)
+    expect(scrollPixelsPerSecond(7)).toBe(80)
+    expect(carouselStepSeconds(3)).toBe(8)
+    expect(carouselStepSeconds(7)).toBeCloseTo(3.1)
+    for (let speed = AUTOPLAY_MIN; speed < AUTOPLAY_MAX; speed++) {
+      expect(scrollPixelsPerSecond(speed)).toBeLessThan(scrollPixelsPerSecond(speed + 1))
+      expect(carouselStepSeconds(speed)).toBeGreaterThan(carouselStepSeconds(speed + 1))
+      expect(carouselStepSeconds(speed + 1)).toBeGreaterThan(0)
     }
-    expect(scrollPixelsPerSecond.slow).toBeLessThan(scrollPixelsPerSecond.fast)
-    expect(carouselStepSeconds.slow).toBeGreaterThan(carouselStepSeconds.fast)
   })
 })
 

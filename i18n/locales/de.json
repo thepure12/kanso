@@ -741,12 +741,7 @@
       "carouselPosition": "Karte {n} von {count}",
       "autoScroll": "Endlos scrollen",
       "autoAdvance": "Automatisch weiter",
-      "autoplaySpeed": "Tempo: {speed}",
-      "speed": {
-        "slow": "Langsam",
-        "normal": "Normal",
-        "fast": "Schnell"
-      },
+      "autoplaySpeed": "Tempo",
       "autoplayDirection": "Richtung: {direction}",
       "direction": {
         "forward": "Vorwärts",

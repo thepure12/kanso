@@ -741,12 +741,7 @@
       "carouselPosition": "Card {n} of {count}",
       "autoScroll": "Auto-scroll",
       "autoAdvance": "Auto-advance",
-      "autoplaySpeed": "Speed: {speed}",
-      "speed": {
-        "slow": "Slow",
-        "normal": "Normal",
-        "fast": "Fast"
-      },
+      "autoplaySpeed": "Speed",
       "autoplayDirection": "Direction: {direction}",
       "direction": {
         "forward": "Forward",

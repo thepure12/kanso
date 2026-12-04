@@ -9,7 +9,7 @@ import { pageBackgroundStyle } from '#shared/boardBackgrounds'
 import { columnOutlineStyle, effectiveColumnOutline } from '#shared/columnOutline'
 import { CARD_TITLE_MAX } from '#shared/cards'
 import type { CardBox } from '~/utils/cardFocus'
-import { AUTOPLAY_DEFAULT, type CarouselSpot } from '~/utils/carouselColumns'
+import { AUTOPLAY_DEFAULT, AUTOPLAY_MAX, AUTOPLAY_MIN, type CarouselSpot } from '~/utils/carouselColumns'
 import type { BoardSettingsSection } from '~/utils/boardSettings'
 import type { QuickEditMode } from '~/utils/shortcuts'
 
@@ -508,7 +508,7 @@ function carouselTick() {
   for (const [columnId, c] of carousels.value) {
     const speed = carouselAutoplay.speedOf(columnId)
     if (!speed) continue
-    const seconds = carouselStepSeconds[speed]
+    const seconds = carouselStepSeconds(speed)
     const last = carouselLastStep[columnId]
     if (waiting || last === undefined || c.ids.length < 2 || !carouselPlaying(columnId)
       || carouselHeld.value.has(columnId) || collapsedColumns.isCollapsed(columnId)) {
@@ -574,7 +574,7 @@ function loopScrollFrame(time: number) {
     // Scrolled by hand (or by the browser) since the last frame: go on from there.
     if (pos === undefined || Math.abs(current - pos) > 2) pos = current
     if (!waiting && !carouselHeld.value.has(columnId) && list.querySelector('[data-loop-copy]')) {
-      const step = scrollPixelsPerSecond[carouselAutoplay.speedOf(columnId)!] * dt
+      const step = scrollPixelsPerSecond(carouselAutoplay.speedOf(columnId)!) * dt
       pos = loopScroll(pos, carouselAutoplay.reversed(columnId) ? -step : step, loop)
       if (horizontal) list.scrollLeft = pos
       else list.scrollTop = pos
@@ -953,6 +953,11 @@ function focusRenameInput(el: unknown) {
   }
 }
 
+/** Slider keys stay with the slider; Escape and Tab still reach the menu. */
+function sliderMenuKey(e: KeyboardEvent) {
+  if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation()
+}
+
 function columnMenu(col: Column) {
   const selectable = selectableInColumn(col.id)
   const allSelected = selectable.length > 0 && selectable.every(cardId => selected.value.has(cardId))
@@ -980,14 +985,11 @@ function columnMenu(col: Column) {
       if (on) carouselPaused.value.delete(col.id)
     },
   }, ...(carouselAutoplay.speedOf(col.id) === null ? [] : [{
-    label: t('board.column.autoplaySpeed', { speed: t(`board.column.speed.${carouselAutoplay.speedOf(col.id)}`) }),
+    // Rendered by the `autoplay-speed` slot of the menu: a slider.
+    label: t('board.column.autoplaySpeed'),
     icon: 'i-lucide-gauge',
-    children: autoplaySpeeds.map(speed => ({
-      label: t(`board.column.speed.${speed}`),
-      type: 'checkbox' as const,
-      checked: carouselAutoplay.speedOf(col.id) === speed,
-      onUpdateChecked: () => carouselAutoplay.setAutoplay(col.id, speed),
-    })),
+    slot: 'autoplay-speed' as const,
+    onSelect: (e: Event) => e.preventDefault(),
   }, {
     // Forward/backward through a carousel, else down/up (right/left when columns are rows).
     label: t('board.column.autoplayDirection', { direction: t(`board.column.direction.${autoplayDirections[Number(carouselAutoplay.reversed(col.id))]}`) }),
@@ -1489,6 +1491,23 @@ const settingsOpen = computed({
                       />
                     </UTooltip>
                     <UDropdownMenu :items="columnMenu(col)">
+                      <template #autoplay-speed="{ item }">
+                        <UIcon :name="item.icon!" class="shrink-0 size-5 text-dimmed" />
+                        <span class="shrink-0">{{ item.label }}</span>
+                        <!-- Keep the slider's own keys and drags from the menu's item navigation and focus. -->
+                        <div class="flex-1 min-w-24 px-1" @keydown="sliderMenuKey" @pointermove.stop @pointerdown.stop>
+                          <USlider
+                            :model-value="carouselAutoplay.speedOf(col.id) ?? AUTOPLAY_DEFAULT"
+                            :min="AUTOPLAY_MIN"
+                            :max="AUTOPLAY_MAX"
+                            :step="1"
+                            size="sm"
+                            :tooltip="true"
+                            :aria-label="item.label"
+                            @update:model-value="(v) => carouselAutoplay.setAutoplay(col.id, typeof v === 'number' ? v : AUTOPLAY_DEFAULT)"
+                          />
+                        </div>
+                      </template>
                       <UButton icon="i-lucide-ellipsis" size="xs" color="neutral" variant="ghost" class="pointer-coarse:p-1.5" :aria-label="t('board.column.actions')" :class="col.color && 'text-inherit hover:bg-black/10'" />
                     </UDropdownMenu>
                   </div>

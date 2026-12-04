@@ -44,14 +44,29 @@ export function carouselStep(ids: readonly string[], spot: CarouselSpot | undefi
  */
 export const carouselAutoplayKey = (boardId: string) => `kanban:carousel-autoplay:${boardId}`
 
-export const autoplaySpeeds = ['slow', 'normal', 'fast'] as const
-export type AutoplaySpeed = typeof autoplaySpeeds[number]
-export const AUTOPLAY_DEFAULT: AutoplaySpeed = 'normal'
+/** Auto-play speed: a level from slowest to fastest, picked with a slider in the column menu. */
+export type AutoplaySpeed = number
+export const AUTOPLAY_MIN = 1
+export const AUTOPLAY_MAX = 10
+export const AUTOPLAY_DEFAULT: AutoplaySpeed = 5
+/** Levels of the three named speeds kept by earlier versions. */
+const legacySpeeds: Record<string, AutoplaySpeed> = { slow: 3, normal: 5, fast: 7 }
 
-/** Seconds between cards of an auto-playing carousel. */
-export const carouselStepSeconds: Record<AutoplaySpeed, number> = { slow: 8, normal: 5, fast: 3 }
-/** Pixels per second an auto-playing column scrolls. */
-export const scrollPixelsPerSecond: Record<AutoplaySpeed, number> = { slow: 20, normal: 40, fast: 80 }
+/** Seconds between cards of an auto-playing carousel: 5 s at the default, about 1.6 times longer or shorter every two levels. */
+export function carouselStepSeconds(speed: AutoplaySpeed): number {
+  return Math.round(5 * 1.6 ** ((AUTOPLAY_DEFAULT - speed) / 2) * 10) / 10
+}
+/** Pixels per second an auto-playing column scrolls: 40 at the default, doubling every two levels. */
+export function scrollPixelsPerSecond(speed: AutoplaySpeed): number {
+  return 40 * 2 ** ((speed - AUTOPLAY_DEFAULT) / 2)
+}
+
+/** A stored speed as a level: whole numbers in range, or one of the old names; else null. */
+export function toAutoplaySpeed(value: unknown): AutoplaySpeed | null {
+  if (typeof value === 'string') return legacySpeeds[value] ?? null
+  if (typeof value === 'number' && Number.isInteger(value) && value >= AUTOPLAY_MIN && value <= AUTOPLAY_MAX) return value
+  return null
+}
 
 /**
  * Auto-play of one column: its speed, and `reverse` to run the other way (a carousel steps
@@ -61,8 +76,6 @@ export interface AutoplaySetting {
   speed: AutoplaySpeed
   reverse: boolean
 }
-
-const isSpeed = (value: unknown): value is AutoplaySpeed => (autoplaySpeeds as readonly unknown[]).includes(value)
 
 /**
  * Reads stored auto-play settings, keeping only ids with a known speed. A column is stored as
@@ -76,10 +89,10 @@ export function parseCarouselAutoplay(raw: string | null): Record<string, Autopl
     const out: Record<string, AutoplaySetting> = {}
     for (const [id, value] of Object.entries(parsed)) {
       if (!id) continue
-      if (isSpeed(value)) out[id] = { speed: value, reverse: false }
-      else if (value && typeof value === 'object' && isSpeed((value as { speed?: unknown }).speed)) {
-        out[id] = { speed: (value as { speed: AutoplaySpeed }).speed, reverse: (value as { reverse?: unknown }).reverse === true }
-      }
+      const speed = value && typeof value === 'object' ? toAutoplaySpeed((value as { speed?: unknown }).speed) : toAutoplaySpeed(value)
+      if (speed === null) continue
+      const reverse = !!value && typeof value === 'object' && (value as { reverse?: unknown }).reverse === true
+      out[id] = { speed, reverse }
     }
     return out
   }
