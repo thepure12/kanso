@@ -120,6 +120,19 @@ export function backgroundStyle(
 }
 
 /**
+ * `backgroundStyle` for a page (board, custom view) whose element grows with its content.
+ * Images and gradients are fixed to the window: `cover` then sizes them to the window, so the
+ * picture keeps its size and place when a column or row gets taller (e.g. on hover), instead of
+ * being scaled to the element's height.
+ */
+export function pageBackgroundStyle(
+  bg: BoardBackground | null | undefined, owner: BackgroundOwner, base = '', accent: BoardAccent | null = null,
+): Record<string, string> | undefined {
+  const style = backgroundStyle(bg, owner, false, base, accent)
+  return style?.backgroundImage ? { ...style, backgroundAttachment: 'fixed' } : style
+}
+
+/**
  * Puts the logo on top of a colour or gradient. On the board page (not `thumb`) it is 50vmin
  * tall and stays in the middle of the window while the board scrolls; tiles get it at 60%.
  */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import colors from 'tailwindcss/colors'
-import { backgroundStyle, canShowLogo, presetBackgroundSchema } from '../../shared/boardBackgrounds'
+import { backgroundStyle, canShowLogo, pageBackgroundStyle, presetBackgroundSchema } from '../../shared/boardBackgrounds'
 
 const svg = (style: Record<string, string> | undefined) =>
   decodeURIComponent(style?.backgroundImage?.match(/data:image\/svg\+xml,([^"]*)/)?.[1] ?? '')
@@ -52,5 +52,21 @@ describe('presetBackgroundSchema', () => {
     expect(presetBackgroundSchema.safeParse({ kind: 'photo', value: 'alps', logo: true }).success).toBe(false)
     expect(presetBackgroundSchema.safeParse({ kind: 'photo', value: 'nowhere' }).success).toBe(false)
     expect(presetBackgroundSchema.safeParse({ kind: 'upload', value: 'abc' }).success).toBe(false)
+  })
+})
+
+describe('page background', () => {
+  it('is fixed to the window, so the image keeps its size and place when the board grows', () => {
+    const photo = pageBackgroundStyle({ kind: 'photo', value: 'alps' }, 'b', '/kanso')!
+    expect(photo.backgroundImage).toBe('url("/kanso/backgrounds/alps.jpg")')
+    expect(photo.backgroundSize).toBe('cover')
+    expect(photo.backgroundAttachment).toBe('fixed')
+    expect(pageBackgroundStyle({ kind: 'upload', value: 'x' }, 'b')!.backgroundAttachment).toBe('fixed')
+    expect(pageBackgroundStyle({ kind: 'gradient', value: 'ocean', logo: true }, 'b')!.backgroundAttachment).toBe('fixed')
+  })
+
+  it('leaves plain colours and no background alone', () => {
+    expect(pageBackgroundStyle({ kind: 'color', value: '#334155' }, 'b')).toEqual({ backgroundColor: '#334155' })
+    expect(pageBackgroundStyle(null, 'b')).toBeUndefined()
   })
 })

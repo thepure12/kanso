@@ -5,7 +5,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 import type { AccessGroup, BulkCardAction, Card, Column, MemberAccess, SavedView } from '#shared/types/board'
 import type { BoardMatrixRoom } from '#shared/types/matrix'
 import type { BoardButton } from '#shared/buttons'
-import { backgroundStyle } from '#shared/boardBackgrounds'
+import { pageBackgroundStyle } from '#shared/boardBackgrounds'
 import { columnOutlineStyle, effectiveColumnOutline } from '#shared/columnOutline'
 import { CARD_TITLE_MAX } from '#shared/cards'
 import type { CardBox } from '~/utils/cardFocus'
@@ -47,7 +47,7 @@ onMounted(() => watch(() => board.value?.name, (name) => {
 
 const backgroundOpen = ref(false)
 const base = basePath()
-const bgStyle = computed(() => backgroundStyle(board.value?.background, id, false, base, board.value?.accent))
+const bgStyle = computed(() => pageBackgroundStyle(board.value?.background, id, base, board.value?.accent))
 // Over a background, bars and panels get an opaque-ish backing to stay readable.
 const backed = computed(() => !!bgStyle.value)
 const panel = computed(() => backed.value ? 'bg-default/95 rounded-lg p-2 sm:p-3' : undefined)

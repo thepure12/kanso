@@ -4,7 +4,7 @@ import type { BoardDetail, Card, Column, Member } from '#shared/types/board'
 import type { BoardButton, ButtonRunResult } from '#shared/buttons'
 import type { CustomView } from '#shared/types/customViews'
 import type { BoardAccent } from '#shared/boardAccents'
-import { type BoardBackground, backgroundStyle } from '#shared/boardBackgrounds'
+import { type BoardBackground, pageBackgroundStyle } from '#shared/boardBackgrounds'
 import { CARD_TITLE_MAX } from '#shared/cards'
 import { type ColumnOutline, columnOutlineStyle, effectiveColumnOutline } from '#shared/columnOutline'
 import type { ViewColumnRequest } from '~/components/ViewColumnTools.vue'
@@ -48,7 +48,7 @@ defineShortcuts({
 // it), accent colour while the page is open, and a default column outline that
 // replaces each board's (a column's own outline still wins).
 const base = basePath()
-const bgStyle = computed(() => backgroundStyle(view.value?.background, { viewId: id }, false, base, view.value?.accent))
+const bgStyle = computed(() => pageBackgroundStyle(view.value?.background, { viewId: id }, base, view.value?.accent))
 const backed = computed(() => !!bgStyle.value)
 const panel = computed(() => backed.value ? 'bg-default/95 rounded-lg p-2 sm:p-3' : undefined)
 useBoardAccent(() => view.value?.accent)
