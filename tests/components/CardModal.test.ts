@@ -5,7 +5,7 @@ import CardModal from '~/components/CardModal.vue'
 import type { Card, CardDetail, Column } from '#shared/types/board'
 
 const detail: CardDetail = {
-  checklists: [], matrixThread: null, comments: [], attachments: [], activity: [], timeEntries: [], timeTotal: 0,
+  checklists: [], matrixThread: null, comments: [], attachments: [], activity: [], timeEntries: [], timeTotal: 0, tokenUsage: [],
   watchers: [], watching: false, links: [], fields: {}, reminders: [],
 }
 registerEndpoint('/api/cards/c1', () => detail)

@@ -1349,6 +1349,18 @@
       "delete": "Could not delete time entry"
     }
   },
+  "tokenUsage": {
+    "title": "Token usage",
+    "runs": "{n} entry | {n} entries",
+    "model": "Model",
+    "input": "Input",
+    "output": "Output",
+    "cacheRead": "Cache read",
+    "cacheWrite": "Cache write",
+    "cost": "Cost",
+    "total": "Total",
+    "unknownModel": "Unknown model"
+  },
   "editor": {
     "write": "Write",
     "preview": "Preview",

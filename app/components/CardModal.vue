@@ -422,6 +422,7 @@ const tabs = computed(() => [
               :is-owner="props.isOwner"
               :cd="cd"
             />
+            <CardTokenUsage :items="cd.detail.value?.tokenUsage ?? null" />
 
             <UTabs v-model="tab" :items="tabs" variant="link" class="w-full">
               <template #comments>

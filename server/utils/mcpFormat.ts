@@ -1,4 +1,5 @@
 import type { BoardButton } from '#shared/buttons'
+import { tokenUsageTotals } from '#shared/tokenUsage'
 import type { BoardDetail, Card, CardDetail, CardRecurrence, ColumnRule, FieldValue, SavedView } from '#shared/types/board'
 
 /**
@@ -173,8 +174,28 @@ export function cardForAgent(board: BoardDetail, card: Card, detail: CardDetail)
     attachments: detail.attachments.map(a => ({ id: a.id, name: a.name, contentType: a.contentType, size: a.size })),
     timeMinutes: detail.timeTotal,
     timeEntries: detail.timeEntries.map(t => ({ id: t.id, user: t.userName, minutes: t.minutes, spentOn: t.spentOn, ...(t.note ? { note: t.note } : {}) })),
+    ...(detail.tokenUsage.length ? { tokenUsage: tokenUsageForAgent(detail) } : {}),
     watchers: detail.watchers.map(w => w.name),
     watching: detail.watching,
     recentActivity: detail.activity.slice(0, ACTIVITY_LIMIT).map(a => ({ kind: a.kind, actor: a.actorName, data: a.data, at: a.createdAt })),
+  }
+}
+
+/** Token usage of a card for get_card: totals per model and the entries, zero counts left out. */
+function tokenUsageForAgent(detail: CardDetail) {
+  const counts = (t: { inputTokens: number, outputTokens: number, cacheReadTokens: number, cacheWriteTokens: number, costUsd: number | null }) => ({
+    inputTokens: t.inputTokens,
+    outputTokens: t.outputTokens,
+    ...(t.cacheReadTokens ? { cacheReadTokens: t.cacheReadTokens } : {}),
+    ...(t.cacheWriteTokens ? { cacheWriteTokens: t.cacheWriteTokens } : {}),
+    ...(t.costUsd !== null ? { costUsd: Math.round(t.costUsd * 1e6) / 1e6 } : {}),
+  })
+  const { models, total } = tokenUsageTotals(detail.tokenUsage)
+  return {
+    total: counts(total),
+    byModel: models.map(m => ({ model: m.model, entries: m.entries, ...counts(m) })),
+    entries: detail.tokenUsage.map(e => ({
+      id: e.id, by: e.userName, ...(e.model ? { model: e.model } : {}), ...counts(e), ...(e.note ? { note: e.note } : {}), at: e.createdAt,
+    })),
   }
 }

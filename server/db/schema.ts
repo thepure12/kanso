@@ -961,6 +961,31 @@ export const timeEntries = pgTable('time_entries', {
   check('time_entries_minutes_positive', sql`${t.minutes} > 0`),
 ])
 
+// Tokens an agent (a bot) used working on a card, as it reports them. Only bots
+// log them (see 0188_card_token_usage_rls.sql); no update, delete and re-log.
+export const cardTokenUsage = pgTable('card_token_usage', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  cardId: uuid('card_id').notNull(),
+  boardId: uuid('board_id').notNull(),
+  // Null once the bot is deleted.
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  model: text('model'),
+  inputTokens: integer('input_tokens').notNull().default(0),
+  outputTokens: integer('output_tokens').notNull().default(0),
+  cacheReadTokens: integer('cache_read_tokens').notNull().default(0),
+  cacheWriteTokens: integer('cache_write_tokens').notNull().default(0),
+  costUsd: numeric('cost_usd', { precision: 12, scale: 6 }),
+  note: text('note').notNull().default(''),
+  createdAt: createdAt(),
+}, t => [
+  cardFk('card_token_usage_card_board_fk', t),
+  index('card_token_usage_card_idx').on(t.cardId),
+  check('card_token_usage_tokens_range', sql`${t.inputTokens} >= 0 and ${t.outputTokens} >= 0 and ${t.cacheReadTokens} >= 0 and ${t.cacheWriteTokens} >= 0`),
+  check('card_token_usage_cost_range', sql`${t.costUsd} >= 0`),
+  check('card_token_usage_model_length', sql`char_length(${t.model}) between 1 and 100`),
+  check('card_token_usage_note_length', sql`char_length(${t.note}) <= 500`),
+])
+
 // People who follow a card: they get the same notifications as its assignees.
 // Everyone with board access watches and unwatches for themselves; card
 // creators and commenters are added by triggers (see 0031_watchers_links_rls.sql).

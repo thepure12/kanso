@@ -7,7 +7,7 @@ export default defineUserHandler(async (event, tx, userId): Promise<CardDetail> 
   const { cardComments: cc, cardAttachments: ca, cardActivity: act, cardWatchers: cw, cardFieldValues: fv, cardMatrixThreads: mt, users } = schema
 
   // users rows are visible only while the person shares a board or team with the caller.
-  const [checklists, comments, attachments, activity, timeEntries, watcherRows, links, fieldRows, [matrixThread]] = await Promise.all([
+  const [checklists, comments, attachments, activity, timeEntries, tokenUsage, watcherRows, links, fieldRows, [matrixThread]] = await Promise.all([
     loadChecklists(tx, id),
     tx.select({
       id: cc.id, authorId: cc.authorId, authorName: users.name, authorAvatarUrl: users.avatarUrl, importedAuthor: cc.importedAuthor,
@@ -18,6 +18,7 @@ export default defineUserHandler(async (event, tx, userId): Promise<CardDetail> 
     tx.select({ id: act.id, actorId: act.actorId, actorName: users.name, kind: act.kind, data: act.data, createdAt: act.createdAt })
       .from(act).leftJoin(users, eq(users.id, act.actorId)).where(eq(act.cardId, id)).orderBy(desc(act.createdAt)).limit(100),
     loadTimeEntries(tx, sql`te.card_id = ${id}`),
+    loadTokenUsage(tx, sql`tu.card_id = ${id}`),
     tx.select({ userId: cw.userId, name: users.name, avatarUrl: users.avatarUrl })
       .from(cw).leftJoin(users, eq(users.id, cw.userId)).where(eq(cw.cardId, id)).orderBy(asc(cw.createdAt)),
     loadCardLinks(tx, sql`l.card_id = ${id}`),
@@ -35,6 +36,7 @@ export default defineUserHandler(async (event, tx, userId): Promise<CardDetail> 
     activity: activity.map(a => ({ ...a, kind: a.kind as Activity['kind'], data: a.data as Activity['data'], createdAt: iso(a.createdAt) })),
     timeEntries,
     timeTotal: timeEntries.reduce((sum, e) => sum + e.minutes, 0),
+    tokenUsage,
     watchers: watcherRows.flatMap(w => w.name === null ? [] : [{ ...w, name: w.name }]),
     watching: watcherRows.some(w => w.userId === userId),
     links,

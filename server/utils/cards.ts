@@ -1,6 +1,6 @@
 import { asc, eq, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
-import type { Card, CardLink, TimeEntry } from '#shared/types/board'
+import type { Card, CardLink, TimeEntry, TokenUsage } from '#shared/types/board'
 
 /** A card's tag ids in board tag order (by name). */
 export async function cardTagIds(tx: Tx, cardId: string): Promise<string[]> {
@@ -99,6 +99,20 @@ export async function loadTimeEntries(tx: Tx, where: SQL): Promise<TimeEntry[]> 
     order by te.spent_on desc, te.created_at desc
   `)
   return rows.map(r => ({ ...r, createdAt: new Date(r.createdAt).toISOString() }))
+}
+
+/** Token usage rows matching `where` (a condition on alias tu), newest first, with the bot's name. */
+export async function loadTokenUsage(tx: Tx, where: SQL): Promise<TokenUsage[]> {
+  const rows = await tx.execute<Omit<TokenUsage, 'createdAt' | 'costUsd'> & { createdAt: Date, costUsd: string | null } & Record<string, unknown>>(sql`
+    select tu.id, tu.user_id as "userId", u.name as "userName", tu.model,
+           tu.input_tokens as "inputTokens", tu.output_tokens as "outputTokens",
+           tu.cache_read_tokens as "cacheReadTokens", tu.cache_write_tokens as "cacheWriteTokens",
+           tu.cost_usd::text as "costUsd", tu.note, tu.created_at as "createdAt"
+    from card_token_usage tu left join users u on u.id = tu.user_id
+    where ${where}
+    order by tu.created_at desc, tu.id
+  `)
+  return rows.map(r => ({ ...r, costUsd: r.costUsd === null ? null : Number(r.costUsd), createdAt: new Date(r.createdAt).toISOString() }))
 }
 
 /** Links of a card in both directions, oldest first, with the other card's title, column and archived state. */

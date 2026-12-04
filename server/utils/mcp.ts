@@ -513,6 +513,28 @@ export function createMcpServer(caller: McpCaller): McpServer {
     annotations: { ...write, destructiveHint: true },
   }, ({ entryId }) => run(() => call(`/api/time-entries/${entryId}`, { method: 'DELETE' })))
 
+  const tokenCount = z.number().int().min(0).max(2_000_000_000)
+  server.registerTool('log_token_usage', {
+    description: 'Log the tokens you (an agent) used working on a card. Only bot tokens may log usage; log once per run with the run\'s totals. model e.g. "claude-opus-5-5"; costUsd as your client reports it. get_card lists the card\'s entries and totals per model.',
+    inputSchema: {
+      cardId: id,
+      model: z.string().min(1).max(100).optional(),
+      inputTokens: tokenCount.optional(),
+      outputTokens: tokenCount.optional(),
+      cacheReadTokens: tokenCount.optional(),
+      cacheWriteTokens: tokenCount.optional(),
+      costUsd: z.number().min(0).max(1_000_000).optional(),
+      note: z.string().max(500).optional(),
+    },
+    annotations: write,
+  }, ({ cardId, ...body }) => run(() => call(`/api/cards/${cardId}/token-usage`, { method: 'POST', body })))
+
+  server.registerTool('delete_token_usage', {
+    description: 'Delete a token usage entry: one you logged, or any on a board you own (entry ids from get_card).',
+    inputSchema: { entryId: id },
+    annotations: { ...write, destructiveHint: true },
+  }, ({ entryId }) => run(() => call(`/api/token-usage/${entryId}`, { method: 'DELETE' })))
+
   server.registerTool('create_column', {
     description: 'Add a column at the right end of a board. columnTagId also puts it in that column tag.',
     inputSchema: { boardId: id, title: z.string().min(1).max(100), columnTagId: id.optional() },

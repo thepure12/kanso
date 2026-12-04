@@ -463,6 +463,26 @@ describe('mcp endpoint', () => {
     const card = (await tool(token, 'create_card', { boardId: board.id, columnId: board.columns[0]!.id, title: 'Filed by the bot' })).json()
     const detail = (await tool(token, 'get_card', { boardId: board.id, cardId: card.id })).json()
     expect(detail.recentActivity).toContainEqual(expect.objectContaining({ kind: 'created', actor: 'Claude' }))
+
+    // Token usage: only bots log it; get_card adds it (totals per model) once there is some.
+    expect(detail.tokenUsage).toBeUndefined()
+    const usage = (await tool(token, 'log_token_usage', { cardId: card.id, model: 'claude-opus-5-5', inputTokens: 1200, outputTokens: 300, cacheReadTokens: 5000, costUsd: 0.25, note: 'run 1' })).json()
+    expect(usage).toMatchObject({ userName: 'Claude', model: 'claude-opus-5-5', inputTokens: 1200, outputTokens: 300, cacheReadTokens: 5000, cacheWriteTokens: 0, costUsd: 0.25, note: 'run 1' })
+    await tool(token, 'log_token_usage', { cardId: card.id, model: 'claude-opus-5-5', inputTokens: 800, outputTokens: 100 })
+    await tool(token, 'log_token_usage', { cardId: card.id, model: 'claude-haiku-5-5', inputTokens: 10, outputTokens: 5, costUsd: 0.01 })
+    const used = (await tool(token, 'get_card', { boardId: board.id, cardId: card.id })).json().tokenUsage
+    expect(used.total).toEqual({ inputTokens: 2010, outputTokens: 405, cacheReadTokens: 5000, costUsd: 0.26 })
+    expect(used.byModel).toEqual([
+      { model: 'claude-opus-5-5', entries: 2, inputTokens: 2000, outputTokens: 400, cacheReadTokens: 5000, costUsd: 0.25 },
+      { model: 'claude-haiku-5-5', entries: 1, inputTokens: 10, outputTokens: 5, costUsd: 0.01 },
+    ])
+    expect(used.entries).toHaveLength(3)
+    // People cannot log it; the board owner deletes any entry.
+    expect((await alice.req(`/api/cards/${card.id}/token-usage`, { method: 'POST', body: { inputTokens: 1 } })).status).toBe(403)
+    expect((await alice.req(`/api/token-usage/${usage.id}`, { method: 'DELETE' })).status).toBe(200)
+    const last = used.entries.find((e: { id: string }) => e.id !== usage.id)
+    expect((await tool(token, 'delete_token_usage', { entryId: last.id })).isError).toBe(false)
+    expect((await tool(token, 'get_card', { boardId: board.id, cardId: card.id })).json().tokenUsage.entries).toHaveLength(1)
     expect((await alice.req(`/api/bots/${bot.id}`, { method: 'DELETE' })).status).toBe(200)
   })
 

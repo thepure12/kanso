@@ -553,6 +553,24 @@ export interface TimeEntry {
   createdAt: string
 }
 
+/**
+ * Tokens an agent (a bot) reported for work on a card. userName is null when
+ * the bot is gone or cannot be seen; costUsd null when the agent sent none.
+ */
+export interface TokenUsage {
+  id: string
+  userId: string | null
+  userName: string | null
+  model: string | null
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  costUsd: number | null
+  note: string
+  createdAt: string
+}
+
 export const cardLinkKinds = ['blocks', 'relates', 'duplicates'] as const
 export type CardLinkKind = (typeof cardLinkKinds)[number]
 
@@ -588,6 +606,8 @@ export interface CardDetail {
   timeEntries: TimeEntry[]
   /** Sum of timeEntries, in minutes. */
   timeTotal: number
+  /** Token usage logged by agents, newest first (empty for most cards). */
+  tokenUsage: TokenUsage[]
   watchers: Watcher[]
   /** Whether the current user watches the card. */
   watching: boolean

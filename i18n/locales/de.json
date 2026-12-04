@@ -1349,6 +1349,18 @@
       "delete": "Der Zeiteintrag konnte nicht gelöscht werden"
     }
   },
+  "tokenUsage": {
+    "title": "Token-Verbrauch",
+    "runs": "{n} Eintrag | {n} Einträge",
+    "model": "Modell",
+    "input": "Eingabe",
+    "output": "Ausgabe",
+    "cacheRead": "Cache gelesen",
+    "cacheWrite": "Cache geschrieben",
+    "cost": "Kosten",
+    "total": "Gesamt",
+    "unknownModel": "Unbekanntes Modell"
+  },
   "editor": {
     "write": "Schreiben",
     "preview": "Vorschau",
