@@ -816,7 +816,16 @@ function focusRenameInput(el: unknown) {
 function columnMenu(col: Column) {
   const selectable = selectableInColumn(col.id)
   const allSelected = selectable.length > 0 && selectable.every(cardId => selected.value.has(cardId))
-  return [[
+  // Personal display options, for everyone (viewers too).
+  const display = [{
+    label: t('board.column.carousel'),
+    icon: 'i-lucide-gallery-horizontal-end',
+    type: 'checkbox' as const,
+    checked: carouselColumns.isCollapsed(col.id),
+    onUpdateChecked: (on: boolean) => carouselColumns.setCollapsed(col.id, on),
+  }]
+  if (!canEdit.value) return [display]
+  return [display, [
     { label: t('board.column.edit'), icon: 'i-lucide-pencil', onSelect: () => { editingColumn.value = col } },
     { label: t('board.column.colour'), icon: 'i-lucide-palette', onSelect: () => { colouringColumn.value = col } },
     { label: t('board.column.rules'), icon: 'i-lucide-zap', onSelect: () => { rulesColumn.value = col } },
@@ -1289,18 +1298,6 @@ const settingsOpen = computed({
                       />
                     </UTooltip>
                     <UBadge v-else color="neutral" variant="soft" size="sm" class="hidden @min-[15rem]:inline-flex" :label="String(lists[col.id]?.length ?? 0)" />
-                    <UTooltip :text="carouselColumns.isCollapsed(col.id) ? t('board.column.carouselOff') : t('board.column.carouselOn')">
-                      <UButton
-                        :icon="carouselColumns.isCollapsed(col.id) ? 'i-lucide-list' : 'i-lucide-gallery-horizontal-end'"
-                        size="xs"
-                        color="neutral"
-                        variant="ghost"
-                        :class="[collapseButtonClass, col.color && 'text-inherit hover:bg-black/10']"
-                        :aria-label="carouselColumns.isCollapsed(col.id) ? t('board.column.carouselOff') : t('board.column.carouselOn')"
-                        :aria-pressed="carouselColumns.isCollapsed(col.id)"
-                        @click="carouselColumns.toggle(col.id)"
-                      />
-                    </UTooltip>
                     <UTooltip :text="t('board.column.collapse')">
                       <UButton
                         :icon="rows ? 'i-lucide-fold-vertical' : 'i-lucide-fold-horizontal'"
@@ -1312,7 +1309,7 @@ const settingsOpen = computed({
                         @click="collapsedColumns.setCollapsed(col.id, true)"
                       />
                     </UTooltip>
-                    <UDropdownMenu v-if="canEdit" :items="columnMenu(col)">
+                    <UDropdownMenu :items="columnMenu(col)">
                       <UButton icon="i-lucide-ellipsis" size="xs" color="neutral" variant="ghost" class="pointer-coarse:p-1.5" :aria-label="t('board.column.actions')" :class="col.color && 'text-inherit hover:bg-black/10'" />
                     </UDropdownMenu>
                   </div>
