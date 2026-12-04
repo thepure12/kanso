@@ -111,6 +111,12 @@ describe('BoardCard', () => {
     expect(w.find('[aria-label$="overdue"]').exists()).toBe(true)
   })
 
+  it('does not mark a completed card overdue', async () => {
+    const w = await mount(card({ dueDate: '2026-10-01', completedAt: '2026-10-02T10:00:00Z' }))
+    expect(w.find('[aria-label^="Due"]').exists()).toBe(true)
+    expect(w.find('[aria-label$="overdue"]').exists()).toBe(false)
+  })
+
   it('shows the date range, estimate, time logged and cover image', async () => {
     const w = await mount(card({ startDate: '2026-10-20', dueDate: '2026-10-25', estimate: 3, timeMinutes: 90, coverAttachmentId: 'a1' }))
     expect(w.find('[aria-label^="Starts"]').exists()).toBe(true)

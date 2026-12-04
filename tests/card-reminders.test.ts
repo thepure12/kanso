@@ -167,4 +167,17 @@ describe('card reminders', () => {
     await run()
     expect(await reminder(id)).toBeDefined()
   })
+
+  it('drops due-date reminders of completed cards quietly, still sends fixed-time ones', async () => {
+    const card = await newCard({ due: '2999-07-10' })
+    const beforeDue = await remindBeforeDue(viewer, card, 2)
+    const fixed = await remindAt(viewer, card)
+    await as(editor.id, sql => sql`update cards set completed_at = now() where id = ${card}`)
+    await makeDue(beforeDue)
+    await makeDue(fixed)
+    const ran = await run()
+    expect(ran.filter(r => r.card_id === card).map(r => r.reminder_id)).toEqual([fixed])
+    expect((await reminder(beforeDue))!.sent_at).not.toBeNull()
+    expect(await reminder(fixed)).toBeUndefined()
+  })
 })

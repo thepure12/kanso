@@ -36,9 +36,10 @@ const labels = useLabelDisplay()
 const shownButtons = computed(() => props.buttons.filter(b => buttonShownOn(b, props.card)))
 const showButtons = computed(() => props.canEdit && shownButtons.value.length > 0)
 const assignees = computed(() => props.members.filter(m => props.card.assigneeIds.includes(m.userId)))
-const due = computed(() => dueStatus(props.card.dueDate, props.today))
-const dueColor = computed(() => ({ overdue: 'error', today: 'warning', soon: 'warning', later: 'neutral' } as const)[due.value ?? 'later'])
 const completed = computed(() => !!props.card.completedAt)
+// A completed card has met its due date: no overdue or due soon colours.
+const due = computed(() => completed.value ? null : dueStatus(props.card.dueDate, props.today))
+const dueColor = computed(() => ({ overdue: 'error', today: 'warning', soon: 'warning', later: 'neutral' } as const)[due.value ?? 'later'])
 const checklistDone = computed(() => props.card.checklist.total > 0 && props.card.checklist.done === props.card.checklist.total)
 const hasMeta = computed(() => {
   const c = props.card

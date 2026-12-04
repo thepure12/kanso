@@ -1261,6 +1261,13 @@
       "when": 1796396928523,
       "tag": "0179_due_soon_skip_completed",
       "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1796396928524,
+      "tag": "0180_due_date_completed_cards",
+      "breakpoints": true
     }
   ]
 }

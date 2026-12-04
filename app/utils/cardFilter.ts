@@ -71,7 +71,8 @@ export function matchesFilter(card: Card, f: CardFilter, today: string, groups: 
   switch (f.due) {
     case 'any': return true
     case 'none': return card.dueDate === null
-    case 'overdue': return dueStatus(card.dueDate, today) === 'overdue'
+    // A completed card has met its due date.
+    case 'overdue': return !card.completedAt && dueStatus(card.dueDate, today) === 'overdue'
     case 'today': return card.dueDate === today
     case 'week': return card.dueDate !== null && card.dueDate >= today && card.dueDate <= addDays(today, 7)
     case 'started': return card.startDate !== null && card.startDate <= today

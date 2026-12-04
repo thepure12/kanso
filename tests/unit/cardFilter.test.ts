@@ -53,6 +53,8 @@ describe('matchesFilter', () => {
     const due = (d: string | null) => card({ dueDate: d })
     expect(matchesFilter(due('2026-10-01'), f({ due: 'overdue' }), today)).toBe(true)
     expect(matchesFilter(due(today), f({ due: 'overdue' }), today)).toBe(false)
+    // A completed card has met its due date.
+    expect(matchesFilter(card({ dueDate: '2026-10-01', completedAt: '2026-10-02T10:00:00Z' }), f({ due: 'overdue' }), today)).toBe(false)
     expect(matchesFilter(due(today), f({ due: 'today' }), today)).toBe(true)
     expect(matchesFilter(due('2026-10-20'), f({ due: 'week' }), today)).toBe(true)
     expect(matchesFilter(due('2026-10-21'), f({ due: 'week' }), today)).toBe(false)

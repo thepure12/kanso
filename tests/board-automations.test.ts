@@ -203,6 +203,9 @@ describe('board automations', () => {
     const later = await newCard(todoId)
     const urgent = await newCard(todoId)
     const done = await newCard(doneId)
+    // Marked complete: it has met its due date.
+    const completed = await newCard(todoId)
+    await as(editor.id, sql => sql`update cards set due_date = current_date - 1, completed_at = now() where id = ${completed}`)
     await as(editor.id, sql => sql`update cards set due_date = current_date + 1, priority = 'low' where id = ${soon}`)
     await as(editor.id, sql => sql`update cards set due_date = current_date + 10 where id = ${later}`)
     await as(editor.id, sql => sql`update cards set due_date = current_date, priority = 'urgent' where id = ${urgent}`)

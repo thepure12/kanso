@@ -154,7 +154,7 @@ const columnTitle = (id: string) => props.columns.find(c => c.id === id)?.title 
 const cardTags = (card: Card) => props.tags.filter(t => card.tagIds.includes(t.id))
 const assignees = (card: Card) => props.members.filter(m => card.assigneeIds.includes(m.userId))
 const dueClass = (card: Card) => {
-  const s = dueStatus(card.dueDate, props.today)
+  const s = card.completedAt ? null : dueStatus(card.dueDate, props.today)
   return s === 'overdue' ? 'text-error font-medium' : s === 'today' || s === 'soon' ? 'text-warning' : ''
 }
 </script>
