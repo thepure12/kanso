@@ -51,6 +51,16 @@
 /* Slightly shorter app header than the Nuxt UI default (4rem). */
 :root { --ui-header-height: 3.5rem; }
 
+/* Carousel columns: the shown card fades in each time it comes into view
+   (it was `hidden` before, so the animation starts again). */
+@keyframes carousel-slide-in {
+  from { opacity: 0; transform: translateY(0.25rem); }
+}
+.carousel-slide { animation: carousel-slide-in 250ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .carousel-slide { animation: none; }
+}
+
 /* Group drag of selected cards (`app/utils/dragStack.ts`): the dragged card is
    drawn as the top of a stack with the number of cards in a badge. `.drag-stack`
    is the native drag picture, `.sortable-fallback` the touch drag clone. */

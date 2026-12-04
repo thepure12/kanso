@@ -9,7 +9,7 @@ import { backgroundStyle } from '#shared/boardBackgrounds'
 import { columnOutlineStyle, effectiveColumnOutline } from '#shared/columnOutline'
 import { CARD_TITLE_MAX } from '#shared/cards'
 import type { CardBox } from '~/utils/cardFocus'
-import type { CarouselSpot } from '~/utils/carouselColumns'
+import { CAROUSEL_AUTOPLAY_DEFAULT, type CarouselSpot } from '~/utils/carouselColumns'
 import type { BoardSettingsSection } from '~/utils/boardSettings'
 import type { QuickEditMode } from '~/utils/shortcuts'
 
@@ -449,13 +449,75 @@ function carouselShow(columnId: string, cardId: string) {
   const index = carouselIds(columnId).indexOf(cardId)
   if (index >= 0) carouselSpots.value = { ...carouselSpots.value, [columnId]: { id: cardId, index } }
 }
-/** Steps a carousel; false at either end. */
-function carouselGo(columnId: string, step: number) {
-  const next = carouselStep(carouselIds(columnId), carouselSpots.value[columnId], step)
+/** Steps a carousel; false at either end (with `wrap`, it goes round instead). */
+function carouselGo(columnId: string, step: number, wrap = false) {
+  const next = carouselStep(carouselIds(columnId), carouselSpots.value[columnId], step, wrap)
   if (!next) return false
   carouselSpots.value = { ...carouselSpots.value, [columnId]: next }
+  carouselLastStep[columnId] = Date.now()
   return true
 }
+function setCarousel(columnId: string, on: boolean) {
+  carouselColumns.setCollapsed(columnId, on)
+  if (!on) carouselAutoplay.setAutoplay(columnId, null)
+}
+
+// Auto-playing carousels: the shown card moves on every few seconds, round in a loop
+// (personal, per board and column). They wait while the column is hovered or holds focus,
+// while paused with the play/pause button (this page only), and while the board view is
+// hidden, a card is dragged or a dialog is open.
+const carouselAutoplay = useCarouselAutoplay(id, computed(() => columns.value.map(c => c.id)))
+const carouselPaused = ref(new Set<string>())
+const carouselHeld = ref(new Set<string>())
+const carouselLastStep: Record<string, number> = {}
+const carouselPlaying = (columnId: string) => carouselAutoplay.secondsOf(columnId) !== null && !carouselPaused.value.has(columnId)
+function toggleCarouselPause(columnId: string) {
+  const next = new Set(carouselPaused.value)
+  if (!next.delete(columnId)) next.add(columnId)
+  carouselPaused.value = next
+}
+function holdCarousel(columnId: string, held: boolean) {
+  if (carouselHeld.value.has(columnId) === held) return
+  const next = new Set(carouselHeld.value)
+  if (held) next.add(columnId)
+  else next.delete(columnId)
+  carouselHeld.value = next
+}
+/** Keyboard focus holds a carousel; a click's focus (on a card or the arrows) does not. */
+const keyboardFocus = (el: EventTarget | null) => el instanceof Element && el.matches(':focus-visible')
+function enterCarousel(columnId: string, e: PointerEvent) {
+  if (e.pointerType === 'mouse') holdCarousel(columnId, true)
+}
+/** Mouse leaves: still held while keyboard focus stays inside the column. */
+function leaveCarousel(columnId: string, e: PointerEvent) {
+  if (e.pointerType !== 'mouse') return
+  const active = document.activeElement
+  holdCarousel(columnId, !!active && (e.currentTarget as HTMLElement).contains(active) && keyboardFocus(active))
+}
+/** focusout: still held while focus stays inside the column or the mouse is over it. */
+function releaseCarouselFocus(columnId: string, e: FocusEvent) {
+  const section = e.currentTarget as HTMLElement
+  if (!(e.relatedTarget instanceof Node && section.contains(e.relatedTarget))) holdCarousel(columnId, section.matches(':hover'))
+}
+function carouselTick() {
+  const now = Date.now()
+  const boardShown = view.value === 'board' && groupBy.value === 'none' && !settingsOpen.value
+  const waiting = !boardShown || document.hidden || dragging.value || !!editingCardId.value || dialogOpen()
+  for (const [columnId, c] of carousels.value) {
+    const seconds = carouselAutoplay.secondsOf(columnId)
+    if (!seconds) continue
+    const last = carouselLastStep[columnId]
+    if (waiting || last === undefined || c.ids.length < 2 || !carouselPlaying(columnId)
+      || carouselHeld.value.has(columnId) || collapsedColumns.isCollapsed(columnId)) {
+      carouselLastStep[columnId] = now
+      continue
+    }
+    if (now - last >= seconds * 1000) carouselGo(columnId, 1, true)
+  }
+}
+let carouselTimer: ReturnType<typeof setInterval> | undefined
+onMounted(() => { carouselTimer = setInterval(carouselTick, 250) })
+onBeforeUnmount(() => clearInterval(carouselTimer))
 
 // A deleted select field ends grouping by it.
 watch(fields, (list) => {
@@ -761,6 +823,7 @@ function boardCardClass(card: Card) {
   const classes = []
   if (!visibleIds.value.has(card.id) || draggedAlong(card.id)) classes.push(HIDDEN_CLASS)
   else if (carouselHidden.value.has(card.id)) classes.push(HIDDEN_CLASS)
+  else if (carousels.value.has(card.columnId)) classes.push('carousel-slide')
   if (!canEditCard(card)) classes.push('card-locked')
   return classes.join(' ') || undefined
 }
@@ -822,8 +885,29 @@ function columnMenu(col: Column) {
     icon: 'i-lucide-gallery-horizontal-end',
     type: 'checkbox' as const,
     checked: carouselColumns.isCollapsed(col.id),
-    onUpdateChecked: (on: boolean) => carouselColumns.setCollapsed(col.id, on),
-  }]
+    onUpdateChecked: (on: boolean) => setCarousel(col.id, on),
+  }, {
+    label: t('board.column.carouselAutoplay'),
+    icon: 'i-lucide-circle-play',
+    type: 'checkbox' as const,
+    checked: carouselAutoplay.secondsOf(col.id) !== null,
+    onUpdateChecked: (on: boolean) => {
+      carouselAutoplay.setAutoplay(col.id, on ? CAROUSEL_AUTOPLAY_DEFAULT : null)
+      if (on) {
+        carouselColumns.setCollapsed(col.id, true)
+        carouselPaused.value.delete(col.id)
+      }
+    },
+  }, ...(carouselAutoplay.secondsOf(col.id) === null ? [] : [{
+    label: t('board.column.carouselInterval', { seconds: carouselAutoplay.secondsOf(col.id)! }),
+    icon: 'i-lucide-timer',
+    children: [...carouselAutoplaySeconds].sort((a, b) => a - b).map(seconds => ({
+      label: t('board.column.carouselSeconds', { seconds }, seconds),
+      type: 'checkbox' as const,
+      checked: carouselAutoplay.secondsOf(col.id) === seconds,
+      onUpdateChecked: () => carouselAutoplay.setAutoplay(col.id, seconds),
+    })),
+  }])]
   if (!canEdit.value) return [display]
   return [display, [
     { label: t('board.column.edit'), icon: 'i-lucide-pencil', onSelect: () => { editingColumn.value = col } },
@@ -1208,6 +1292,10 @@ const settingsOpen = computed({
               !rows ? 'shrink-0 snap-start flex flex-col max-h-[calc(100dvh-14rem)]' : collapsedColumns.isCollapsed(col.id) ? 'flex flex-col' : 'grid grid-cols-1 sm:grid-cols-[16rem_minmax(0,1fr)] sm:grid-rows-[auto_auto_1fr]',
             ]"
             :style="[rows ? {} : collapsedColumns.isCollapsed(col.id) ? { width: `${COLLAPSED_COLUMN_WIDTH}px` } : columnWidths.styleOf(col.id), columnOutlineStyle(effectiveColumnOutline(col, board.columnOutline), wipState(col) === 'over', col.color) ?? {}]"
+            @pointerenter="enterCarousel(col.id, $event)"
+            @pointerleave="leaveCarousel(col.id, $event)"
+            @focusin="keyboardFocus($event.target) && holdCarousel(col.id, true)"
+            @focusout="releaseCarouselFocus(col.id, $event)"
           >
             <!-- Collapsed: a narrow strip with the title and card count; click expands. Drag it to move the column; drop a card on it to move the card to the end. -->
             <VueDraggable
@@ -1433,19 +1521,28 @@ const settingsOpen = computed({
                   size="xs"
                   color="neutral"
                   variant="ghost"
-                  :disabled="carousels.get(col.id)!.index <= 0"
+                  :disabled="carouselAutoplay.secondsOf(col.id) === null && carousels.get(col.id)!.index <= 0"
                   :aria-label="t('board.column.carouselPrev')"
-                  @click="carouselGo(col.id, -1)"
+                  @click="carouselGo(col.id, -1, carouselAutoplay.secondsOf(col.id) !== null)"
                 />
-                <span aria-live="polite" class="tabular-nums" :aria-label="t('board.column.carouselPosition', { n: carousels.get(col.id)!.index + 1, count: carousels.get(col.id)!.ids.length })">{{ carousels.get(col.id)!.index + 1 }} / {{ carousels.get(col.id)!.ids.length }}</span>
+                <span :aria-live="carouselPlaying(col.id) ? 'off' : 'polite'" class="tabular-nums" :aria-label="t('board.column.carouselPosition', { n: carousels.get(col.id)!.index + 1, count: carousels.get(col.id)!.ids.length })">{{ carousels.get(col.id)!.index + 1 }} / {{ carousels.get(col.id)!.ids.length }}</span>
                 <UButton
                   icon="i-lucide-chevron-right"
                   size="xs"
                   color="neutral"
                   variant="ghost"
-                  :disabled="carousels.get(col.id)!.index >= carousels.get(col.id)!.ids.length - 1"
+                  :disabled="carouselAutoplay.secondsOf(col.id) === null && carousels.get(col.id)!.index >= carousels.get(col.id)!.ids.length - 1"
                   :aria-label="t('board.column.carouselNext')"
-                  @click="carouselGo(col.id, 1)"
+                  @click="carouselGo(col.id, 1, carouselAutoplay.secondsOf(col.id) !== null)"
+                />
+                <UButton
+                  v-if="carouselAutoplay.secondsOf(col.id) !== null && carousels.get(col.id)!.ids.length > 1"
+                  :icon="carouselPlaying(col.id) ? 'i-lucide-pause' : 'i-lucide-play'"
+                  size="xs"
+                  color="neutral"
+                  variant="ghost"
+                  :aria-label="carouselPlaying(col.id) ? t('board.column.carouselPause') : t('board.column.carouselPlay')"
+                  @click="toggleCarouselPause(col.id)"
                 />
               </div>
 
