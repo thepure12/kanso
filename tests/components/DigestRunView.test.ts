@@ -57,6 +57,36 @@ describe('DigestRunView', () => {
     expect(w.text()).not.toContain('Nothing to report')
   })
 
+  it('switches the board activity to one list, newest first, and remembers it', async () => {
+    localStorage.removeItem('kanban:digest-activity-order')
+    const other = { boardId: 'b2', boardName: 'Home', cardId: 'c2', cardTitle: 'Buy milk' }
+    const content: DigestRunContent = {
+      cards: null,
+      items: null,
+      due: null,
+      activity: {
+        entries: [
+          { ...card, actorName: 'Ann', kind: 'moved', data: { from: 'Todo', to: 'Doing' }, createdAt: '2026-12-03T08:00:00Z' },
+          { ...other, actorName: 'Bob', kind: 'created', data: { column: 'Todo' }, createdAt: '2026-12-03T09:00:00Z' },
+          { ...card, actorName: 'Ann', kind: 'commented', data: {}, createdAt: '2026-12-03T10:00:00Z' },
+        ],
+        more: 0,
+      },
+    }
+    const w = await mountSuspended(DigestRunView, { props: { content, today: '2026-12-03' } })
+    expect(w.find('[data-order-list="newest"]').exists()).toBe(false)
+
+    await w.find('[data-order="newest"]').trigger('click')
+    const rows = w.findAll('[data-order-list="newest"] > li')
+    expect(rows.map(r => r.find('a').attributes('href'))).toEqual(['/boards/b1?card=c1', '/boards/b2?card=c2', '/boards/b1?card=c1'])
+    expect(rows[1]!.text()).toContain('Home')
+    expect(localStorage.getItem('kanban:digest-activity-order')).toBe('newest')
+
+    await w.find('[data-order="card"]').trigger('click')
+    expect(w.find('[data-order-list="newest"]').exists()).toBe(false)
+    expect(localStorage.getItem('kanban:digest-activity-order')).toBeNull()
+  })
+
   it('says when there is nothing to report', async () => {
     const w = await mountSuspended(DigestRunView, { props: { content: { items: [], due: [], cards: null }, today: '2026-12-03' } })
     expect(w.text()).toContain('Nothing to report')

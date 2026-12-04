@@ -161,6 +161,11 @@ export function groupDigestActivity(entries: DigestActivityEntry[]): DigestActiv
     }))
 }
 
+/** Board activity as one list, newest first (ties keep their stored order). */
+export function newestDigestActivity(entries: DigestActivityEntry[]): DigestActivityEntry[] {
+  return [...entries].sort((x, y) => y.createdAt.localeCompare(x.createdAt))
+}
+
 /** One run in the list of GET /api/account/digests/:id/runs. */
 export interface DigestRunSummary {
   id: string

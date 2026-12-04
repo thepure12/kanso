@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { describeDigestSchedule, weekdayName } from '../../app/utils/digests'
 import { cleanMyWorkConfig, myWorkConfigComplete } from '../../app/utils/myWork'
-import { createDigestSchema, digestActivitySchema, digestActivitySince, groupDigestActivity, newDigest, todayIn, type DigestActivityEntry } from '../../shared/digests'
+import { createDigestSchema, digestActivitySchema, digestActivitySince, groupDigestActivity, newDigest, newestDigestActivity, todayIn, type DigestActivityEntry } from '../../shared/digests'
 import { digestActivityMail } from '../../server/utils/digests'
 import { emptyMyWorkPanelConfig } from '../../shared/myWork'
 import { serverI18n } from '../../server/utils/i18n'
@@ -110,5 +110,15 @@ describe('My work query helpers', () => {
     expect(myWorkConfigComplete(c)).toBe(false)
     expect(myWorkConfigComplete({ ...c, userIds: ['u'] })).toBe(true)
     expect(cleanMyWorkConfig({ ...c, people: 'assigned', userIds: ['u'] }).userIds).toEqual([])
+  })
+})
+
+describe('newestDigestActivity', () => {
+  it('lists every entry newest first across boards and cards', () => {
+    const e = (cardId: string, boardId: string, createdAt: string): DigestActivityEntry =>
+      ({ boardId, boardName: boardId, cardId, cardTitle: cardId, actorName: 'Ann', kind: 'moved', data: {}, createdAt })
+    const entries = [e('c1', 'b1', '2026-12-03T08:00:00Z'), e('c2', 'b2', '2026-12-03T10:00:00Z'), e('c1', 'b1', '2026-12-03T09:00:00Z')]
+    expect(newestDigestActivity(entries).map(x => x.createdAt)).toEqual(['2026-12-03T10:00:00Z', '2026-12-03T09:00:00Z', '2026-12-03T08:00:00Z'])
+    expect(entries[0]!.createdAt).toBe('2026-12-03T08:00:00Z')
   })
 })

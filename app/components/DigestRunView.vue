@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { groupDigestActivity, type DigestRunContent } from '#shared/digests'
+import { groupDigestActivity, newestDigestActivity, type DigestRunContent } from '#shared/digests'
 
 // What one digest run held (/digests): its card list, unread notifications and
 // cards due soon, worded in the reader's language. Sections the digest did not
@@ -28,6 +28,14 @@ function cardMissing() {
 }
 const empty = computed(() => !props.content.items?.length && !props.content.due?.length && !props.content.cards?.length && !props.content.activity?.entries.length)
 const activityBoards = computed(() => groupDigestActivity(props.content.activity?.entries ?? []))
+// Board activity grouped by card, or as one list newest first (personal, useDigestActivityOrder).
+const activityOrder = useDigestActivityOrder()
+onMounted(loadDigestActivityOrder)
+const activityNewest = computed(() => activityOrder.value === 'newest' ? newestDigestActivity(props.content.activity?.entries ?? []) : [])
+const activityOrderItems = computed(() => [
+  { value: 'card' as const, label: t('digests.activityByCard'), icon: 'i-lucide-layers' },
+  { value: 'newest' as const, label: t('digests.activityNewest'), icon: 'i-lucide-arrow-down-wide-narrow' },
+])
 </script>
 
 <template>
@@ -90,10 +98,37 @@ const activityBoards = computed(() => groupDigestActivity(props.content.activity
     </section>
 
     <section v-if="content.activity?.entries.length" class="space-y-2" data-section="activity">
-      <h2 class="text-sm font-semibold text-muted">
-        {{ t('account.digests.activity') }}
-      </h2>
-      <div v-for="b in activityBoards" :key="b.boardId" class="space-y-1">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-sm font-semibold text-muted">
+          {{ t('account.digests.activity') }}
+        </h2>
+        <UFieldGroup size="xs" role="radiogroup" :aria-label="t('digests.activityOrder')">
+          <UButton
+            v-for="o in activityOrderItems" :key="o.value"
+            role="radio" :aria-checked="activityOrder === o.value" :data-order="o.value"
+            :color="activityOrder === o.value ? 'primary' : 'neutral'" :variant="activityOrder === o.value ? 'soft' : 'ghost'"
+            :icon="o.icon" :aria-label="o.label"
+            @click="setDigestActivityOrder(o.value)"
+          >
+            <span class="hidden sm:inline">{{ o.label }}</span>
+          </UButton>
+        </UFieldGroup>
+      </div>
+      <ul v-if="activityOrder === 'newest'" class="divide-y divide-default rounded-md border border-default" data-order-list="newest">
+        <li v-for="(e, i) in activityNewest" :key="i" class="group flex items-center" @click.capture="openHere($event, e.boardId, e.cardId)">
+          <NuxtLink :to="cardLink(e.boardId, e.cardId)" class="block min-w-0 flex-1 px-3 py-2 text-sm hover:bg-elevated/50">
+            <span class="flex gap-2">
+              <span class="min-w-0 flex-1 truncate font-medium">{{ e.cardTitle }}</span>
+              <span class="text-xs text-muted shrink-0">{{ formatDateTime(e.createdAt, locale) }}</span>
+            </span>
+            <span class="block">{{ actorLabel(e.actorName, e, i18n) }} {{ describeActivity(e, i18n) }}</span>
+            <span v-if="e.detail" class="my-1 block border-l-2 border-default pl-2 text-muted whitespace-pre-line break-words" data-detail>{{ e.detail }}</span>
+            <span class="block truncate text-xs text-muted">{{ e.boardName }}</span>
+          </NuxtLink>
+          <DigestBoardLink :to="cardLink(e.boardId, e.cardId)" />
+        </li>
+      </ul>
+      <div v-for="b in activityOrder === 'card' ? activityBoards : []" :key="b.boardId" class="space-y-1">
         <NuxtLink :to="`/boards/${b.boardId}`" class="text-xs font-medium text-muted hover:underline">
           {{ b.boardName }}
         </NuxtLink>

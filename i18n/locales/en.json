@@ -2692,6 +2692,9 @@
     "open": "Open",
     "hideFromHome": "Hide from the home page",
     "activityMore": "and {count} more change | and {count} more changes",
+    "activityOrder": "Order of the board activity",
+    "activityByCard": "By card",
+    "activityNewest": "Newest first",
     "openOnBoard": "Open on its board",
     "cardMissing": "That card cannot be opened",
     "cardMissingDescription": "It is archived, snoozed, deleted or no longer visible to you."

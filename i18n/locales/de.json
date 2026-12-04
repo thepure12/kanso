@@ -2692,6 +2692,9 @@
     "open": "Öffnen",
     "hideFromHome": "Von der Startseite entfernen",
     "activityMore": "und {count} weitere Änderung | und {count} weitere Änderungen",
+    "activityOrder": "Reihenfolge der Board-Aktivität",
+    "activityByCard": "Nach Karte",
+    "activityNewest": "Neueste zuerst",
     "openOnBoard": "Auf seinem Board öffnen",
     "cardMissing": "Diese Karte lässt sich nicht öffnen",
     "cardMissingDescription": "Sie ist archiviert, zurückgestellt, gelöscht oder für dich nicht mehr sichtbar."
