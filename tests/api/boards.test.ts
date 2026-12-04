@@ -1647,6 +1647,8 @@ describe('realtime', () => {
     await sleep(800)
     expect(stream.messages.filter(m => m.event === 'gone')).toEqual([{ event: 'gone', data: JSON.stringify({ b: boardId }) }])
     stream.stop()
+    // Later tests share the board with Bob.
+    expect((await alice.req(`/api/boards/${boardId}/members`, { method: 'POST', body: { email: bob.email, role: 'editor' } })).status).toBe(200)
   })
 
   it('needs a session and valid parameters', async () => {
