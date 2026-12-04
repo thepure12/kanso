@@ -8,9 +8,9 @@ const card = (id: string, columnId: string, blockerIds: string[] = []) =>
 describe('boardForAgent', () => {
   it('marks blocked cards and the open cards that block them', () => {
     const board = {
-      columns: [{ id: 'todo', title: 'To do' }, { id: 'done', title: 'Done' }],
+      columns: [{ id: 'todo', title: 'To do', rules: [] }, { id: 'done', title: 'Done', rules: [] }],
       cards: [card('a', 'todo'), card('b', 'todo', ['a']), card('c', 'done', ['a']), card('d', 'done'), card('e', 'todo', ['d'])],
-      tags: [], members: [], agentRules: [], columnGroups: [], assigneeGroups: [], accessGroups: [], savedViews: [], fields: [], templates: [], team: null, archivedAt: null,
+      tags: [], members: [], agentRules: [], columnGroups: [], assigneeGroups: [], accessGroups: [], savedViews: [], fields: [], templates: [], recurrences: [], buttons: [], team: null, archivedAt: null,
     } as unknown as BoardDetail
     const cards = boardForAgent(board).columns.flatMap(c => c.cards)
     const flags = Object.fromEntries(cards.map(c => [c.id, [c.blocked ?? false, c.blocks ?? false]]))
