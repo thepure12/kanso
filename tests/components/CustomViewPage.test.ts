@@ -198,6 +198,21 @@ describe('custom view page', () => {
     }
   })
 
+  it('shows columns as rows when stored for this view, cards at the column width', async () => {
+    localStorage.setItem('kanban:custom-view:orientation:v1', 'rows')
+    try {
+      const w = await mountPage()
+      expect(w.find('[data-testid="view-columns"]').classes()).toContain('flex-col')
+      const section = w.find('[data-column-id="b1c2"]')
+      // No width on the row itself and no resize edge; the cards take the column width.
+      expect(section.attributes('style') ?? '').not.toContain('width: 288px')
+      expect(section.find('[role="separator"]').exists()).toBe(false)
+      expect(section.find('[data-testid="view-column-cards"]').attributes('style')).toContain('--card-width: 264px')
+      expect(localStorage.getItem('kanban:orientation:b1')).toBeNull()
+    }
+    finally { localStorage.removeItem('kanban:custom-view:orientation:v1') }
+  })
+
   it('collapses a column to a strip and expands it again, kept per view', async () => {
     try {
       const w = await mountPage()

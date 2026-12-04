@@ -132,6 +132,23 @@ const columnWidths = useColumnWidths(id, viewColumnIds, {
 })
 const collapsedColumns = useCollapsedColumns(id, viewColumnIds, { key: `kanban:custom-view:collapsed-columns:${id}` })
 
+// Columns as rows, as on the board page: each column a full-width row with its
+// cards side by side at the column's width (personal, per view, localStorage
+// `kanban:custom-view:orientation:<view>`).
+const orientationKey = `kanban:custom-view:orientation:${id}`
+const rows = ref(false)
+watch(rows, (v) => {
+  try {
+    if (v) localStorage.setItem(orientationKey, 'rows')
+    else localStorage.removeItem(orientationKey)
+  }
+  catch { /* storage unavailable */ }
+})
+onMounted(() => {
+  try { rows.value = localStorage.getItem(orientationKey) === 'rows' }
+  catch { /* storage unavailable */ }
+})
+
 // Column controls as on the board, for editors (owner/editor, not limited,
 // archived or offline; the server decides). Menu choices go to that board's
 // ViewColumnTools, mounted on first use and kept, which loads the board with
@@ -206,7 +223,7 @@ function wipState(col: ViewCol) {
   return col.cards.length > limit ? 'over' : col.cards.length === limit ? 'full' : 'ok'
 }
 function columnStyle(col: ViewCol) {
-  const size = collapsedColumns.isCollapsed(col.columnId) ? { width: `${COLLAPSED_COLUMN_WIDTH}px` } : columnWidths.styleOf(col.columnId)
+  const size = rows.value ? {} : collapsedColumns.isCollapsed(col.columnId) ? { width: `${COLLAPSED_COLUMN_WIDTH}px` } : columnWidths.styleOf(col.columnId)
   return [size, columnOutlineStyle(outlineOf(col), wipState(col) === 'over', col.color) ?? {}]
 }
 function columnPoints(col: ViewCol) {
@@ -478,6 +495,13 @@ const menu = computed(() => [
           onUpdateChecked: (groupNames: boolean) => setLabelDisplay({ groupNames }),
         }]
       : []),
+    {
+      label: t('board.menu.rows'),
+      icon: 'i-lucide-rows-3',
+      type: 'checkbox' as const,
+      checked: rows.value,
+      onUpdateChecked: (value: boolean) => { rows.value = value },
+    },
   ],
   [
     { label: t('common.delete'), icon: 'i-lucide-trash', color: 'error' as const, onSelect: remove },
@@ -563,16 +587,18 @@ const menu = computed(() => [
       :disabled="!canReorder"
       handle=".column-handle"
       :animation="150"
-      class="flex flex-1 min-h-0 items-start gap-3 overflow-x-auto px-4 pb-4 snap-x sm:snap-none"
-      :class="backed && 'pt-4'"
+      class="flex flex-1 min-h-0 gap-3 px-4 pb-4"
+      :class="[rows ? 'flex-col overflow-y-auto' : 'items-start overflow-x-auto snap-x sm:snap-none', backed && 'pt-4']"
       data-testid="view-columns"
       @update:model-value="onColumnsReordered"
     >
       <section
         v-for="col in columns"
         :key="col.columnId"
-        class="ui-column group/col relative flex shrink-0 snap-start flex-col rounded-lg max-h-full"
-        :class="[!outlineOf(col) && ['ring', wipState(col) === 'over' ? 'ring-error' : 'ring-default'], backed ? 'bg-elevated/95 shadow-lg' : 'bg-elevated/60']"
+        class="ui-column group/col relative shrink-0 rounded-lg"
+        :class="[
+          !rows ? 'snap-start flex flex-col max-h-full' : collapsedColumns.isCollapsed(col.columnId) ? 'flex flex-col' : 'grid grid-cols-1 sm:grid-cols-[16rem_minmax(0,1fr)] sm:grid-rows-[auto_1fr]',
+          !outlineOf(col) && ['ring', wipState(col) === 'over' ? 'ring-error' : 'ring-default'], backed ? 'bg-elevated/95 shadow-lg' : 'bg-elevated/60']"
         :style="columnStyle(col)"
         :data-column-id="col.columnId"
       >
@@ -580,25 +606,25 @@ const menu = computed(() => [
         <button
           v-if="collapsedColumns.isCollapsed(col.columnId)"
           type="button"
-          class="flex flex-col items-center gap-2 py-2 min-h-40 rounded-lg cursor-pointer hover:bg-accented/40 focus-visible:outline-2 focus-visible:outline-primary"
-          :class="canReorder && 'column-handle'"
+          class="flex items-center gap-2 rounded-lg cursor-pointer hover:bg-accented/40 focus-visible:outline-2 focus-visible:outline-primary"
+          :class="[rows ? 'px-3 py-2 text-left' : 'flex-col py-2 min-h-40', canReorder && 'column-handle']"
           :style="col.color ? { backgroundColor: col.color, color: contrastText(col.color) } : undefined"
           :aria-label="t('board.column.expand', { title: col.title, count: col.cards.length })"
           :title="t('board.column.expand', { title: col.title, count: col.cards.length })"
           data-testid="collapsed-column"
           @click="collapsedColumns.setCollapsed(col.columnId, false)"
         >
-          <UIcon name="i-lucide-unfold-horizontal" class="size-4 shrink-0" :class="!col.color && 'text-dimmed'" />
+          <UIcon :name="rows ? 'i-lucide-unfold-vertical' : 'i-lucide-unfold-horizontal'" class="size-4 shrink-0" :class="!col.color && 'text-dimmed'" />
           <UBadge
             :color="wipState(col) === 'over' ? 'error' : wipState(col) === 'full' ? 'warning' : 'neutral'"
             :variant="wipState(col) === 'over' ? 'solid' : 'soft'"
             size="sm"
             :label="col.column.wipLimit ? `${col.cards.length}/${col.column.wipLimit}` : String(col.cards.length)"
           />
-          <span class="font-medium [writing-mode:vertical-rl] whitespace-nowrap overflow-hidden text-ellipsis max-h-[calc(100dvh-20rem)]">{{ col.title }}</span>
+          <span class="font-medium whitespace-nowrap overflow-hidden text-ellipsis" :class="rows ? 'min-w-0' : '[writing-mode:vertical-rl] max-h-[calc(100dvh-20rem)]'">{{ col.title }}</span>
         </button>
         <template v-else>
-          <UTooltip :content="{ side: 'right' }" :text="t('board.column.resizeHint')">
+          <UTooltip v-if="!rows" :content="{ side: 'right' }" :text="t('board.column.resizeHint')">
             <div
               role="separator"
               aria-orientation="vertical"
@@ -620,6 +646,7 @@ const menu = computed(() => [
           </UTooltip>
           <header
             class="@container flex flex-col gap-1.5 px-3 py-2 rounded-t-lg"
+            :class="rows && 'sm:col-start-1 sm:row-start-1 sm:rounded-tr-none'"
             :style="col.color ? { backgroundColor: col.color, color: contrastText(col.color) } : undefined"
           >
             <div class="flex items-start gap-2">
@@ -655,7 +682,7 @@ const menu = computed(() => [
                 <UBadge v-else color="neutral" variant="soft" size="sm" :label="String(col.cards.length)" />
                 <UTooltip :text="t('board.column.collapse')">
                   <UButton
-                    icon="i-lucide-fold-horizontal"
+                    :icon="rows ? 'i-lucide-fold-vertical' : 'i-lucide-fold-horizontal'"
                     size="xs"
                     color="neutral"
                     variant="ghost"
@@ -713,7 +740,12 @@ const menu = computed(() => [
               </UTooltip>
             </div>
           </header>
-          <div class="flex flex-col gap-2 min-h-8 overflow-y-auto px-3 py-2">
+          <div
+            class="flex gap-2 px-3 py-2"
+            :class="rows ? 'items-start min-h-24 overflow-x-auto sm:col-start-2 sm:row-start-1 sm:row-span-2 *:shrink-0 *:w-(--card-width)' : 'flex-col min-h-8 overflow-y-auto'"
+            :style="rows ? { '--card-width': `${columnWidths.widthOf(col.columnId) - 24}px` } : undefined"
+            data-testid="view-column-cards"
+          >
             <BoardCard
               v-for="card in col.cards"
               :key="card.id"
@@ -739,7 +771,7 @@ const menu = computed(() => [
               {{ t('customViews.noCards') }}
             </p>
           </div>
-          <div v-if="canAddTo(col.board, col.columnId)" class="px-3 pb-2">
+          <div v-if="canAddTo(col.board, col.columnId)" class="px-3 pb-2" :class="rows && 'sm:col-start-1 sm:row-start-2 sm:pt-1'">
             <InlineAdd :label="t('board.addCard')" :placeholder="t('board.cardTitle')" :maxlength="CARD_TITLE_MAX" openable @add="(title, openIt) => addCard(col.boardId, col.columnId, title, openIt)" />
           </div>
         </template>
