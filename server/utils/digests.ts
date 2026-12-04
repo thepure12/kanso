@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import type { MyWorkCard } from '#shared/types/myWork'
-import { DIGEST_ACTIVITY_FIRST_HOURS, DIGEST_ACTIVITY_MAX, DIGEST_CARDS_MAX, type Digest, type DigestActivityConfig, type DigestActivityEntry, type DigestRun, type DigestRunContent, type DigestRunSummary, groupDigestActivity, todayIn } from '#shared/digests'
+import { DIGEST_ACTIVITY_MAX, digestActivitySince, DIGEST_CARDS_MAX, type Digest, type DigestActivityConfig, type DigestActivityEntry, type DigestRun, type DigestRunContent, type DigestRunSummary, groupDigestActivity, todayIn } from '#shared/digests'
 import { myWorkQuery, type MyWorkPanelConfig } from '#shared/myWork'
 import type { I18nContext } from '#shared/i18n'
 import type { DigestActivityMail } from './mail'
@@ -87,16 +87,17 @@ async function digestCards(r: DigestRow): Promise<RunCard[] | null> {
 }
 
 /**
- * The board activity of a digest: what happened since its previous run (the
- * last DIGEST_ACTIVITY_FIRST_HOURS before the first), read as the user under
- * RLS (app.my_board_activity), without their own actions.
+ * The board activity of a digest: what happened since its previous run (or
+ * in its look-back period), read as the user under RLS
+ * (app.my_board_activity), without their own actions unless `includeOwn`.
  */
 async function digestActivity(r: DigestRow, now = new Date()): Promise<DigestRunContent['activity']> {
   if (!r.activity) return null
-  const since = r.since ? new Date(r.since) : new Date(now.getTime() - DIGEST_ACTIVITY_FIRST_HOURS * 3600_000)
-  const { boardIds, kinds, details } = r.activity
+  const since = digestActivitySince(r.activity, r.since, now)
+  const { boardIds, kinds, details, includeOwn, maxEntries } = r.activity
+  const max = maxEntries ?? DIGEST_ACTIVITY_MAX
   const [row] = await asUserInBackground(r.user_id, tx => tx.execute<{ entries: DigestActivityEntry[], total: number }>(
-    sql`select * from app.my_board_activity(${since.toISOString()}::timestamptz, ${`{${(boardIds ?? []).join(',')}}`}::uuid[], ${`{${(kinds ?? []).join(',')}}`}::text[], ${DIGEST_ACTIVITY_MAX}, ${!!details})`,
+    sql`select * from app.my_board_activity(${since.toISOString()}::timestamptz, ${`{${(boardIds ?? []).join(',')}}`}::uuid[], ${`{${(kinds ?? []).join(',')}}`}::text[], ${max}, ${!!details}, ${!!includeOwn})`,
   ))
   const entries = row?.entries ?? []
   return { entries, more: Math.max(0, (row?.total ?? 0) - entries.length) }

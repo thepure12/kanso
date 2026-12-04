@@ -18,6 +18,10 @@ export const digestWeekdays = [1, 2, 3, 4, 5, 6, 7] as const
 export const DIGEST_ACTIVITY_MAX = 100
 /** Hours of board activity the first run looks back (no earlier run). */
 export const DIGEST_ACTIVITY_FIRST_HOURS = 24
+/** Entry caps a digest may pick (`activity.maxEntries`); the first is the default. */
+export const digestActivityMaxOptions = [DIGEST_ACTIVITY_MAX, 250, 500] as const
+/** Look-back periods in days a digest may pick (`activity.lookBackDays`). */
+export const digestActivityLookBackOptions = [1, 3, 7, 14, 30] as const
 
 /**
  * The board activity section (user_digests.activity, 0173): what happened on
@@ -29,8 +33,20 @@ export const digestActivitySchema = z.object({
   kinds: z.array(z.enum(webhookEvents as [ActivityKind, ...ActivityKind[]])).max(webhookEvents.length).transform(k => [...new Set(k)]),
   /** Also the text of new comments and changed descriptions (absent = off, as in digests from before 0181). */
   details: z.boolean().optional(),
+  /** Always the last n days instead of since the previous run (absent = since the previous run). */
+  lookBackDays: z.number().int().min(1).max(30).optional(),
+  /** Also the user's own actions (absent = left out, as before). */
+  includeOwn: z.boolean().optional(),
+  /** Entries per run at most (absent = DIGEST_ACTIVITY_MAX). */
+  maxEntries: z.number().int().min(1).max(500).optional(),
 })
 export type DigestActivityConfig = z.infer<typeof digestActivitySchema>
+
+/** Where a digest's board activity starts: its look-back period, else the previous run, else DIGEST_ACTIVITY_FIRST_HOURS ago. */
+export function digestActivitySince(activity: Pick<DigestActivityConfig, 'lookBackDays'>, previous: Date | string | null, now = new Date()): Date {
+  if (activity.lookBackDays) return new Date(now.getTime() - activity.lookBackDays * 86400_000)
+  return previous ? new Date(previous) : new Date(now.getTime() - DIGEST_ACTIVITY_FIRST_HOURS * 3600_000)
+}
 
 export const digestName = z.string().trim().min(1).max(DIGEST_NAME_MAX)
 
@@ -104,7 +120,7 @@ export interface DigestRunContent {
   items: (DigestRunCard & { actorName: string | null, kind: ActivityKind, data: Activity['data'], createdAt: string })[] | null
   due: (DigestRunCard & { dueDate: string })[] | null
   cards: (DigestRunCard & { columnTitle: string, dueDate: string | null, priority: Priority | null })[] | null
-  /** Board activity since the previous run, newest DIGEST_ACTIVITY_MAX; absent in runs from before 0173. */
+  /** Board activity since the previous run (or the digest's look-back period), newest `maxEntries`; absent in runs from before 0173. */
   activity?: { entries: DigestActivityEntry[], more: number } | null
 }
 

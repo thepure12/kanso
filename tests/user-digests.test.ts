@@ -266,6 +266,16 @@ describe('app.claim_user_digests', () => {
     expect((await list(false)).every(e => e.detail === undefined)).toBe(true)
   })
 
+  it('app.my_board_activity lists the caller\'s own actions with with_own', async () => {
+    const since = new Date(Date.now() - 60_000)
+    const [boardId] = (await owner`select board_id from cards where id = ${cardId}`).map(r => r.board_id as string)
+    await as(reader.id, sql => sql`insert into card_comments (card_id, board_id, author_id, body) values (${cardId}, ${boardId}, ${reader.id}, 'own')`)
+    type Entry = { kind: string, actorName: string, detail?: string }
+    const list = (own: boolean) => as(reader.id, sql => sql`select * from app.my_board_activity(${since}, '{}'::uuid[], '{commented}'::text[], 100, true, ${own})`).then(r => r[0]!.entries as Entry[])
+    expect((await list(false)).some(e => e.actorName === 'reader')).toBe(false)
+    expect(await list(true)).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'commented', actorName: 'reader', detail: 'own' })]))
+  })
+
   it('skips digests that are off and users without a verified email', async () => {
     const off = await addDigest(reader, { active: false })
     await owner`update user_digests set next_run_at = now() - interval '1 minute' where id = ${off}`

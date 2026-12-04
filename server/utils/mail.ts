@@ -129,7 +129,7 @@ export interface DigestContent {
 export interface DigestActivityMail {
   /** `detail`: the comment or description text when the digest shows details. */
   cards: (DigestCard & { lines: { text: string, detail?: string }[] })[]
-  /** Entries left out past DIGEST_ACTIVITY_MAX. */
+  /** Entries left out past the digest's entry cap. */
   more: number
 }
 

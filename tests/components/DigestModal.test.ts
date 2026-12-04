@@ -49,6 +49,20 @@ describe('DigestModal', () => {
     w.unmount()
   })
 
+  it('keeps the period, own changes and entry cap of the board activity', async () => {
+    const digest = {
+      id: 'd1', name: 'Boards', sendTime: '07:00', timeZone: 'UTC', weekdays: [1], includeNotifications: false, includeDue: false, cards: null,
+      activity: { boardIds: [], kinds: [], lookBackDays: 7, includeOwn: true, maxEntries: 500 }, active: true, sendEmail: true, showOnHome: false, nextRunAt: null, lastSentAt: null,
+    } as Digest
+    const w = await mount(digest)
+    expect(document.body.textContent).toContain('Last 7 days')
+    expect(document.body.textContent).toContain('500 entries')
+    await submit()
+    const [[saved]] = w.emitted('close') as [[Record<string, unknown>]]
+    expect(saved.activity).toEqual({ boardIds: [], kinds: [], details: false, lookBackDays: 7, includeOwn: true, maxEntries: 500 })
+    w.unmount()
+  })
+
   it('needs a name and at least one day', async () => {
     const w = await mount()
     for (const day of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']) button(day).click()

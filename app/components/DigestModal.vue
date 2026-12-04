@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { MyWorkOptions } from '#shared/types/myWork'
 import { emptyMyWorkPanelConfig, type MyWorkPanelConfig } from '#shared/myWork'
-import { DIGEST_NAME_MAX, digestWeekdays, newDigest, type Digest, type DigestInput } from '#shared/digests'
+import { DIGEST_ACTIVITY_MAX, DIGEST_NAME_MAX, digestActivityLookBackOptions, digestActivityMaxOptions, digestWeekdays, newDigest, type Digest, type DigestInput } from '#shared/digests'
 import { webhookEvents } from '#shared/webhooks'
 import type { ActivityKind } from '#shared/types/board'
 
@@ -24,6 +24,20 @@ const withActivity = ref(!!start.activity)
 const activityBoards = ref<string[]>([...(start.activity?.boardIds ?? [])])
 const activityKinds = ref<ActivityKind[]>([...(start.activity?.kinds ?? [])])
 const activityDetails = ref(!!start.activity?.details)
+// 0 = since the previous run.
+const activityLookBack = ref<number>(start.activity?.lookBackDays ?? 0)
+const activityOwn = ref(!!start.activity?.includeOwn)
+const activityMax = ref<number>(start.activity?.maxEntries ?? DIGEST_ACTIVITY_MAX)
+const lookBackItems = computed(() => [
+  { label: t('account.digests.activitySincePrevious'), value: 0 },
+  ...digestActivityLookBackOptions.map(d => ({ label: t('account.digests.activityLastDays', { count: d }, d), value: d })),
+  // A value set elsewhere (API) stays pickable.
+  ...(activityLookBack.value && !(digestActivityLookBackOptions as readonly number[]).includes(activityLookBack.value)
+    ? [{ label: t('account.digests.activityLastDays', { count: activityLookBack.value }, activityLookBack.value), value: activityLookBack.value }]
+    : []),
+])
+const maxItems = computed(() => [...new Set([...digestActivityMaxOptions, activityMax.value])].sort((a, b) => a - b)
+  .map(n => ({ label: t('account.digests.activityMaxEntries', { count: n }, n), value: n })))
 const boardItems = computed(() => props.options.boards.map(b => ({ label: b.name, value: b.id })))
 const kindItems = computed(() => webhookEvents.map(k => ({ label: t(`webhooks.eventLabels.${k}`), value: k })))
 const active = ref(start.active)
@@ -52,7 +66,11 @@ function submit() {
     cards: withCards.value ? cleanMyWorkConfig(cards.value) : null,
     // Boards no longer offered (left, deleted) drop out.
     activity: withActivity.value
-      ? { boardIds: activityBoards.value.filter(id => props.options.boards.some(b => b.id === id)), kinds: [...activityKinds.value], details: activityDetails.value }
+      ? { boardIds: activityBoards.value.filter(id => props.options.boards.some(b => b.id === id)), kinds: [...activityKinds.value],
+          details: activityDetails.value,
+          ...(activityLookBack.value ? { lookBackDays: activityLookBack.value } : {}),
+          ...(activityOwn.value ? { includeOwn: true } : {}),
+          ...(activityMax.value !== DIGEST_ACTIVITY_MAX ? { maxEntries: activityMax.value } : {}) }
       : null,
     active: active.value,
     sendEmail: sendEmail.value,
@@ -125,6 +143,15 @@ function submit() {
               :placeholder="t('account.digests.activityAllKinds')" icon="i-lucide-activity"
             />
           </UFormField>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <UFormField :label="t('account.digests.activityPeriod')" :help="t('account.digests.activityPeriodHelp')">
+              <USelect v-model="activityLookBack" :items="lookBackItems" class="w-full" icon="i-lucide-history" data-testid="digest-activity-period" />
+            </UFormField>
+            <UFormField :label="t('account.digests.activityMax')">
+              <USelect v-model="activityMax" :items="maxItems" class="w-full" icon="i-lucide-list" data-testid="digest-activity-max" />
+            </UFormField>
+          </div>
+          <USwitch v-model="activityOwn" :label="t('account.digests.activityOwn')" :description="t('account.digests.activityOwnDescription')" data-testid="digest-activity-own" />
           <USwitch v-model="activityDetails" :label="t('account.digests.activityDetails')" :description="t('account.digests.activityDetailsDescription')" data-testid="digest-activity-details" />
         </div>
 

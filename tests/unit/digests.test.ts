@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { describeDigestSchedule, weekdayName } from '../../app/utils/digests'
 import { cleanMyWorkConfig, myWorkConfigComplete } from '../../app/utils/myWork'
-import { createDigestSchema, digestActivitySchema, groupDigestActivity, newDigest, todayIn, type DigestActivityEntry } from '../../shared/digests'
+import { createDigestSchema, digestActivitySchema, digestActivitySince, groupDigestActivity, newDigest, todayIn, type DigestActivityEntry } from '../../shared/digests'
 import { digestActivityMail } from '../../server/utils/digests'
 import { emptyMyWorkPanelConfig } from '../../shared/myWork'
 import { serverI18n } from '../../server/utils/i18n'
@@ -87,6 +87,20 @@ describe('groupDigestActivity', () => {
   it('takes an optional details switch in the activity section', () => {
     expect(digestActivitySchema.parse({ boardIds: [], kinds: [], details: true })).toEqual({ boardIds: [], kinds: [], details: true })
     expect(digestActivitySchema.parse({ boardIds: [], kinds: [] })).toEqual({ boardIds: [], kinds: [] })
+  })
+
+  it('takes an optional period, own changes and entry cap', () => {
+    const more = { boardIds: [], kinds: [], lookBackDays: 7, includeOwn: true, maxEntries: 500 }
+    expect(digestActivitySchema.parse(more)).toEqual(more)
+    expect(digestActivitySchema.safeParse({ ...more, lookBackDays: 31 }).success).toBe(false)
+    expect(digestActivitySchema.safeParse({ ...more, maxEntries: 501 }).success).toBe(false)
+  })
+
+  it('starts the activity at the period, else the previous run, else a day back', () => {
+    const now = new Date('2026-12-04T12:00:00Z')
+    expect(digestActivitySince({ lookBackDays: 3 }, '2026-12-04T07:00:00Z', now).toISOString()).toBe('2026-12-01T12:00:00.000Z')
+    expect(digestActivitySince({}, '2026-12-04T07:00:00Z', now).toISOString()).toBe('2026-12-04T07:00:00.000Z')
+    expect(digestActivitySince({}, null, now).toISOString()).toBe('2026-12-03T12:00:00.000Z')
   })
 })
 

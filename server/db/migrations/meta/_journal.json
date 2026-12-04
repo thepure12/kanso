@@ -1275,6 +1275,13 @@
       "when": 1796398163981,
       "tag": "0181_digest_activity_details",
       "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1796399201892,
+      "tag": "0182_digest_activity_own",
+      "breakpoints": true
     }
   ]
 }
