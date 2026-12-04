@@ -427,6 +427,8 @@
       "onHome": "On the home page",
       "activity": "Board activity",
       "activityDescription": "What others did on your boards since the previous digest; the options below can widen it.",
+      "dueBoards": "Due soon boards",
+      "dueBoardsHelp": "None picked: due cards on every board.",
       "activityBoards": "Boards",
       "activityBoardsHelp": "None picked: every board you can see.",
       "activityAllBoards": "All boards",

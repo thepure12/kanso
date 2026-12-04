@@ -31,7 +31,7 @@ describe('DigestModal', () => {
     await flushPromises()
     await submit()
     const [[saved]] = w.emitted('close') as [[Record<string, unknown>]]
-    expect(saved).toMatchObject({ name: 'Morning', sendTime: '07:00', weekdays: [1, 2, 3, 4, 5], includeNotifications: true, includeDue: true, active: true, sendEmail: true, showOnHome: false, activity: null })
+    expect(saved).toMatchObject({ name: 'Morning', sendTime: '07:00', weekdays: [1, 2, 3, 4, 5], includeNotifications: true, includeDue: true, dueBoardIds: [], active: true, sendEmail: true, showOnHome: false, activity: null })
     expect(saved.cards).toMatchObject({ people: 'assigned', columns: [] })
     w.unmount()
   })
@@ -46,6 +46,19 @@ describe('DigestModal', () => {
     await submit()
     const [[saved]] = w.emitted('close') as [[Record<string, unknown>]]
     expect(saved.activity).toEqual({ boardIds: ['b1'], kinds: ['moved'], details: false })
+    w.unmount()
+  })
+
+  it('keeps the due soon boards, dropping boards no longer offered', async () => {
+    const digest = {
+      id: 'd1', name: 'Due', sendTime: '07:00', timeZone: 'UTC', weekdays: [1], includeNotifications: false, includeDue: true, dueBoardIds: ['b1', 'gone'], cards: null,
+      activity: null, active: true, sendEmail: true, showOnHome: false, nextRunAt: null, lastSentAt: null,
+    } as Digest
+    const w = await mount(digest)
+    expect(document.body.querySelector('[data-testid="digest-due-boards"]')?.textContent).toContain('Kanso')
+    await submit()
+    const [[saved]] = w.emitted('close') as [[Record<string, unknown>]]
+    expect(saved.dueBoardIds).toEqual(['b1'])
     w.unmount()
   })
 

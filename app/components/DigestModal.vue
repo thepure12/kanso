@@ -18,6 +18,7 @@ const timeZone = ref(start.timeZone)
 const weekdays = ref<number[]>([...start.weekdays])
 const includeNotifications = ref(start.includeNotifications)
 const includeDue = ref(start.includeDue)
+const dueBoards = ref<string[]>([...(start.dueBoardIds ?? [])])
 const withCards = ref(!!start.cards)
 const cards = ref<MyWorkPanelConfig>(structuredClone(toRaw(start.cards) ?? emptyMyWorkPanelConfig()))
 const withActivity = ref(!!start.activity)
@@ -63,6 +64,7 @@ function submit() {
     weekdays: [...weekdays.value],
     includeNotifications: includeNotifications.value,
     includeDue: includeDue.value,
+    dueBoardIds: dueBoards.value.filter(id => props.options.boards.some(b => b.id === id)),
     cards: withCards.value ? cleanMyWorkConfig(cards.value) : null,
     // Boards no longer offered (left, deleted) drop out.
     activity: withActivity.value
@@ -125,6 +127,15 @@ function submit() {
             <USwitch v-model="withActivity" :label="t('account.digests.activity')" :description="t('account.digests.activityDescription')" data-testid="digest-activity" />
           </div>
         </UFormField>
+
+        <div v-if="includeDue" class="rounded-md border border-default p-3">
+          <UFormField :label="t('account.digests.dueBoards')" :help="t('account.digests.dueBoardsHelp')">
+            <USelectMenu
+              v-model="dueBoards" :items="boardItems" value-key="value" multiple class="w-full"
+              :placeholder="t('account.digests.activityAllBoards')" icon="i-lucide-square-kanban" data-testid="digest-due-boards"
+            />
+          </UFormField>
+        </div>
 
         <div v-if="withCards" class="rounded-md border border-default p-3">
           <MyWorkFilterFields v-model="cards" :options="props.options" />

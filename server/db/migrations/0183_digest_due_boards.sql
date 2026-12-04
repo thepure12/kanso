@@ -1,0 +1,1 @@
+ALTER TABLE "user_digests" ADD COLUMN "due_board_ids" uuid[] DEFAULT '{}' NOT NULL;

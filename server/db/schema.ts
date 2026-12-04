@@ -291,6 +291,8 @@ export const userDigests = pgTable('user_digests', {
   weekdays: smallint('weekdays').array().notNull().default(sql`'{1,2,3,4,5,6,7}'`),
   includeNotifications: boolean('include_notifications').notNull().default(true),
   includeDue: boolean('include_due').notNull().default(true),
+  /** Boards the due soon section is limited to (0183); empty = every board. */
+  dueBoardIds: uuid('due_board_ids').array().notNull().default(sql`'{}'`),
   cards: jsonb('cards').$type<MyWorkPanelConfig>(),
   /** Board activity section (0173): which boards and kinds; null = none. */
   activity: jsonb('activity').$type<DigestActivityConfig>(),

@@ -13,7 +13,7 @@ export async function loadDigests(tx: Tx, id?: string): Promise<Digest[]> {
   const { userDigests: d } = schema
   const rows = await tx.select({
     id: d.id, name: d.name, sendTime: d.sendTime, timeZone: d.timeZone, weekdays: d.weekdays,
-    includeNotifications: d.includeNotifications, includeDue: d.includeDue, cards: d.cards, activity: d.activity, active: d.active, sendEmail: d.sendEmail, showOnHome: d.showOnHome,
+    includeNotifications: d.includeNotifications, includeDue: d.includeDue, dueBoardIds: d.dueBoardIds, cards: d.cards, activity: d.activity, active: d.active, sendEmail: d.sendEmail, showOnHome: d.showOnHome,
     nextRunAt: d.nextRunAt, lastSentAt: d.lastSentAt,
   }).from(d)
     .where(id ? eq(d.id, id) : undefined)
@@ -103,11 +103,24 @@ async function digestActivity(r: DigestRow, now = new Date()): Promise<DigestRun
   return { entries, more: Math.max(0, (row?.total ?? 0) - entries.length) }
 }
 
+/**
+ * The due soon list of a digest, limited to its `due_board_ids` (empty = every
+ * board). The list holds every due card (no cap), so filtering it here is exact.
+ */
+async function digestDue(r: DigestRow): Promise<DigestRunContent['due']> {
+  if (!r.include_due) return null
+  if (!r.due.length) return r.due
+  const d = schema.userDigests
+  const [row] = await asUserInBackground(r.user_id, tx => tx.select({ ids: d.dueBoardIds }).from(d).where(eq(d.id, r.digest_id)))
+  const ids = row?.ids ?? []
+  return ids.length ? r.due.filter(x => ids.includes(x.boardId)) : r.due
+}
+
 /** What one run of a digest holds; a section is null when not asked for. */
 export async function digestRunContent(r: DigestRow): Promise<DigestRunContent> {
   return {
     items: r.include_notifications ? r.items : null,
-    due: r.include_due ? r.due : null,
+    due: await digestDue(r),
     cards: await digestCards(r),
     activity: await digestActivity(r),
   }

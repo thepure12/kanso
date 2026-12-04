@@ -1910,6 +1910,27 @@ describe('account', () => {
     expect((await user.req(`/api/account/digests/${second.data.id}`, { method: 'DELETE' })).status).toBe(200)
   })
 
+  it('limits a digest\'s due soon list to the boards picked', async () => {
+    const me = (await bob.req<{ id: string }>('/api/me')).data.id
+    const card = await newCard('Due soon in a digest')
+    expect((await alice.req(`/api/cards/${card.id}`, { method: 'PATCH', body: { assigneeIds: [me], dueDate: new Date().toISOString().slice(0, 10) } })).status).toBe(200)
+    const body = { name: 'Due boards', sendTime: '07:30', timeZone: 'UTC', weekdays: [1], includeNotifications: false, includeDue: true, cards: null, active: true, sendEmail: false }
+    const created = await bob.req<Digest>('/api/account/digests', { method: 'POST', body })
+    // Every board unless some are picked.
+    expect(created.data.dueBoardIds).toEqual([])
+    const due = async () => (await bob.req<DigestRun>(`/api/account/digests/${created.data.id}/runs`, { method: 'POST' })).data.content.due!.map(d => d.cardId)
+    expect(await due()).toContain(card.id)
+    const other = randomUUID()
+    const patched = await bob.req<Digest>(`/api/account/digests/${created.data.id}`, { method: 'PATCH', body: { dueBoardIds: [other, other] } })
+    expect(patched.data.dueBoardIds).toEqual([other])
+    expect(await due()).not.toContain(card.id)
+    expect((await bob.req<Digest>(`/api/account/digests/${created.data.id}`, { method: 'PATCH', body: { dueBoardIds: [boardId] } })).data.dueBoardIds).toEqual([boardId])
+    expect(await due()).toContain(card.id)
+    expect((await bob.req(`/api/account/digests/${created.data.id}`, { method: 'PATCH', body: { dueBoardIds: ['nope'] } })).status).toBe(400)
+    expect((await bob.req(`/api/account/digests/${created.data.id}`, { method: 'DELETE' })).status).toBe(200)
+    expect((await alice.req(`/api/cards/${card.id}`, { method: 'PATCH', body: { assigneeIds: [], dueDate: null } })).status).toBe(200)
+  })
+
   it('lists others\' board activity in a digest run', async () => {
     const activity = { boardIds: [boardId, boardId], kinds: ['created'] }
     const body = { name: 'Activity', sendTime: '07:30', timeZone: 'UTC', weekdays: [1], includeNotifications: false, includeDue: false, cards: null, activity, active: true, sendEmail: false }
