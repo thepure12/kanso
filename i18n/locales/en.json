@@ -549,7 +549,9 @@
     "memberRole": "Member",
     "searchUsers": "Search by name or email",
     "noUsersMatch": "No users match.",
-    "userActions": "Actions for {name}"
+    "userActions": "Actions for {name}",
+    "assistant": "AI assistant",
+    "assistantHelp": "Lets people use the assistant in boards with their own AI provider key."
   },
   "audit": {
     "title": "Audit log",
@@ -569,7 +571,8 @@
       "signup_mode": "sign-up mode",
       "allowed_domains": "allowed domains",
       "allowed_emails": "allowed emails",
-      "allow_external_invites": "external invites"
+      "allow_external_invites": "external invites",
+      "assistant_enabled": "AI assistant"
     }
   },
   "tokens": {
@@ -2899,5 +2902,61 @@
     "viewerNote": "Viewers and commenters in the group can at most read, whatever is set here.",
     "saveFailed": "Could not save the access group",
     "deleteFailed": "Could not delete the access group"
+  },
+  "assistant": {
+    "title": "AI assistant",
+    "description": "Ask about your boards and cards, or let it make changes for you.",
+    "aboutBoard": "About the board {name}",
+    "aboutCard": "About the card {title}",
+    "askAboutCard": "Ask the AI assistant about this card",
+    "disabled": "The AI assistant is turned off on this instance.",
+    "setupTitle": "Add your API key first",
+    "setupHelp": "The assistant uses your own AI provider account. Add an API key in your account settings; usage is billed to that account.",
+    "openSettings": "Open settings",
+    "intro": "Ask about this board, or let the assistant change it. It sees and changes only what you may; several changes at once wait for your go-ahead.",
+    "starters": {
+      "card": "Summarise this card's history",
+      "board": "Summarise this board",
+      "notes": "Turn these notes into cards:",
+      "tags": "Suggest card tags and assignees for cards without them"
+    },
+    "thinking": "Thinking…",
+    "confirmTitle": "Run this change? | Run these {n} changes?",
+    "confirmRun": "Run",
+    "confirmSkip": "Don't run",
+    "placeholder": "Ask the assistant… (Shift+Enter for a new line)",
+    "send": "Send",
+    "stop": "Stop",
+    "newChat": "New chat",
+    "usage": "{input} tokens in · {output} out",
+    "problems": {
+      "disabled": "The AI assistant is turned off on this instance.",
+      "noCredential": "Add your API key in your account settings first.",
+      "badCredential": "Your API key was refused. Check it in your account settings.",
+      "rateLimited": "Too many requests right now. Try again in a moment.",
+      "refused": "The model declined this request.",
+      "provider": "The AI provider reported an error. Try again.",
+      "tooManySteps": "The assistant took too many steps. Ask it to continue."
+    },
+    "settings": {
+      "tab": "AI assistant",
+      "title": "AI assistant",
+      "help": "The assistant in boards (sparkles button) runs on your own AI provider account. Your key is stored encrypted and only used for your requests; usage is billed to your account.",
+      "provider": "Provider",
+      "apiKey": "API key",
+      "storedKey": "Saved key ending in {hint}, updated {date}.",
+      "keepKey": "Leave empty to keep the saved key",
+      "keyWhere": "Create a key at",
+      "model": "Model",
+      "save": "Save",
+      "saved": "Assistant settings saved",
+      "saveFailed": "Couldn't save the assistant settings",
+      "remove": "Remove key",
+      "removeTitle": "Remove your API key?",
+      "removeHelp": "The assistant stops working for you until you add a key again.",
+      "removed": "API key removed",
+      "removeFailed": "Couldn't remove the API key",
+      "subscriptionNote": "Claude Pro/Max subscriptions can't be used here yet: Anthropic only offers API keys to apps like this one."
+    }
   }
 }

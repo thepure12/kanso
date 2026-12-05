@@ -6,6 +6,7 @@ export const settingsColumns = {
   allowedDomains: schema.instanceSettings.allowedDomains,
   allowedEmails: schema.instanceSettings.allowedEmails,
   allowExternalInvites: schema.instanceSettings.allowExternalInvites,
+  assistantEnabled: schema.instanceSettings.assistantEnabled,
 }
 
 /** RLS returns the settings row to admins only. */

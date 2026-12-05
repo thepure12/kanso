@@ -549,7 +549,9 @@
     "memberRole": "Mitglied",
     "searchUsers": "Nach Name oder E-Mail suchen",
     "noUsersMatch": "Keine passenden Nutzer.",
-    "userActions": "Aktionen für {name}"
+    "userActions": "Aktionen für {name}",
+    "assistant": "KI-Assistent",
+    "assistantHelp": "Erlaubt allen, den Assistenten in Boards mit dem eigenen Schlüssel eines KI-Anbieters zu nutzen."
   },
   "audit": {
     "title": "Protokoll",
@@ -569,7 +571,8 @@
       "signup_mode": "Registrierungsmodus",
       "allowed_domains": "erlaubte Domains",
       "allowed_emails": "erlaubte E-Mail-Adressen",
-      "allow_external_invites": "externe Einladungen"
+      "allow_external_invites": "externe Einladungen",
+      "assistant_enabled": "KI-Assistent"
     }
   },
   "tokens": {
@@ -2899,5 +2902,61 @@
     "viewerNote": "Betrachter und Kommentatoren in der Gruppe können höchstens lesen, egal was hier steht.",
     "saveFailed": "Zugriffsgruppe konnte nicht gespeichert werden",
     "deleteFailed": "Zugriffsgruppe konnte nicht gelöscht werden"
+  },
+  "assistant": {
+    "title": "KI-Assistent",
+    "description": "Frag nach deinen Boards und Karten oder lass ihn Änderungen für dich vornehmen.",
+    "aboutBoard": "Zum Board {name}",
+    "aboutCard": "Zur Karte {title}",
+    "askAboutCard": "Den KI-Assistenten zu dieser Karte fragen",
+    "disabled": "Der KI-Assistent ist auf dieser Instanz ausgeschaltet.",
+    "setupTitle": "Füge zuerst deinen API-Schlüssel hinzu",
+    "setupHelp": "Der Assistent nutzt dein eigenes Konto bei einem KI-Anbieter. Füge in deinen Kontoeinstellungen einen API-Schlüssel hinzu; die Nutzung wird diesem Konto berechnet.",
+    "openSettings": "Einstellungen öffnen",
+    "intro": "Frag nach diesem Board oder lass den Assistenten es ändern. Er sieht und ändert nur, was du darfst; mehrere Änderungen auf einmal warten auf deine Zustimmung.",
+    "starters": {
+      "card": "Fasse den Verlauf dieser Karte zusammen",
+      "board": "Fasse dieses Board zusammen",
+      "notes": "Mach aus diesen Notizen Karten:",
+      "tags": "Schlag Karten-Tags und Zuständige für Karten ohne welche vor"
+    },
+    "thinking": "Denkt nach…",
+    "confirmTitle": "Diese Änderung ausführen? | Diese {n} Änderungen ausführen?",
+    "confirmRun": "Ausführen",
+    "confirmSkip": "Nicht ausführen",
+    "placeholder": "Frag den Assistenten … (Umschalt+Enter für eine neue Zeile)",
+    "send": "Senden",
+    "stop": "Stopp",
+    "newChat": "Neuer Chat",
+    "usage": "{input} Tokens rein · {output} raus",
+    "problems": {
+      "disabled": "Der KI-Assistent ist auf dieser Instanz ausgeschaltet.",
+      "noCredential": "Füge zuerst in deinen Kontoeinstellungen deinen API-Schlüssel hinzu.",
+      "badCredential": "Dein API-Schlüssel wurde abgelehnt. Prüfe ihn in deinen Kontoeinstellungen.",
+      "rateLimited": "Gerade zu viele Anfragen. Versuch es gleich noch einmal.",
+      "refused": "Das Modell hat diese Anfrage abgelehnt.",
+      "provider": "Der KI-Anbieter hat einen Fehler gemeldet. Versuch es noch einmal.",
+      "tooManySteps": "Der Assistent hat zu viele Schritte gebraucht. Bitte ihn weiterzumachen."
+    },
+    "settings": {
+      "tab": "KI-Assistent",
+      "title": "KI-Assistent",
+      "help": "Der Assistent in den Boards (Funkel-Knopf) läuft über dein eigenes Konto bei einem KI-Anbieter. Dein Schlüssel wird verschlüsselt gespeichert und nur für deine Anfragen verwendet; die Nutzung wird deinem Konto berechnet.",
+      "provider": "Anbieter",
+      "apiKey": "API-Schlüssel",
+      "storedKey": "Gespeicherter Schlüssel endet auf {hint}, geändert am {date}.",
+      "keepKey": "Leer lassen, um den gespeicherten Schlüssel zu behalten",
+      "keyWhere": "Erstelle einen Schlüssel unter",
+      "model": "Modell",
+      "save": "Speichern",
+      "saved": "Assistent-Einstellungen gespeichert",
+      "saveFailed": "Assistent-Einstellungen konnten nicht gespeichert werden",
+      "remove": "Schlüssel entfernen",
+      "removeTitle": "API-Schlüssel entfernen?",
+      "removeHelp": "Der Assistent funktioniert für dich erst wieder, wenn du einen Schlüssel hinzufügst.",
+      "removed": "API-Schlüssel entfernt",
+      "removeFailed": "API-Schlüssel konnte nicht entfernt werden",
+      "subscriptionNote": "Claude-Pro/Max-Abos lassen sich hier noch nicht nutzen: Anthropic bietet Apps wie dieser nur API-Schlüssel an."
+    }
   }
 }

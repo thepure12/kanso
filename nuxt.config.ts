@@ -133,6 +133,9 @@ export default defineNuxtConfig({
     // Key for TOTP secrets at rest (NUXT_TOTP_KEY, 32+ characters). Empty: derived
     // from the session password. Changing either makes stored secrets unreadable.
     totpKey: '',
+    // Base URL of the Anthropic API for the built-in assistant (NUXT_ANTHROPIC_API_URL);
+    // empty = the SDK's default. Tests point it at a fake.
+    anthropicApiUrl: '',
     // SMTP connection URL for sign-up confirmation emails, e.g. smtps://user:pass@host:465.
     // With no SMTP URL, logLinks prints the link to the console instead (default in dev).
     // NUXT_WEBHOOK_ALLOW_PRIVATE=true lets webhooks reach loopback and private

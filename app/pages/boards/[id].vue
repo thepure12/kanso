@@ -183,6 +183,14 @@ const archiveOpen = ref(false)
 const snoozedOpen = ref(false)
 const trashOpen = ref(false)
 const activityOpen = ref(false)
+const assistantOpen = ref(false)
+/** The card the assistant was opened from (its dialog), else none. */
+const assistantCardId = ref<string>()
+function openAssistant(cardId?: string) {
+  assistantCardId.value = cardId
+  assistantOpen.value = true
+}
+const assistantCard = computed(() => assistantCardId.value ? allCards.value.find(c => c.id === assistantCardId.value) : undefined)
 const copyOpen = ref(false)
 const templatesOpen = ref(false)
 const webhooksOpen = ref(false)
@@ -325,7 +333,7 @@ const opened = useOpenedOnce({
   assigneeGroups: assigneeGroupsOpen, archive: archiveOpen, snoozed: snoozedOpen, trash: trashOpen,
   templates: templatesOpen, activity: activityOpen, background: backgroundOpen, bots: botsOpen,
   webhooks: webhooksOpen, matrix: matrixOpen, gitIssues: gitIssuesOpen, copy: copyOpen,
-  members: membersOpen, accessGroups: accessGroupsOpen,
+  members: membersOpen, accessGroups: accessGroupsOpen, assistant: assistantOpen,
 })
 const cardButtons = computed(() => buttons.value.filter(b => b.scope === 'card'))
 // Card buttons whose columns the user may change from the column's rules (shared ones need edit rights).
@@ -1002,6 +1010,16 @@ const settingsOpen = computed({
           </UButton>
         </UTooltip>
         <BoardNotificationMenu :board="board" class="-ms-2" />
+        <UTooltip :text="t('assistant.title')">
+          <UButton
+            icon="i-lucide-sparkles"
+            color="neutral"
+            variant="ghost"
+            class="-ms-2 text-dimmed"
+            :aria-label="t('assistant.title')"
+            @click="openAssistant()"
+          />
+        </UTooltip>
         <UBadge v-if="archived" color="warning" variant="subtle" icon="i-lucide-archive" :label="t('board.archivedBadge')" />
         <UTooltip v-else-if="offline" :text="t('pwa.readOnlyHint')">
           <UBadge color="warning" variant="subtle" icon="i-lucide-wifi-off" :label="t('pwa.readOnly')" />
@@ -1527,6 +1545,7 @@ const settingsOpen = computed({
       @set-recurrence="input => setRecurrence(editingCard!, input)"
       @delete-recurrence="deleteRecurrence(editingCard!)"
       @open-card="openLinkedCard"
+      @assistant="openAssistant(editingCard!.id)"
       @link="(link, added) => cardLinkChanged(editingCard!, link, added)"
       @set-field="(field, value) => setFieldValue(editingCard!, field, value)"
       @move="columnId => moveCard(editingCard!, columnId)"
@@ -1697,6 +1716,14 @@ const settingsOpen = computed({
       @schedule="action => automationsCard && addScheduledAction(automationsCard, action)"
       @unschedule="deleteScheduledAction"
       @skip="skip => automationsCard && updateCard(automationsCard, { skipAutomations: skip })"
+    />
+    <LazyAssistantSlideover
+      v-if="opened.assistant"
+      v-model:open="assistantOpen"
+      :board-id="board.id"
+      :board-name="board.name"
+      :card-id="assistantCard?.id"
+      :card-title="assistantCard?.title"
     />
     <LazyBoardActivitySlideover v-if="opened.activity" v-model:open="activityOpen" :board-id="board.id" :version="remoteVersion" />
     <LazyBoardBackgroundModal

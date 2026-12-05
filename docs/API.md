@@ -172,6 +172,27 @@ claude mcp add --transport http kanso $KANSO/api/mcp --header "Authorization: Be
 Other clients: add a remote HTTP MCP server with URL `$KANSO/api/mcp` and the header above. A read-only token is
 enough for an agent that only reports on boards.
 
+## Built-in assistant
+
+The sparkles button in a board (and in the card dialog) opens an AI chat that works through the same MCP tools as an
+agent would, run in-process as the signed-in person with their session cookie, so routes and RLS decide what it sees
+and changes. Each person brings their own provider credential (only Anthropic API keys so far), set on `/account`
+(tab "AI assistant"); usage is billed to that account. Admins can turn it off for the instance (`/admin`, Sign-up tab).
+
+These routes are cookie only (not token routes):
+
+- `GET /api/account/assistant` → `{ enabled, credentials: [{ provider, kind, hint, model, updatedAt }] }` (never the key).
+- `PUT /api/account/assistant/:provider` `{ apiKey?, model }`: checks the key and model with the provider first
+  (400 with `data.problem` `badCredential` otherwise); without `apiKey` only the model changes. The key is stored
+  sealed (AES-GCM, key from `NUXT_TOTP_KEY` or the session password).
+- `DELETE /api/account/assistant/:provider`.
+- `POST /api/assistant` `{ messages, context?: { boardId?, cardId? }, confirm?, provider?, timeZone?, locale? }`: the
+  browser keeps the conversation and sends all of it each time; the reply is newline-delimited JSON
+  (`text` deltas, `message` for each finished message to append, `tool` progress, `usage`, `confirm`, `error`, `done`).
+  Read calls and a single non-destructive change run at once; several changes in one step, or a destructive one,
+  end the reply with `confirm` and run only when the next request carries `confirm: true` (`false` tells the model
+  they were not run). 403 `disabled`, 409 `noCredential`/`badCredential`, 429 past 120 requests an hour.
+
 ## Board bots
 
 A bot is a member of one board with its own name, made for agents and scripts that should not act as a person. Board

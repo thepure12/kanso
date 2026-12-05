@@ -73,6 +73,8 @@ const emit = defineEmits<{
   runButton: [button: BoardButton]
   /** Add a card button to this card, or take it off. */
   buttonOnCard: [button: BoardButton, on: boolean]
+  /** Ask the AI assistant about this card. */
+  assistant: []
 }>()
 const open = defineModel<boolean>('open', { required: true })
 // Card buttons offered on the card: by its (saved) column, or added to it.
@@ -509,6 +511,16 @@ const tabs = computed(() => [
                 variant="outline"
                 size="sm"
                 @click="copyLink"
+              />
+            </UTooltip>
+            <UTooltip v-if="props.link" :text="t('assistant.askAboutCard')">
+              <UButton
+                icon="i-lucide-sparkles"
+                :aria-label="t('assistant.askAboutCard')"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                @click="emit('assistant')"
               />
             </UTooltip>
             <UTooltip v-if="props.automationCount !== undefined" :text="t('card.automations')">

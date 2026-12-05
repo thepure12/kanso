@@ -22,6 +22,7 @@ const mode = ref(settings.value?.signupMode ?? 'restricted')
 const domains = ref(settings.value?.allowedDomains.join('\n') ?? '')
 const emails = ref(settings.value?.allowedEmails.join('\n') ?? '')
 const externalInvites = ref(settings.value?.allowExternalInvites ?? true)
+const assistantEnabled = ref(settings.value?.assistantEnabled ?? true)
 const saving = ref(false)
 
 const modes = computed(() => [
@@ -73,7 +74,7 @@ async function save() {
   try {
     const s = await $fetch<InstanceSettings>('/api/admin/settings', {
       method: 'PUT',
-      body: { signupMode: mode.value, allowedDomains: parseList(domains.value), allowedEmails: parseList(emails.value), allowExternalInvites: externalInvites.value },
+      body: { signupMode: mode.value, allowedDomains: parseList(domains.value), allowedEmails: parseList(emails.value), allowExternalInvites: externalInvites.value, assistantEnabled: assistantEnabled.value },
     })
     domains.value = s.allowedDomains.join('\n')
     emails.value = s.allowedEmails.join('\n')
@@ -191,6 +192,11 @@ async function confirmRemove() {
               :description="t('admin.externalInvitesHelp')"
             />
           </template>
+          <USwitch
+            v-model="assistantEnabled"
+            :label="t('admin.assistant')"
+            :description="t('admin.assistantHelp')"
+          />
           <UButton type="submit" :label="t('common.save')" :loading="saving" />
         </form>
         <p class="text-sm text-muted">

@@ -1,5 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import {
   AGENT_RULE_INSTRUCTIONS_MAX, AGENT_RULE_NAME_MAX, AGENT_RULE_SETTLE_MAX, agentRuleComments, agentRuleEvents, boardAutomationKinds, boardRuleEvents,
@@ -26,7 +26,11 @@ import { STICKERS_MAX, stickerEmojis } from '#shared/stickers'
 
 export interface McpCaller {
   /** Authorization header of the MCP request (a Bearer API token). */
-  authorization: string
+  authorization?: string
+  /** Or the session cookie: the built-in assistant calls the tools as the signed-in person. */
+  cookie?: string
+  /** x-client-id of the calls (default `mcp`). */
+  clientId?: string
   /** Client IP, forwarded so per-IP rate limits see the agent and not the server. */
   ip: string
   /** Whether the token has the write scope; write tools are only listed then. */
@@ -79,14 +83,24 @@ class ToolError extends Error {}
 interface ApiError { statusCode?: number, statusMessage?: string, data?: { statusMessage?: string, message?: string, data?: unknown } }
 
 export function createMcpServer(caller: McpCaller): McpServer {
+  return buildMcpServer(caller).server
+}
+
+function buildMcpServer(caller: McpCaller): { server: McpServer, registry: Registry } {
   const server = new McpServer({ name: 'kanso', version: '1.0.0' }, { instructions })
+  const callerHeaders: Record<string, string> = {
+    ...(caller.authorization ? { authorization: caller.authorization } : {}),
+    ...(caller.cookie ? { cookie: caller.cookie } : {}),
+    'x-forwarded-for': caller.ip,
+    'x-client-id': caller.clientId ?? 'mcp',
+  }
 
   async function call<T>(path: string, init: { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', body?: unknown, query?: Query } = {}): Promise<T> {
     return await $fetch<T>(path, {
       method: init.method ?? 'GET',
       body: init.body as Record<string, unknown> | undefined,
       query: init.query,
-      headers: { 'authorization': caller.authorization, 'x-forwarded-for': caller.ip, 'x-client-id': 'mcp' },
+      headers: callerHeaders,
     })
   }
 
@@ -109,10 +123,10 @@ export function createMcpServer(caller: McpCaller): McpServer {
   }
 
   /** Every registered tool's input shape and callback, so batch can run them in-process. */
-  const registry = new Map<string, { shape?: z.ZodRawShape, callback: (...args: unknown[]) => Promise<CallToolResult> | CallToolResult }>()
+  const registry: Registry = new Map()
   const registerTool = server.registerTool.bind(server)
-  server.registerTool = ((name: string, config: { inputSchema?: z.ZodRawShape }, callback: (...args: unknown[]) => Promise<CallToolResult>) => {
-    registry.set(name, { shape: config.inputSchema, callback })
+  server.registerTool = ((name: string, config: { inputSchema?: z.ZodRawShape, description?: string, annotations?: ToolAnnotations }, callback: (...args: unknown[]) => Promise<CallToolResult>) => {
+    registry.set(name, { shape: config.inputSchema, description: config.description, annotations: config.annotations, callback })
     return registerTool(name, config as never, callback as never)
   }) as typeof server.registerTool
 
@@ -139,7 +153,7 @@ export function createMcpServer(caller: McpCaller): McpServer {
     const raw = await $fetch<string>(`/api/boards/${boardId}/export`, {
       query: { format: format ?? 'json' },
       responseType: 'text',
-      headers: { 'authorization': caller.authorization, 'x-forwarded-for': caller.ip, 'x-client-id': 'mcp' },
+      headers: callerHeaders,
     })
     return exportPage(format === 'csv' ? raw : JSON.stringify(JSON.parse(raw)), format ?? 'json', offset ?? 0, maxChars ?? EXPORT_DEFAULT_CHARS)
   }))
@@ -245,7 +259,7 @@ export function createMcpServer(caller: McpCaller): McpServer {
   }, ({ attachmentId, offset, maxChars }) => run(async () => {
     const res = await $fetch.raw<ArrayBuffer>(`/api/attachments/${attachmentId}`, {
       responseType: 'arrayBuffer',
-      headers: { 'authorization': caller.authorization, 'x-forwarded-for': caller.ip, 'x-client-id': 'mcp' },
+      headers: callerHeaders,
     })
     const data = Buffer.from(res._data ?? new ArrayBuffer(0))
     return new RawResult(attachmentContent(attachmentId, attachmentName(res.headers.get('content-disposition')), data, offset ?? 0, maxChars ?? TEXT_DEFAULT_CHARS))
@@ -256,7 +270,7 @@ export function createMcpServer(caller: McpCaller): McpServer {
 
   if (!caller.canWrite) {
     registerBatch(server, registry, false)
-    return server
+    return { server, registry }
   }
 
   server.registerTool('mark_notifications_read', {
@@ -407,7 +421,7 @@ export function createMcpServer(caller: McpCaller): McpServer {
       method: 'POST',
       body,
       headers: {
-        'authorization': caller.authorization, 'x-forwarded-for': caller.ip, 'x-client-id': 'mcp',
+        ...callerHeaders,
         'content-type': `multipart/form-data; boundary=${boundary}`,
       },
     })
@@ -946,7 +960,7 @@ export function createMcpServer(caller: McpCaller): McpServer {
   }, ({ boardId, userId }) => run(() => call(`/api/boards/${boardId}/members/${userId}`, { method: 'DELETE' })))
 
   registerBatch(server, registry, true)
-  return server
+  return { server, registry }
 }
 
 /** export_board's result: the export itself when it fits from the start, else a page of its text. */
@@ -960,7 +974,7 @@ function exportPage(text: string, format: 'json' | 'csv', offset: number, maxCha
 /** Most calls one batch runs; the request body limit (256 KB) also caps it. */
 export const BATCH_MAX = 200
 
-type Registry = Map<string, { shape?: z.ZodRawShape, callback: (...args: unknown[]) => Promise<CallToolResult> | CallToolResult }>
+type Registry = Map<string, { shape?: z.ZodRawShape, description?: string, annotations?: ToolAnnotations, callback: (...args: unknown[]) => Promise<CallToolResult> | CallToolResult }>
 
 export type BatchResult =
   | { tool: string, ok: true, result: unknown }
@@ -1127,4 +1141,56 @@ function multipartFile(name: string, contentType: string, data: Buffer): { body:
   const filename = name.replace(/["\r\n\\]/g, '_')
   const head = `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: ${contentType}\r\n\r\n`
   return { body: Buffer.concat([Buffer.from(head, 'utf8'), data, Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8')]), boundary }
+}
+
+/** One MCP tool for an in-process caller (the built-in assistant). */
+export interface McpTool {
+  name: string
+  description: string
+  /** JSON Schema of the arguments. */
+  inputSchema: Record<string, unknown>
+  readOnly: boolean
+  destructive: boolean
+  /** Validates the arguments and runs the tool; API errors come back as `isError` text. */
+  run: (args: Record<string, unknown>) => Promise<{ text: string, isError: boolean }>
+}
+
+/**
+ * The MCP tools as plain functions, for the built-in assistant: the same tools
+ * and routes as POST /api/mcp, called as `caller` (its session cookie), so the
+ * routes and RLS decide what they see and change. `batch` is left out.
+ */
+export function mcpTools(caller: McpCaller): McpTool[] {
+  const { registry } = buildMcpServer(caller)
+  const tools: McpTool[] = []
+  for (const [name, entry] of registry) {
+    if (name === 'batch') continue
+    const schema = entry.shape ? z.object(entry.shape) : z.object({})
+    const json = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }) as Record<string, unknown>
+    delete json.$schema
+    tools.push({
+      name,
+      description: entry.description ?? name,
+      inputSchema: json,
+      readOnly: entry.annotations?.readOnlyHint === true,
+      destructive: entry.annotations?.destructiveHint === true,
+      async run(args) {
+        const parsed = schema.safeParse(args)
+        if (!parsed.success) {
+          const issue = parsed.error.issues[0]!
+          return { text: `400 ${issue.path.join('.') || 'arguments'}: ${issue.message}`, isError: true }
+        }
+        try {
+          const out = entry.shape ? await entry.callback(parsed.data, {}) : await entry.callback({})
+          const text = out.content.map(c => (c.type === 'text' ? c.text : `[${c.type}]`)).join('')
+          return { text, isError: out.isError === true }
+        }
+        catch (err) {
+          if (err instanceof ToolError) return { text: err.message, isError: true }
+          throw err
+        }
+      },
+    })
+  }
+  return tools
 }

@@ -11,9 +11,9 @@ history; the board's last column counts as "done", as for blocked cards.
 Builds on the MCP endpoint (`POST /api/mcp`, see `docs/API.md`). Candidates:
 - **OAuth for MCP clients**: let agents sign in through the MCP authorization flow (protected resource metadata,
   dynamic client registration) instead of a pasted API token; tokens issued per client, revocable on `/account`.
-- **Built-in assistant**: an AI panel in the app using the Claude API with a server-side key (opt-in per instance):
-  summarise a board or a card's history, turn pasted notes into cards, suggest tags and assignees. Runs as the user
-  through the same routes as the MCP tools.
+- **Built-in assistant** (first version done: personal Anthropic API keys, see `docs/API.md` "Built-in assistant"):
+  next an instance key for people without their own, more providers (OpenAI, Gemini) as adapters, and a way to use
+  a Claude subscription if Anthropic ever offers one to apps like this.
 - **Agents as board members**: bot accounts that can be assigned cards and added to boards like people (own role,
   no login, API token only). Assigning a card to one triggers a webhook to the agent, which works through the MCP
   tools and reports back in comments.

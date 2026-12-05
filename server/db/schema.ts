@@ -126,6 +126,8 @@ export const instanceSettings = pgTable('instance_settings', {
   allowedEmails: text('allowed_emails').array().notNull().default(sql`'{}'`),
   // Restricted mode: whether a board/team invite admits an email outside the allowlist.
   allowExternalInvites: boolean('allow_external_invites').notNull().default(true),
+  // Whether people may use the built-in AI assistant with their own credentials.
+  assistantEnabled: boolean('assistant_enabled').notNull().default(true),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, t => [check('instance_settings_single_row', sql`${t.id}`)])
 
@@ -1482,4 +1484,26 @@ export const customViewColumns = pgTable('custom_view_columns', {
   primaryKey({ columns: [t.viewId, t.columnId] }),
   foreignKey({ columns: [t.columnId, t.boardId], foreignColumns: [columns.id, columns.boardId], name: 'custom_view_columns_column_fk' }).onDelete('cascade'),
   index('custom_view_columns_column_idx').on(t.columnId),
+])
+
+// A person's credentials for the built-in AI assistant, one row per provider
+// (see 0190_assistant_rls.sql). The secret is sealed by the app (secretBox)
+// and never readable by kanban_app; app.my_assistant_secret returns it to its
+// owner. `kind` leaves room for other ways to sign in than an API key.
+export const userAssistantCredentials = pgTable('user_assistant_credentials', {
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  provider: text('provider').notNull(),
+  kind: text('kind').notNull().default('api_key'),
+  secretEnc: text('secret_enc').notNull(),
+  // The last characters of the secret, shown so people recognise the key.
+  secretHint: text('secret_hint').notNull().default(''),
+  model: text('model').notNull(),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  primaryKey({ columns: [t.userId, t.provider] }),
+  check('user_assistant_credentials_provider_known', sql`${t.provider} in ('anthropic')`),
+  check('user_assistant_credentials_kind_known', sql`${t.kind} in ('api_key')`),
+  check('user_assistant_credentials_model_length', sql`char_length(${t.model}) between 1 and 100`),
+  check('user_assistant_credentials_hint_length', sql`char_length(${t.secretHint}) <= 8`),
 ])

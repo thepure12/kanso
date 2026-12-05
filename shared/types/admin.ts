@@ -5,6 +5,8 @@ export interface InstanceSettings {
   allowedDomains: string[]
   allowedEmails: string[]
   allowExternalInvites: boolean
+  /** People may use the built-in AI assistant with their own credentials. */
+  assistantEnabled: boolean
 }
 
 export interface AdminUser {

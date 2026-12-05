@@ -6,6 +6,8 @@ const body = z.object({
   allowedDomains: z.array(z.string().max(253).transform(normalizeDomain).refine(isDomain, 'Invalid domain')).max(200),
   allowedEmails: z.array(z.email().max(254).transform(e => e.toLowerCase())).max(1000),
   allowExternalInvites: z.boolean(),
+  // Optional so older clients leave it as it is.
+  assistantEnabled: z.boolean().optional(),
 })
 
 export default defineUserHandler(async (event, tx) => {

@@ -26,6 +26,7 @@ const tabs = computed(() => [
   { label: t('account.notifications.title'), value: 'notifications', icon: 'i-lucide-bell' },
   { label: t('tokens.title'), value: 'tokens', icon: 'i-lucide-key-round' },
   { label: t('bots.title'), value: 'bots', icon: 'i-lucide-bot' },
+  { label: t('assistant.settings.tab'), value: 'assistant', icon: 'i-lucide-sparkles' },
 ])
 
 onMounted(() => {
@@ -484,6 +485,7 @@ const providerLabel: Record<string, string> = { discord: 'Discord', github: 'Git
 
       <ApiTokenList v-show="tab === 'tokens'" />
       <AccountBots v-show="tab === 'bots'" />
+      <AccountAssistant v-if="tab === 'assistant'" />
     </template>
 
     <UModal v-model:open="deleteOpen" :title="t('account.delete.confirmTitle')">

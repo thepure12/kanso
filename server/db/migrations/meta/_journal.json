@@ -1324,6 +1324,20 @@
       "when": 1796418662166,
       "tag": "0188_card_token_usage_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1796442375206,
+      "tag": "0189_assistant",
+      "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1796442380992,
+      "tag": "0190_assistant_rls",
+      "breakpoints": true
     }
   ]
 }

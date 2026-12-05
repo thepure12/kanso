@@ -1,7 +1,7 @@
 import type { Translate } from '#shared/i18n'
 import type { AuditEntry } from '#shared/types/admin'
 
-const settingKeys = ['signup_mode', 'allowed_domains', 'allowed_emails', 'allow_external_invites']
+const settingKeys = ['signup_mode', 'allowed_domains', 'allowed_emails', 'allow_external_invites', 'assistant_enabled']
 
 /** Label of an instance setting column, e.g. "allowed domains" (audit.setting.*). */
 export function auditSettingLabel(key: string, t: Translate): string {
