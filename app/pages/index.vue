@@ -2,6 +2,9 @@
 import type { BoardSummary, TeamSummary } from '#shared/types/board'
 import type { CustomView, CustomViewSummary } from '#shared/types/customViews'
 import { boardTemplates } from '#shared/boardTemplates'
+import type { HomeDigest } from '#shared/digests'
+import type { HomeSectionItem } from '~/components/HomeSectionsModal.vue'
+import { applyShownOrder, defaultHomeSections, moveHomeSection, teamSectionKey } from '~/utils/homeSections'
 import { csvHasIssueKeys, detectImportFormat, slimTrelloExport, type ImportFormat } from '#shared/import'
 
 const [{ data: boards, refresh: refreshBoards }, { data: teams, refresh: refreshTeams }, { data: views }] = await Promise.all([
@@ -33,6 +36,39 @@ const canCreateIn = (team: TeamSummary) => team.role === 'owner' || team.role ==
 const sections = useHomeSections()
 watch(teams, list => sections.prune(list.map(team => team.id)))
 onMounted(() => sections.prune(teams.value.map(team => team.id)))
+
+// Section order: personal, per device (`useHomeSectionOrder`). HomeDigests loads
+// the same data (same key), so this only tells whether it shows anything.
+const { data: homeDigests } = await useFetch<HomeDigest[]>('/api/account/digests/home', { key: 'home-digests', default: () => [] })
+const teamById = computed(() => new Map(teams.value.map(team => [team.id, team])))
+const knownSections = computed(() => defaultHomeSections(teams.value.map(team => team.id)))
+const sectionShown = (key: string) => {
+  switch (key) {
+    case 'digests': return !!homeDigests.value?.length
+    case 'starred': return !!(starredBoards.value.length || starredViews.value.length)
+    case 'views': return !!views.value.length
+    case 'personal': return !!(personalBoards.value.length || !teams.value.length)
+    case 'archived': return !!archivedBoards.value.length
+    default: return key.startsWith('team:') && teamById.value.has(key.slice(5))
+  }
+}
+const { order: sectionOrder, customized: sectionsCustomized, save: saveSections, reset: resetSections } = useHomeSectionOrder(knownSections)
+const shownSections = computed(() => sectionOrder.value.filter(sectionShown))
+// For the template: each shown section with its team (team sections only).
+const sectionList = computed(() => shownSections.value.map(key => ({ key, team: key.startsWith('team:') ? teamById.value.get(key.slice(5)) : undefined })))
+const sectionsOpen = ref(false)
+const sectionItems = computed<HomeSectionItem[]>(() => shownSections.value.map((key) => {
+  switch (key) {
+    case 'digests': return { key, label: t('digests.homeTitle'), icon: 'i-lucide-newspaper' }
+    case 'starred': return { key, label: t('home.starred'), icon: 'i-lucide-star' }
+    case 'views': return { key, label: t('customViews.title'), icon: 'i-lucide-columns-3' }
+    case 'personal': return { key, label: t('home.personal'), icon: 'i-lucide-kanban' }
+    case 'archived': return { key, label: t('home.sections.archived'), icon: 'i-lucide-archive' }
+    default: return { key, label: teamById.value.get(key.slice(5))?.name ?? '', icon: 'i-lucide-users' }
+  }
+}))
+const reorderSections = (shown: string[]) => saveSections(applyShownOrder(sectionOrder.value, shown))
+const moveSection = (key: string, delta: number) => saveSections(moveHomeSection(sectionOrder.value, shownSections.value, key, delta))
 
 // New board
 const boardOpen = ref(false)
@@ -254,6 +290,9 @@ async function onLeftTeam() {
         {{ t('home.title') }}
       </h1>
       <div class="flex gap-2">
+        <UButton v-if="sectionItems.length > 1" icon="i-lucide-arrow-up-down" color="neutral" variant="ghost" :aria-label="t('home.sections.arrange')" @click="sectionsOpen = true">
+          <span class="hidden lg:inline">{{ t('home.sections.arrange') }}</span>
+        </UButton>
         <UButton icon="i-lucide-columns-3" color="neutral" variant="outline" :aria-label="t('customViews.new')" @click="viewOpen = true">
           <span class="hidden sm:inline">{{ t('customViews.new') }}</span>
         </UButton>
@@ -267,80 +306,82 @@ async function onLeftTeam() {
       </div>
     </div>
 
-    <HomeDigests />
+    <template v-for="{ key, team } in sectionList" :key="key">
+      <HomeDigests v-if="key === 'digests'" />
 
-    <section v-if="starredBoards.length || starredViews.length" data-testid="starred">
-      <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
-        <HomeSectionToggle :collapsed="sections.isCollapsed('starred')" :label="t('home.starred')" controls="home-starred" @toggle="sections.toggle('starred')" />
-        <UIcon name="i-lucide-star" mode="svg" class="size-5 text-warning [&_*]:fill-current" />
-        {{ t('home.starred') }}
-      </h2>
-      <div v-if="!sections.isCollapsed('starred')" id="home-starred" class="space-y-4">
-        <BoardGrid v-if="starredBoards.length" :boards="starredBoards" @star="toggleStar" />
-        <CustomViewGrid v-if="starredViews.length" :views="starredViews" @star="toggleViewStar" />
-      </div>
-    </section>
-
-    <section v-if="views.length" data-testid="custom-views">
-      <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
-        <HomeSectionToggle :collapsed="sections.isCollapsed('views')" :label="t('customViews.title')" controls="home-views" @toggle="sections.toggle('views')" />
-        <UIcon name="i-lucide-columns-3" class="size-5 text-muted" />
-        {{ t('customViews.title') }}
-      </h2>
-      <CustomViewGrid v-if="!sections.isCollapsed('views')" id="home-views" :views="views" @star="toggleViewStar" />
-    </section>
-
-    <section v-for="team in teams" :key="team.id" :data-team-id="team.id">
-      <div class="flex flex-wrap items-center gap-3 mb-4">
-        <HomeSectionToggle :collapsed="sections.isCollapsed(teamSectionKey(team.id))" :label="team.name" :controls="`home-team-${team.id}`" class="-me-2" @toggle="sections.toggle(teamSectionKey(team.id))" />
-        <UIcon name="i-lucide-users" class="size-5 text-muted" />
-        <h2 class="text-lg font-semibold">
-          <ULink :to="`/teams/${team.id}`" class="text-highlighted hover:underline">
-            {{ team.name }}
-          </ULink>
+      <section v-else-if="key === 'starred'" data-testid="starred">
+        <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+          <HomeSectionToggle :collapsed="sections.isCollapsed('starred')" :label="t('home.starred')" controls="home-starred" @toggle="sections.toggle('starred')" />
+          <UIcon name="i-lucide-star" mode="svg" class="size-5 text-warning [&_*]:fill-current" />
+          {{ t('home.starred') }}
         </h2>
-        <UBadge :color="roleColor[team.role]" variant="subtle" :label="t(`members.roles.${team.role}`)" />
-        <div class="ms-auto flex items-center gap-2">
-          <UAvatarGroup :max="5" size="xs">
-            <UAvatar v-for="m in team.members" :key="m.userId" :src="m.avatarUrl ?? undefined" :alt="m.name" />
-          </UAvatarGroup>
-          <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-user-cog" :label="t('home.members')" @click="membersTeamId = team.id" />
-          <UButton v-if="canCreateIn(team)" size="sm" color="neutral" variant="ghost" icon="i-lucide-plus" :label="t('home.board')" @click="newBoard(team.id)" />
-          <UDropdownMenu v-if="team.role === 'owner'" :items="teamMenu(team)">
-            <UButton size="sm" icon="i-lucide-ellipsis" color="neutral" variant="ghost" :aria-label="t('home.teamActions')" />
-          </UDropdownMenu>
+        <div v-if="!sections.isCollapsed('starred')" id="home-starred" class="space-y-4">
+          <BoardGrid v-if="starredBoards.length" :boards="starredBoards" @star="toggleStar" />
+          <CustomViewGrid v-if="starredViews.length" :views="starredViews" @star="toggleViewStar" />
         </div>
-      </div>
-      <div v-if="!sections.isCollapsed(teamSectionKey(team.id))" :id="`home-team-${team.id}`">
-        <BoardGrid v-if="teamBoards(team.id).length" :boards="teamBoards(team.id)" @star="toggleStar" />
-        <p v-else class="text-sm text-muted">
-          {{ t('home.noTeamBoards') }}
-        </p>
-      </div>
-    </section>
+      </section>
 
-    <section v-if="personalBoards.length || !teams.length" data-testid="personal">
-      <h2 v-if="teams.length" class="text-lg font-semibold mb-4 flex items-center gap-2">
-        <HomeSectionToggle :collapsed="sections.isCollapsed('personal')" :label="t('home.personal')" controls="home-personal" @toggle="sections.toggle('personal')" />
-        {{ t('home.personal') }}
-      </h2>
-      <div v-if="!teams.length || !sections.isCollapsed('personal')" id="home-personal">
-        <BoardGrid v-if="personalBoards.length" :boards="personalBoards" @star="toggleStar" />
-        <UEmpty v-else icon="i-lucide-kanban" :title="t('home.emptyTitle')" :description="t('home.emptyDescription')" />
-      </div>
-    </section>
+      <section v-else-if="key === 'views'" data-testid="custom-views">
+        <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+          <HomeSectionToggle :collapsed="sections.isCollapsed('views')" :label="t('customViews.title')" controls="home-views" @toggle="sections.toggle('views')" />
+          <UIcon name="i-lucide-columns-3" class="size-5 text-muted" />
+          {{ t('customViews.title') }}
+        </h2>
+        <CustomViewGrid v-if="!sections.isCollapsed('views')" id="home-views" :views="views" @star="toggleViewStar" />
+      </section>
 
-    <section v-if="archivedBoards.length">
-      <UButton
-        color="neutral"
-        variant="ghost"
-        icon="i-lucide-archive"
-        :trailing-icon="showArchived ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
-        :label="t('home.archived', { count: archivedBoards.length })"
-        @click="showArchived = !showArchived"
-      />
-      <BoardGrid v-if="showArchived" :boards="archivedBoards" class="mt-4" @star="toggleStar" />
-    </section>
+      <section v-else-if="key === 'personal'" data-testid="personal">
+        <h2 v-if="teams.length" class="text-lg font-semibold mb-4 flex items-center gap-2">
+          <HomeSectionToggle :collapsed="sections.isCollapsed('personal')" :label="t('home.personal')" controls="home-personal" @toggle="sections.toggle('personal')" />
+          {{ t('home.personal') }}
+        </h2>
+        <div v-if="!teams.length || !sections.isCollapsed('personal')" id="home-personal">
+          <BoardGrid v-if="personalBoards.length" :boards="personalBoards" @star="toggleStar" />
+          <UEmpty v-else icon="i-lucide-kanban" :title="t('home.emptyTitle')" :description="t('home.emptyDescription')" />
+        </div>
+      </section>
+
+      <section v-else-if="key === 'archived'" data-testid="archived">
+        <UButton
+          color="neutral"
+          variant="ghost"
+          icon="i-lucide-archive"
+          :trailing-icon="showArchived ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+          :label="t('home.archived', { count: archivedBoards.length })"
+          @click="showArchived = !showArchived"
+        />
+        <BoardGrid v-if="showArchived" :boards="archivedBoards" class="mt-4" @star="toggleStar" />
+      </section>
+
+      <section v-else-if="team" :data-team-id="team.id">
+        <div class="flex flex-wrap items-center gap-3 mb-4">
+          <HomeSectionToggle :collapsed="sections.isCollapsed(teamSectionKey(team.id))" :label="team.name" :controls="`home-team-${team.id}`" class="-me-2" @toggle="sections.toggle(teamSectionKey(team.id))" />
+          <UIcon name="i-lucide-users" class="size-5 text-muted" />
+          <h2 class="text-lg font-semibold">
+            <ULink :to="`/teams/${team.id}`" class="text-highlighted hover:underline">
+              {{ team.name }}
+            </ULink>
+          </h2>
+          <UBadge :color="roleColor[team.role]" variant="subtle" :label="t(`members.roles.${team.role}`)" />
+          <div class="ms-auto flex items-center gap-2">
+            <UAvatarGroup :max="5" size="xs">
+              <UAvatar v-for="m in team.members" :key="m.userId" :src="m.avatarUrl ?? undefined" :alt="m.name" />
+            </UAvatarGroup>
+            <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-user-cog" :label="t('home.members')" @click="membersTeamId = team.id" />
+            <UButton v-if="canCreateIn(team)" size="sm" color="neutral" variant="ghost" icon="i-lucide-plus" :label="t('home.board')" @click="newBoard(team.id)" />
+            <UDropdownMenu v-if="team.role === 'owner'" :items="teamMenu(team)">
+              <UButton size="sm" icon="i-lucide-ellipsis" color="neutral" variant="ghost" :aria-label="t('home.teamActions')" />
+            </UDropdownMenu>
+          </div>
+        </div>
+        <div v-if="!sections.isCollapsed(teamSectionKey(team.id))" :id="`home-team-${team.id}`">
+          <BoardGrid v-if="teamBoards(team.id).length" :boards="teamBoards(team.id)" @star="toggleStar" />
+          <p v-else class="text-sm text-muted">
+            {{ t('home.noTeamBoards') }}
+          </p>
+        </div>
+      </section>
+    </template>
 
     <UModal v-model:open="boardOpen" :title="importMode ? t('home.import.label') : t('home.newBoard')" :description="importMode ? t('home.import.description') : undefined">
       <template #body>
@@ -386,6 +427,16 @@ async function onLeftTeam() {
     </UModal>
 
     <CustomViewModal v-model:open="viewOpen" @saved="onViewSaved" />
+
+    <LazyHomeSectionsModal
+      v-if="sectionsOpen"
+      v-model:open="sectionsOpen"
+      :sections="sectionItems"
+      :customized="sectionsCustomized"
+      @reorder="reorderSections"
+      @move="moveSection"
+      @reset="resetSections"
+    />
 
     <UModal v-model:open="teamOpen" :title="t('home.newTeamDialog.title')" :description="t('home.newTeamDialog.description')">
       <template #body>

@@ -1377,6 +1377,15 @@
   "home": {
     "collapseSection": "Collapse {section}",
     "expandSection": "Expand {section}",
+    "sections": {
+      "arrange": "Arrange sections",
+      "title": "Arrange sections",
+      "description": "Drag the sections or use the arrows to change their order on this page. Kept on this device.",
+      "moveUp": "Move {name} up",
+      "moveDown": "Move {name} down",
+      "reset": "Default order",
+      "archived": "Archived boards"
+    },
     "title": "Boards",
     "newTeam": "New team",
     "newBoard": "New board",

@@ -1377,6 +1377,15 @@
   "home": {
     "collapseSection": "{section} einklappen",
     "expandSection": "{section} ausklappen",
+    "sections": {
+      "arrange": "Bereiche anordnen",
+      "title": "Bereiche anordnen",
+      "description": "Ziehe die Bereiche oder nutze die Pfeile, um ihre Reihenfolge auf dieser Seite zu ändern. Gilt auf diesem Gerät.",
+      "moveUp": "{name} nach oben",
+      "moveDown": "{name} nach unten",
+      "reset": "Standardreihenfolge",
+      "archived": "Archivierte Boards"
+    },
     "title": "Boards",
     "newTeam": "Neues Team",
     "newBoard": "Neues Board",
