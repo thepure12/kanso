@@ -43,4 +43,20 @@ describe('HomeDigests', () => {
     await vi.waitFor(() => expect(w.text()).not.toContain('Morning'))
     expect(w.text()).toContain('Weekly')
   })
+
+  it('folds the section and remembers it on this device', async () => {
+    localStorage.removeItem('kanban:home-collapsed')
+    home = [{ digest: digest('d2', 'Weekly'), run: null }]
+    clearNuxtData('home-digests')
+    const w = await mountSuspended(HomeDigests)
+    const toggle = w.find('[data-testid="section-toggle"]')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    await toggle.trigger('click')
+    expect(w.text()).not.toContain('Weekly')
+    expect(w.find('[data-testid="section-toggle"]').attributes('aria-expanded')).toBe('false')
+    expect(JSON.parse(localStorage.getItem('kanban:home-collapsed')!)).toEqual(['digests'])
+    await w.find('[data-testid="section-toggle"]').trigger('click')
+    expect(w.text()).toContain('Weekly')
+    expect(localStorage.getItem('kanban:home-collapsed')).toBeNull()
+  })
 })

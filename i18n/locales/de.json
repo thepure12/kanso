@@ -1375,6 +1375,8 @@
     "addImageHint": "Bild einfügen. Du kannst auch eines in den Text einfügen oder hineinziehen."
   },
   "home": {
+    "collapseSection": "{section} einklappen",
+    "expandSection": "{section} ausklappen",
     "title": "Boards",
     "newTeam": "Neues Team",
     "newBoard": "Neues Board",

@@ -1375,6 +1375,8 @@
     "addImageHint": "Insert an image. You can also paste or drop one into the text."
   },
   "home": {
+    "collapseSection": "Collapse {section}",
+    "expandSection": "Expand {section}",
     "title": "Boards",
     "newTeam": "New team",
     "newBoard": "New board",

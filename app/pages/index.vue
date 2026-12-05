@@ -29,6 +29,10 @@ const toggleStar = useBoardStar()
 const toggleViewStar = useViewStar()
 const starredViews = computed(() => views.value.filter(v => v.starred))
 const canCreateIn = (team: TeamSummary) => team.role === 'owner' || team.role === 'editor'
+// Sections fold to their heading (personal, per device).
+const sections = useHomeSections()
+watch(teams, list => sections.prune(list.map(team => team.id)))
+onMounted(() => sections.prune(teams.value.map(team => team.id)))
 
 // New board
 const boardOpen = ref(false)
@@ -267,10 +271,11 @@ async function onLeftTeam() {
 
     <section v-if="starredBoards.length || starredViews.length" data-testid="starred">
       <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+        <HomeSectionToggle :collapsed="sections.isCollapsed('starred')" :label="t('home.starred')" controls="home-starred" @toggle="sections.toggle('starred')" />
         <UIcon name="i-lucide-star" mode="svg" class="size-5 text-warning [&_*]:fill-current" />
         {{ t('home.starred') }}
       </h2>
-      <div class="space-y-4">
+      <div v-if="!sections.isCollapsed('starred')" id="home-starred" class="space-y-4">
         <BoardGrid v-if="starredBoards.length" :boards="starredBoards" @star="toggleStar" />
         <CustomViewGrid v-if="starredViews.length" :views="starredViews" @star="toggleViewStar" />
       </div>
@@ -278,14 +283,16 @@ async function onLeftTeam() {
 
     <section v-if="views.length" data-testid="custom-views">
       <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+        <HomeSectionToggle :collapsed="sections.isCollapsed('views')" :label="t('customViews.title')" controls="home-views" @toggle="sections.toggle('views')" />
         <UIcon name="i-lucide-columns-3" class="size-5 text-muted" />
         {{ t('customViews.title') }}
       </h2>
-      <CustomViewGrid :views="views" @star="toggleViewStar" />
+      <CustomViewGrid v-if="!sections.isCollapsed('views')" id="home-views" :views="views" @star="toggleViewStar" />
     </section>
 
-    <section v-for="team in teams" :key="team.id">
+    <section v-for="team in teams" :key="team.id" :data-team-id="team.id">
       <div class="flex flex-wrap items-center gap-3 mb-4">
+        <HomeSectionToggle :collapsed="sections.isCollapsed(teamSectionKey(team.id))" :label="team.name" :controls="`home-team-${team.id}`" class="-me-2" @toggle="sections.toggle(teamSectionKey(team.id))" />
         <UIcon name="i-lucide-users" class="size-5 text-muted" />
         <h2 class="text-lg font-semibold">
           <ULink :to="`/teams/${team.id}`" class="text-highlighted hover:underline">
@@ -304,18 +311,23 @@ async function onLeftTeam() {
           </UDropdownMenu>
         </div>
       </div>
-      <BoardGrid v-if="teamBoards(team.id).length" :boards="teamBoards(team.id)" @star="toggleStar" />
-      <p v-else class="text-sm text-muted">
-        {{ t('home.noTeamBoards') }}
-      </p>
+      <div v-if="!sections.isCollapsed(teamSectionKey(team.id))" :id="`home-team-${team.id}`">
+        <BoardGrid v-if="teamBoards(team.id).length" :boards="teamBoards(team.id)" @star="toggleStar" />
+        <p v-else class="text-sm text-muted">
+          {{ t('home.noTeamBoards') }}
+        </p>
+      </div>
     </section>
 
-    <section v-if="personalBoards.length || !teams.length">
-      <h2 v-if="teams.length" class="text-lg font-semibold mb-4">
+    <section v-if="personalBoards.length || !teams.length" data-testid="personal">
+      <h2 v-if="teams.length" class="text-lg font-semibold mb-4 flex items-center gap-2">
+        <HomeSectionToggle :collapsed="sections.isCollapsed('personal')" :label="t('home.personal')" controls="home-personal" @toggle="sections.toggle('personal')" />
         {{ t('home.personal') }}
       </h2>
-      <BoardGrid v-if="personalBoards.length" :boards="personalBoards" @star="toggleStar" />
-      <UEmpty v-else icon="i-lucide-kanban" :title="t('home.emptyTitle')" :description="t('home.emptyDescription')" />
+      <div v-if="!teams.length || !sections.isCollapsed('personal')" id="home-personal">
+        <BoardGrid v-if="personalBoards.length" :boards="personalBoards" @star="toggleStar" />
+        <UEmpty v-else icon="i-lucide-kanban" :title="t('home.emptyTitle')" :description="t('home.emptyDescription')" />
+      </div>
     </section>
 
     <section v-if="archivedBoards.length">
