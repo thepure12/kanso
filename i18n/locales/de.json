@@ -2913,6 +2913,11 @@
     "setupTitle": "Füge zuerst deinen API-Schlüssel hinzu",
     "setupHelp": "Der Assistent nutzt dein eigenes Konto bei einem KI-Anbieter. Füge in deinen Kontoeinstellungen einen API-Schlüssel hinzu; die Nutzung wird diesem Konto berechnet.",
     "openSettings": "Einstellungen öffnen",
+    "claudeCode": {
+      "title": "Du hast ein Claude-Pro/Max-Abo?",
+      "help": "Abos lassen sich in diesem Bereich nicht nutzen: Anthropic bietet sie nur seinen eigenen Apps an. Nutze dein Abo stattdessen in Claude Code: Erstelle ein API-Token, setze es in diesen Befehl ein und führe ihn aus. Claude Code arbeitet dann mit deinen Rechten an deinen Boards.",
+      "createToken": "API-Token erstellen"
+    },
     "intro": "Frag nach diesem Board oder lass den Assistenten es ändern. Er sieht und ändert nur, was du darfst; mehrere Änderungen auf einmal warten auf deine Zustimmung.",
     "starters": {
       "card": "Fasse den Verlauf dieser Karte zusammen",
@@ -2955,8 +2960,7 @@
       "removeTitle": "API-Schlüssel entfernen?",
       "removeHelp": "Der Assistent funktioniert für dich erst wieder, wenn du einen Schlüssel hinzufügst.",
       "removed": "API-Schlüssel entfernt",
-      "removeFailed": "API-Schlüssel konnte nicht entfernt werden",
-      "subscriptionNote": "Claude-Pro/Max-Abos lassen sich hier noch nicht nutzen: Anthropic bietet Apps wie dieser nur API-Schlüssel an."
+      "removeFailed": "API-Schlüssel konnte nicht entfernt werden"
     }
   }
 }

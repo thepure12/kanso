@@ -178,6 +178,8 @@ The sparkles button in a board (and in the card dialog) opens an AI chat that wo
 agent would, run in-process as the signed-in person with their session cookie, so routes and RLS decide what it sees
 and changes. Each person brings their own provider credential (only Anthropic API keys so far), set on `/account`
 (tab "AI assistant"); usage is billed to that account. Admins can turn it off for the instance (`/admin`, Sign-up tab).
+Claude Pro/Max subscriptions cannot be used there (Anthropic offers them only to its own apps); the panel and
+the account tab point people with one to Claude Code with this MCP server and a personal API token instead.
 
 These routes are cookie only (not token routes):
 

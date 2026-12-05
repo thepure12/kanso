@@ -31,6 +31,16 @@ describe('AccountAssistant', () => {
     expect((w.find('input[type="password"]').element as HTMLInputElement).value).toBe('')
   })
 
+  it('points subscription users to Claude Code with the MCP command', async () => {
+    const w = await mountSuspended(AccountAssistant)
+    await flushPromises()
+    const hint = w.find('[data-testid="assistant-claude-code"]')
+    expect(hint.text()).toContain('Claude Pro/Max')
+    const command = (hint.find('textarea').element as HTMLTextAreaElement).value
+    expect(command).toMatch(/^claude mcp add --transport http kanso http.*\/api\/mcp --header "Authorization: Bearer <token>"$/)
+    expect(hint.find('a[href="/account?tab=tokens"]').exists()).toBe(true)
+  })
+
   it('says when the instance turned the assistant off', async () => {
     settings = { enabled: false, credentials: [] }
     clearNuxtData()

@@ -2913,6 +2913,11 @@
     "setupTitle": "Add your API key first",
     "setupHelp": "The assistant uses your own AI provider account. Add an API key in your account settings; usage is billed to that account.",
     "openSettings": "Open settings",
+    "claudeCode": {
+      "title": "Have a Claude Pro/Max subscription?",
+      "help": "Subscriptions can't be used in this panel: Anthropic offers them only to its own apps. Use your subscription in Claude Code instead: create an API token, put it into this command and run it. Claude Code then works on your boards with your rights.",
+      "createToken": "Create an API token"
+    },
     "intro": "Ask about this board, or let the assistant change it. It sees and changes only what you may; several changes at once wait for your go-ahead.",
     "starters": {
       "card": "Summarise this card's history",
@@ -2955,8 +2960,7 @@
       "removeTitle": "Remove your API key?",
       "removeHelp": "The assistant stops working for you until you add a key again.",
       "removed": "API key removed",
-      "removeFailed": "Couldn't remove the API key",
-      "subscriptionNote": "Claude Pro/Max subscriptions can't be used here yet: Anthropic only offers API keys to apps like this one."
+      "removeFailed": "Couldn't remove the API key"
     }
   }
 }

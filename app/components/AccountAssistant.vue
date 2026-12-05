@@ -89,8 +89,6 @@ async function remove() {
         <UButton v-if="stored" color="error" variant="outline" :label="t('assistant.settings.remove')" @click="remove" />
       </div>
     </form>
-    <p class="text-sm text-muted">
-      {{ t('assistant.settings.subscriptionNote') }}
-    </p>
+    <AssistantClaudeCodeHint class="max-w-lg" />
   </section>
 </template>

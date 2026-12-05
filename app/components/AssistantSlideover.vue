@@ -117,6 +117,7 @@ watch(() => [messages.value.length, draft.value.length, pending.value.length], (
       <div v-else-if="settings && !ready" class="p-4 space-y-3">
         <UAlert color="info" variant="subtle" icon="i-lucide-key-round" :title="t('assistant.setupTitle')" :description="t('assistant.setupHelp')" />
         <UButton to="/account?tab=assistant" icon="i-lucide-settings" :label="t('assistant.openSettings')" @click="open = false" />
+        <AssistantClaudeCodeHint @navigate="open = false" />
       </div>
       <template v-else-if="ready">
         <div ref="list" class="flex-1 min-h-0 overflow-y-auto p-4 space-y-4" aria-live="polite">
