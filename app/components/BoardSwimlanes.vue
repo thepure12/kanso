@@ -66,8 +66,8 @@ watch([() => props.lists, lanes, () => props.columns], () => {
 }, { deep: true, immediate: true })
 
 /**
- * Cards a cell mounts: all of them, or only the shown ones while drag is off (a filter is on,
- * or the user cannot drag), so filtered-out cards are not mounted at all.
+ * Cards a cell mounts: all of them while the user can drag (filtered-out ones carry
+ * HIDDEN_CLASS so Sortable indexes match the full lists), else only the shown ones.
  */
 function cellCards(laneKey: string, columnId: string) {
   const list = cells.value[laneKey]?.[columnId] ?? []

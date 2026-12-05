@@ -227,7 +227,9 @@ const colourOpen = computed({ get: () => !!colouringColumn.value, set: (v) => { 
 const rulesColumn = ref<Column | null>(null)
 const rulesOpen = computed({ get: () => !!rulesColumn.value, set: (v) => { if (!v) rulesColumn.value = null } })
 
-// Filters. Drag and drop is off while filtering: hidden cards would make the neighbours wrong.
+// Filters. Drag and drop keeps working while filtering: the lists then mount every card and
+// hide the filtered-out ones (HIDDEN_CLASS), so Sortable's indexes and the neighbours sent
+// to the server are those of the full column.
 const filter = ref(emptyFilter())
 // Forget filters on fields that were deleted or can no longer be filtered on.
 watch(fields, (list) => {
@@ -243,15 +245,16 @@ onBeforeUnmount(() => clearInterval(dayTimer))
 const visibleIds = computed(() => new Set(allCards.value.filter(c => matchesFilter(c, filter.value, today.value, assigneeGroups.value)).map(c => c.id)))
 // Limited members drag the cards they may edit (others carry .card-locked, filtered
 // out of dragging) into the columns they may edit (group put).
-const dragDisabled = computed(() => (!canEdit.value && !limited.value) || filtering.value)
+const dragDisabled = computed(() => !canEdit.value && !limited.value)
 /**
- * Cards the board view mounts per column: every card, or only the matching ones while a
- * filter is on (drag is off then, so the rendered list may differ from the bound one).
- * Filtered-out cards are not mounted at all, so a narrow filter on a big board stays cheap.
+ * Cards the board view mounts per column: every card while the user can drag (filtered-out
+ * ones carry HIDDEN_CLASS, see `boardCardClass`), else only the matching ones while a filter
+ * is on (the rendered list may then differ from the bound one), so a narrow filter on a big
+ * board stays cheap for people who cannot drag.
  */
 function columnCards(columnId: string) {
   const list = lists.value[columnId] ?? []
-  return filtering.value ? list.filter(c => visibleIds.value.has(c.id)) : list
+  return filtering.value && dragDisabled.value ? list.filter(c => visibleIds.value.has(c.id)) : list
 }
 /** Shown cards in board order, for the list, calendar and timeline views. */
 const visibleCards = computed(() => columns.value.flatMap(col => (lists.value[col.id] ?? []).filter(c => visibleIds.value.has(c.id))))
