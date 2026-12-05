@@ -4,22 +4,11 @@ import type { HomeDigest } from '#shared/digests'
 // The digests marked "Show on the home page", each with what its latest run
 // held (as on /digests). Nothing is shown when none is marked.
 const { t, locale } = useI18n()
-const showError = useApiError()
 
-const { data, refresh } = await useFetch<HomeDigest[]>('/api/account/digests/home', { key: 'home-digests', default: () => [] })
+const { data } = await useFetch<HomeDigest[]>('/api/account/digests/home', { key: 'home-digests', default: () => [] })
 const digests = computed(() => data.value ?? [])
 const today = ref(isoDate())
 const sections = useHomeSections()
-
-async function hide(id: string) {
-  try {
-    await $fetch(`/api/account/digests/${id}`, { method: 'PATCH', body: { showOnHome: false } })
-    await refresh()
-  }
-  catch (e) {
-    showError(e, t('account.settingFailed'))
-  }
-}
 </script>
 
 <template>
@@ -53,9 +42,6 @@ async function hide(id: string) {
               </template>
             </p>
           </div>
-          <UTooltip :text="t('digests.hideFromHome')">
-            <UButton icon="i-lucide-eye-off" color="neutral" variant="ghost" size="sm" :aria-label="t('digests.hideFromHome')" @click="hide(digest.id)" />
-          </UTooltip>
           <UButton :to="`/digests?digest=${digest.id}`" icon="i-lucide-arrow-right" color="neutral" variant="ghost" size="sm" :aria-label="t('digests.open')" />
         </header>
         <div class="max-h-96 overflow-y-auto p-4">
