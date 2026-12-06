@@ -1,0 +1,1 @@
+ALTER TABLE "boards" ADD COLUMN "assistant_enabled" boolean DEFAULT false NOT NULL;

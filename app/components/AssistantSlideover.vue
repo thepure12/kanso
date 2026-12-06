@@ -11,7 +11,12 @@ const props = defineProps<{
   boardName?: string
   cardId?: string
   cardTitle?: string
+  /** Whether the board has the assistant on (owners turn it on). */
+  boardEnabled?: boolean
+  /** The person may turn it on (owner of an unarchived board). */
+  canEnable?: boolean
 }>()
+const emit = defineEmits<{ enable: [] }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const { t, n } = useI18n()
@@ -26,6 +31,7 @@ watch(settings, (s) => {
   if (!s?.credentials.some(c => c.provider === provider.value)) provider.value = s?.credentials[0]?.provider
 })
 const ready = computed(() => !!settings.value?.enabled && !!settings.value.credentials.length)
+const boardOff = computed(() => !!props.boardId && props.boardEnabled === false)
 
 const context = computed(() => ({ boardId: props.boardId, cardId: props.cardId }))
 const input = ref('')
@@ -113,6 +119,16 @@ watch(() => [messages.value.length, draft.value.length, pending.value.length], (
       </div>
       <div v-else-if="settings && !settings.enabled" class="p-4">
         <UAlert color="neutral" variant="subtle" icon="i-lucide-power-off" :title="t('assistant.disabled')" />
+      </div>
+      <div v-else-if="boardOff" class="p-4 space-y-3" data-testid="assistant-board-off">
+        <UAlert
+          color="neutral"
+          variant="subtle"
+          icon="i-lucide-power-off"
+          :title="t('assistant.boardOff.title')"
+          :description="canEnable ? t('assistant.boardOff.ownerHelp') : t('assistant.boardOff.memberHelp')"
+        />
+        <UButton v-if="canEnable" icon="i-lucide-power" :label="t('assistant.boardOff.turnOn')" @click="emit('enable')" />
       </div>
       <div v-else-if="settings && !ready" class="p-4 space-y-3">
         <UAlert color="info" variant="subtle" icon="i-lucide-key-round" :title="t('assistant.setupTitle')" :description="t('assistant.setupHelp')" />

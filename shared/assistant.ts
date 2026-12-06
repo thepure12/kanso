@@ -117,7 +117,13 @@ export type AssistantEvent =
   | { type: 'done' }
 
 /** Failures the panel explains in its own words. */
-export type AssistantProblem = 'disabled' | 'noCredential' | 'badCredential' | 'rateLimited' | 'refused' | 'provider' | 'tooManySteps'
+export type AssistantProblem = 'disabled' | 'boardDisabled' | 'noCredential' | 'badCredential' | 'rateLimited' | 'refused' | 'provider' | 'tooManySteps'
+
+/**
+ * x-client-id of the assistant's tool calls: such requests reach only boards
+ * whose owners turned the assistant on (app.limit_to_assistant_boards).
+ */
+export const ASSISTANT_CLIENT_ID = 'assistant'
 
 export const ASSISTANT_MESSAGES_MAX = 200
 export const ASSISTANT_TEXT_MAX = 20_000

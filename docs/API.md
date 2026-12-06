@@ -181,6 +181,12 @@ and changes. Each person brings their own provider credential (only Anthropic AP
 Claude Pro/Max subscriptions cannot be used there (Anthropic offers them only to its own apps); the panel and
 the account tab point people with one to Claude Code with this MCP server and a personal API token instead.
 
+The assistant works only on boards whose owners turned it on (board settings → General, or "Turn on for this board"
+in the panel; off for new boards). Its tool calls see and change only those boards, as a token limited to them
+would; a chat started from a board where it is off is refused (403 `boardDisabled`).
+`PUT /api/boards/:id/assistant` `{ enabled }` (owners of unarchived boards) → `{ assistantEnabled }`;
+`GET /api/boards/:id` carries `assistantEnabled`.
+
 These routes are cookie only (not token routes):
 
 - `GET /api/account/assistant` → `{ enabled, credentials: [{ provider, kind, hint, model, updatedAt }] }` (never the key).
@@ -193,7 +199,7 @@ These routes are cookie only (not token routes):
   (`text` deltas, `message` for each finished message to append, `tool` progress, `usage`, `confirm`, `error`, `done`).
   Read calls and a single non-destructive change run at once; several changes in one step, or a destructive one,
   end the reply with `confirm` and run only when the next request carries `confirm: true` (`false` tells the model
-  they were not run). 403 `disabled`, 409 `noCredential`/`badCredential`, 429 past 120 requests an hour.
+  they were not run). 403 `disabled`/`boardDisabled`, 409 `noCredential`/`badCredential`, 429 past 120 requests an hour.
 
 ## Board bots
 

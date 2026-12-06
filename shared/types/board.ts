@@ -643,6 +643,8 @@ export interface BoardDetail {
   columnOutline: ColumnOutline | null
   /** Where card buttons sit in their row; null = left. */
   buttonAlign: ButtonAlign | null
+  /** Whether the built-in AI assistant may work on this board (owners turn it on). */
+  assistantEnabled: boolean
   role: BoardRole
   /** Set while the board is archived: read-only for everyone until an owner unarchives it. */
   archivedAt: string | null

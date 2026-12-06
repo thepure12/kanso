@@ -114,7 +114,11 @@ beforeAll(async () => {
   expect((await admin.req('/api/admin/settings', { method: 'PUT', body: { ...savedSettings, signupMode: 'open' } })).status).toBe(200)
   ;[alice, bob] = await Promise.all([signUp('Alice'), signUp('Bob')])
   boardId = (await alice.req<{ id: string }>('/api/boards', { method: 'POST', body: { name: 'Assistant board', template: 'basic' } })).data.id
-  todo = (await alice.req<BoardDetail>(`/api/boards/${boardId}`)).data.columns[0]!.id
+  const board = (await alice.req<BoardDetail>(`/api/boards/${boardId}`)).data
+  todo = board.columns[0]!.id
+  // Off until an owner turns it on.
+  expect(board.assistantEnabled).toBe(false)
+  expect((await alice.req(`/api/boards/${boardId}/assistant`, { method: 'PUT', body: { enabled: true } })).data).toEqual({ assistantEnabled: true })
 })
 
 afterAll(async () => {
@@ -220,6 +224,40 @@ describe('chatting', () => {
     const res = await chat(bob, [ask('add a card to Alice\'s board')])
     expect(res.data.find(e => e.type === 'tool' && e.status !== 'running')).toMatchObject({ status: 'error' })
     expect(await cardTitles()).not.toContain('Sneaky')
+  })
+
+  it('works only on boards whose owners turned it on', async () => {
+    // Another board of Alice's, assistant off: the chat refuses it as context...
+    const other = (await alice.req<{ id: string }>('/api/boards', { method: 'POST', body: { name: 'Private board', template: 'basic' } })).data.id
+    try {
+      const refused = await chat(alice, [ask('hi')], { context: { boardId: other } })
+      expect(refused.status).toBe(403)
+      expect(refused.data).toMatchObject({ data: { problem: 'boardDisabled' } })
+
+      // ...and its tools neither see nor change it from another board's chat.
+      const otherTodo = (await alice.req<BoardDetail>(`/api/boards/${other}`)).data.columns[0]!.id
+      fake.replies.push([
+        { type: 'tool_use', id: 'o1', name: 'list_boards', input: {} },
+        { type: 'tool_use', id: 'o2', name: 'get_board', input: { boardId: other } },
+        { type: 'tool_use', id: 'o3', name: 'create_card', input: { boardId: other, columnId: otherTodo, title: 'Sneaky' } },
+      ], [{ type: 'text', text: 'Could not' }])
+      const res = await chat(alice, [ask('look at my other board')])
+      const results = messagesOf(res.data).flatMap(m => m.parts).filter(p => p.type === 'tool_result')
+      expect(results.find(p => p.id === 'o1')).not.toHaveProperty('isError')
+      expect(JSON.stringify(results.find(p => p.id === 'o1'))).toContain('Assistant board')
+      expect(JSON.stringify(results.find(p => p.id === 'o1'))).not.toContain('Private board')
+      expect(results.find(p => p.id === 'o2')).toMatchObject({ isError: true })
+      expect(results.find(p => p.id === 'o3')).toMatchObject({ isError: true })
+      expect((await alice.req<BoardDetail>(`/api/boards/${other}`)).data.cards).toEqual([])
+
+      // Only owners switch it: Bob, made an editor, cannot.
+      expect((await alice.req(`/api/boards/${other}/members`, { method: 'POST', body: { email: bob.email, role: 'editor' } })).status).toBe(200)
+      expect((await bob.req(`/api/boards/${other}/assistant`, { method: 'PUT', body: { enabled: true } })).status).toBe(404)
+      expect((await alice.req<BoardDetail>(`/api/boards/${other}`)).data.assistantEnabled).toBe(false)
+    }
+    finally {
+      await alice.req(`/api/boards/${other}`, { method: 'DELETE' })
+    }
   })
 
   it('stops when the instance turns it off; removing the key works', async () => {

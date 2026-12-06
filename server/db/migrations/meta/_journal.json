@@ -1338,6 +1338,20 @@
       "when": 1796442380992,
       "tag": "0190_assistant_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1796526892547,
+      "tag": "0191_board_assistant",
+      "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1796526896025,
+      "tag": "0192_board_assistant_rls",
+      "breakpoints": true
     }
   ]
 }

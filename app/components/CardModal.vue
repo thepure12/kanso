@@ -39,6 +39,8 @@ const props = withDefaults(defineProps<{
   recurrence?: CardRecurrence | null
   /** Direct link to the card, offered by "Copy link". */
   link?: string
+  /** The board has the AI assistant on: offers "Ask the AI assistant". */
+  assistantEnabled?: boolean
   /** The board's Matrix room; adds the Matrix tab (not for templates). */
   matrix?: BoardMatrixRoom | null
   /** Own automations and scheduled actions of the card; set (also 0) shows the Automations button. */
@@ -513,7 +515,7 @@ const tabs = computed(() => [
                 @click="copyLink"
               />
             </UTooltip>
-            <UTooltip v-if="props.link" :text="t('assistant.askAboutCard')">
+            <UTooltip v-if="props.link && props.assistantEnabled" :text="t('assistant.askAboutCard')">
               <UButton
                 icon="i-lucide-sparkles"
                 :aria-label="t('assistant.askAboutCard')"

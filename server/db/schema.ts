@@ -220,6 +220,9 @@ export const boards = pgTable('boards', {
   // Where card buttons sit in their row on cards: left, center or right; null = left.
   // Owners change it (column grant); see shared/buttons.ts.
   buttonAlign: text('button_align').$type<ButtonAlign>(),
+  // Whether the built-in AI assistant may work on this board; off until an
+  // owner turns it on (column grant). See 0192_board_assistant_rls.sql.
+  assistantEnabled: boolean('assistant_enabled').notNull().default(false),
   createdAt: createdAt(),
 }, t => [
   check('boards_background_shape', backgroundShape(t.background)),

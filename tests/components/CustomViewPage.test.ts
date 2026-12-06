@@ -21,7 +21,7 @@ const card = (id: string, columnId: string, title: string) => ({
 
 const board = (id: string, name: string, columns: [string, string][], cards: Card[]) => ({
   id, name, role: 'editor', columns: columns.map(([cid, title], i) => ({ id: cid, title, position: i, color: null, wipLimit: null, outline: null, rules: [] })),
-  cards, tags: [], fields: [], members: [], buttons: [], buttonAlign: null, columnGroups: [], myAccess: null, archivedAt: null,
+  cards, tags: [], fields: [], members: [], buttons: [], buttonAlign: null, assistantEnabled: false, columnGroups: [], myAccess: null, archivedAt: null,
   templates: [], recurrences: [], automations: [], rules: [], agentRules: [], scheduledActions: [], savedViews: [], assigneeGroups: [],
 }) as unknown as BoardDetail
 

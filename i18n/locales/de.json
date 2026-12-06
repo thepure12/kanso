@@ -907,7 +907,8 @@
       "updateAgentRule": "Agentenregel konnte nicht geändert werden",
       "deleteAgentRule": "Agentenregel konnte nicht gelöscht werden",
       "buttonAlign": "Position der Buttons konnte nicht geändert werden",
-      "editColumn": "Spalte konnte nicht gespeichert werden"
+      "editColumn": "Spalte konnte nicht gespeichert werden",
+      "assistant": "Die Einstellung des KI-Assistenten konnte nicht geändert werden"
     },
     "bulk": {
       "toolbar": "Sammelaktionen",
@@ -2773,7 +2774,8 @@
       "delete": "Löscht das Board mit allen Karten. Das lässt sich nicht rückgängig machen.",
       "gitIssues": "Neue Issues aus GitHub-Repositories in eine Spalte holen.",
       "accessGroups": "Benannte Zugriffsbeschränkungen für mehrere Mitglieder auf einmal."
-    }
+    },
+    "assistantDescription": "Erlaube den eingebauten KI-Assistenten auf diesem Board. Solange er ausgeschaltet ist, kann der Assistent das Board weder lesen noch ändern."
   },
   "columnEdit": {
     "title": "Spalte bearbeiten",
@@ -2910,6 +2912,12 @@
     "aboutCard": "Zur Karte {title}",
     "askAboutCard": "Den KI-Assistenten zu dieser Karte fragen",
     "disabled": "Der KI-Assistent ist auf dieser Instanz ausgeschaltet.",
+    "boardOff": {
+      "title": "Der KI-Assistent ist auf diesem Board ausgeschaltet",
+      "ownerHelp": "Schalte ihn ein, damit die Leute auf diesem Board den Assistenten hier nutzen können. Er liest und ändert nur Boards, auf denen er eingeschaltet ist; jede Person nutzt weiter ihren eigenen API-Schlüssel.",
+      "memberHelp": "Nur Board-Besitzer können ihn einschalten.",
+      "turnOn": "Für dieses Board einschalten"
+    },
     "setupTitle": "Füge zuerst deinen API-Schlüssel hinzu",
     "setupHelp": "Der Assistent nutzt dein eigenes Konto bei einem KI-Anbieter. Füge in deinen Kontoeinstellungen einen API-Schlüssel hinzu; die Nutzung wird diesem Konto berechnet.",
     "openSettings": "Einstellungen öffnen",
@@ -2941,7 +2949,8 @@
       "rateLimited": "Gerade zu viele Anfragen. Versuch es gleich noch einmal.",
       "refused": "Das Modell hat diese Anfrage abgelehnt.",
       "provider": "Der KI-Anbieter hat einen Fehler gemeldet. Versuch es noch einmal.",
-      "tooManySteps": "Der Assistent hat zu viele Schritte gebraucht. Bitte ihn weiterzumachen."
+      "tooManySteps": "Der Assistent hat zu viele Schritte gebraucht. Bitte ihn weiterzumachen.",
+      "boardDisabled": "Der KI-Assistent ist auf diesem Board ausgeschaltet."
     },
     "settings": {
       "tab": "KI-Assistent",

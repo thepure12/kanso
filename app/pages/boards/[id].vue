@@ -17,7 +17,7 @@ const id = route.params.id as string
 const boardTabs = useBoardTabs()
 const {
   board, error, refresh, columns, columnGroups, assigneeGroups, savedViews, buttons, lists, tags, fields, templates, recurrences, automations, rules, agentRules, scheduledActions, archived, offline, canEdit, isOwner, limited, canEditCard, canCommentOn, canAddToColumn, dragging, remoteVersion,
-  renameBoard, setArchived, setBackground, setAccent, setButtonAlign, setColumnOutline, uploadBackground, deleteBoard, addColumn, renameColumn, editColumn, setColumnAppearance, sortColumnByPriority, deleteColumn, columnMoved,
+  renameBoard, setArchived, setBackground, setAccent, setButtonAlign, setAssistantEnabled, setColumnOutline, uploadBackground, deleteBoard, addColumn, renameColumn, editColumn, setColumnAppearance, sortColumnByPriority, deleteColumn, columnMoved,
   addColumnRule, deleteColumnRule, addAutomation, updateAutomation, deleteAutomation, addRule, updateRule, deleteRule, addAgentRule, importAgentRules, updateAgentRule, deleteAgentRule, addScheduledAction, deleteScheduledAction, addCard, updateCard, setCardCounts, cardLinkChanged, archiveCard, setCardCompleted, snoozeCard, wakeCard, restoreCard, deleteCard, restoreTrashedCard,
   deleteArchivedCard, cardMoved, cardsMoved, moveCard, addTag, updateTag, deleteTag,
   addField, updateField, fieldMoved, deleteField, setFieldValue,
@@ -1010,7 +1010,7 @@ const settingsOpen = computed({
           </UButton>
         </UTooltip>
         <BoardNotificationMenu :board="board" class="-ms-2" />
-        <UTooltip :text="t('assistant.title')">
+        <UTooltip v-if="board.assistantEnabled || isOwner" :text="t('assistant.title')">
           <UButton
             icon="i-lucide-sparkles"
             color="neutral"
@@ -1130,6 +1130,8 @@ const settingsOpen = computed({
       :sections="shownSettings"
       :can-rename="isOwner && !archived"
       :rename="renameBoard"
+      :can-set-assistant="isOwner && !archived && !offline"
+      :set-assistant="setAssistantEnabled"
       @close="settingsOpen = false"
     />
     <div v-else-if="view === 'list'" class="flex-1 min-h-0 overflow-auto p-4 sm:p-6">
@@ -1545,6 +1547,7 @@ const settingsOpen = computed({
       @set-recurrence="input => setRecurrence(editingCard!, input)"
       @delete-recurrence="deleteRecurrence(editingCard!)"
       @open-card="openLinkedCard"
+      :assistant-enabled="board.assistantEnabled"
       @assistant="openAssistant(editingCard!.id)"
       @link="(link, added) => cardLinkChanged(editingCard!, link, added)"
       @set-field="(field, value) => setFieldValue(editingCard!, field, value)"
@@ -1724,6 +1727,9 @@ const settingsOpen = computed({
       :board-name="board.name"
       :card-id="assistantCard?.id"
       :card-title="assistantCard?.title"
+      :board-enabled="board.assistantEnabled"
+      :can-enable="isOwner && !archived && !offline"
+      @enable="setAssistantEnabled(true)"
     />
     <LazyBoardActivitySlideover v-if="opened.activity" v-model:open="activityOpen" :board-id="board.id" :version="remoteVersion" />
     <LazyBoardBackgroundModal

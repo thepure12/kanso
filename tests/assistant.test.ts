@@ -90,3 +90,31 @@ describe('assistant credentials', () => {
     await owner_`update instance_settings set assistant_enabled = true`
   })
 })
+
+describe('assistant per board (0192_board_assistant_rls.sql)', () => {
+  const visibleBoards = (userId: string) => as(userId, async (sql) => {
+    await sql`select app.limit_to_assistant_boards()`
+    return (await sql`select id from boards where id = ${boardId}`).map(r => r.id)
+  })
+
+  it('is off by default; only owners turn it on', async () => {
+    const [b] = await as(ada, sql => sql`select assistant_enabled from boards where id = ${boardId}`)
+    expect(b!.assistant_enabled).toBe(false)
+    const [{ email }] = await owner_`select email from users where id = ${bob}` as any
+    await as(ada, sql => sql`select app.add_board_member(${boardId}, ${email}, 'editor')`)
+    expect(await as(bob, sql => sql`update boards set assistant_enabled = true where id = ${boardId} returning 1`)).toHaveLength(0)
+  })
+
+  it('limits a transaction to the boards with the assistant on', async () => {
+    expect(await as(ada, sql => sql`select id from boards where id = ${boardId}`)).toHaveLength(1)
+    expect(await visibleBoards(ada)).toEqual([])
+    await expect(as(ada, async (sql) => {
+      await sql`select app.limit_to_assistant_boards()`
+      await sql`insert into columns (board_id, title, position) values (${boardId}, 'Nope', 99)`
+    })).rejects.toMatchObject({ code: '42501' })
+
+    expect(await as(ada, sql => sql`update boards set assistant_enabled = true where id = ${boardId} returning 1`)).toHaveLength(1)
+    expect(await visibleBoards(ada)).toEqual([boardId])
+    expect(await visibleBoards(bob)).toEqual([boardId])
+  })
+})

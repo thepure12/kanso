@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import { assistantRequestSchema, type AssistantEvent } from '#shared/assistant'
+import { ASSISTANT_CLIENT_ID, assistantRequestSchema, type AssistantEvent } from '#shared/assistant'
 import { todayIn } from '#shared/digests'
 
 /** Requests per person and hour (each may take several model steps). */
@@ -10,7 +10,9 @@ const RATE_LIMIT = 120
  * The browser sends the whole conversation; the reply streams back as
  * newline-delimited JSON (AssistantEvent). The model's tool calls are the MCP
  * tools run as the signed-in person with their session cookie, so routes and
- * RLS decide what it sees and changes. The person's own credential pays for it.
+ * RLS decide what it sees and changes, limited to the boards whose owners
+ * turned the assistant on (withUser, ASSISTANT_CLIENT_ID). The person's own
+ * credential pays for it.
  */
 export default defineEventHandler(async (event) => {
   const { userId, session } = await requireSessionUser(event)
@@ -26,16 +28,19 @@ export default defineEventHandler(async (event) => {
     const boardId = body.context?.boardId
     const cardId = body.context?.cardId
     const [board] = boardId
-      ? await tx.select({ name: schema.boards.name }).from(schema.boards).where(eq(schema.boards.id, boardId))
+      ? await tx.select({ name: schema.boards.name, assistantEnabled: schema.boards.assistantEnabled }).from(schema.boards).where(eq(schema.boards.id, boardId))
       : []
     const [card] = cardId
       ? await tx.select({ title: schema.cards.title }).from(schema.cards).where(eq(schema.cards.id, cardId))
       : []
-    return { enabled: settings.enabled, credential, secret, name: me?.name ?? '', boardName: board?.name, cardTitle: card?.title }
+    return { enabled: settings.enabled, credential, secret, name: me?.name ?? '', boardName: board?.name, boardDisabled: board ? !board.assistantEnabled : false, cardTitle: card?.title }
   }, clientIdOf(event), session)
 
   if (!setup.enabled) {
     throw createError({ statusCode: 403, statusMessage: 'The assistant is turned off on this instance', data: { problem: 'disabled' } })
+  }
+  if (setup.boardDisabled) {
+    throw createError({ statusCode: 403, statusMessage: 'The assistant is turned off on this board', data: { problem: 'boardDisabled' } })
   }
   if (!setup.credential) {
     throw createError({ statusCode: 409, statusMessage: 'Add your API key in your account settings first', data: { problem: 'noCredential' } })
@@ -49,7 +54,7 @@ export default defineEventHandler(async (event) => {
     cookie: getHeader(event, 'cookie') ?? '',
     ip: getRequestIP(event, { xForwardedFor: true }) ?? '',
     // Not the tab's id: its board view should reload after the assistant's changes.
-    clientId: 'assistant',
+    clientId: ASSISTANT_CLIENT_ID,
     canWrite: true,
   })
   let timeZone = body.timeZone

@@ -578,6 +578,12 @@ export async function useBoard(id: string, opts: UseBoardOptions = {}) {
       if (before !== accent) record(t('board.undo.changedAccent'), () => putAccent(before), () => putAccent(accent))
     }, t('board.errors.accent')),
 
+    /** Turns the built-in AI assistant on or off for this board (owners). */
+    setAssistantEnabled: (enabled: boolean) => run(async () => {
+      board.value!.assistantEnabled = enabled
+      await api(`/api/boards/${id}/assistant`, { method: 'PUT', body: { enabled } })
+    }, t('board.errors.assistant')),
+
     /** Sets where card buttons sit in their row, or null for the default (left) (owners). */
     setButtonAlign: (align: ButtonAlign | null) => run(async () => {
       const before = board.value!.buttonAlign

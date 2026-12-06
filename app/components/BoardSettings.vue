@@ -7,11 +7,14 @@ import type { BoardSettingsSection } from '~/utils/boardSettings'
 // same items. General (name, notifications) is edited here; the other items open the
 // dialogs the board page already has, so both ways share one code path.
 const props = defineProps<{
-  board: { id: string, name: string, notificationLevel: BoardNotificationLevel, notificationPrefs: NotificationPrefs, notifyWatching: boolean | null, team: { id: string, name: string } | null }
+  board: { id: string, name: string, assistantEnabled: boolean, notificationLevel: BoardNotificationLevel, notificationPrefs: NotificationPrefs, notifyWatching: boolean | null, team: { id: string, name: string } | null }
   sections: BoardSettingsSection[]
   /** Owners of an unarchived board rename it here. */
   canRename: boolean
   rename: (name: string) => Promise<unknown> | unknown
+  /** Owners of an unarchived board turn the AI assistant on or off here. */
+  canSetAssistant: boolean
+  setAssistant: (enabled: boolean) => Promise<unknown> | unknown
 }>()
 const emit = defineEmits<{ close: [] }>()
 
@@ -111,6 +114,24 @@ function jump(key: string) {
                 {{ t('board.notifySettings.customize') }}
               </UButton>
               <LazyBoardNotificationSettingsModal v-if="notifySettingsOpen" v-model:open="notifySettingsOpen" :board="board" />
+            </div>
+            <div class="px-4 py-3 flex items-center gap-3">
+              <UIcon name="i-lucide-sparkles" class="size-5 text-muted shrink-0" />
+              <div class="flex-1 min-w-0">
+                <div class="font-medium">
+                  {{ t('assistant.title') }}
+                </div>
+                <div class="text-sm text-muted">
+                  {{ t('boardSettings.assistantDescription') }}
+                </div>
+              </div>
+              <USwitch
+                :model-value="board.assistantEnabled"
+                :disabled="!canSetAssistant"
+                :aria-label="t('assistant.title')"
+                data-testid="board-settings-assistant"
+                @update:model-value="v => setAssistant(v)"
+              />
             </div>
           </div>
         </section>

@@ -907,7 +907,8 @@
       "updateAgentRule": "Could not change agent rule",
       "deleteAgentRule": "Could not delete agent rule",
       "buttonAlign": "Could not change button position",
-      "editColumn": "Could not save the column"
+      "editColumn": "Could not save the column",
+      "assistant": "Could not change the AI assistant setting"
     },
     "bulk": {
       "toolbar": "Bulk actions",
@@ -2773,7 +2774,8 @@
       "delete": "Deletes the board with all its cards. This cannot be undone.",
       "gitIssues": "Bring new issues of GitHub repositories into a column.",
       "accessGroups": "Named access limits for several members at once."
-    }
+    },
+    "assistantDescription": "Let people use the built-in AI assistant on this board. While it is off, the assistant can neither read nor change the board."
   },
   "columnEdit": {
     "title": "Edit column",
@@ -2910,6 +2912,12 @@
     "aboutCard": "About the card {title}",
     "askAboutCard": "Ask the AI assistant about this card",
     "disabled": "The AI assistant is turned off on this instance.",
+    "boardOff": {
+      "title": "The AI assistant is off on this board",
+      "ownerHelp": "Turn it on to let people on this board use the assistant here. It only reads and changes boards where it is on; each person still uses their own API key.",
+      "memberHelp": "Only a board owner can turn it on.",
+      "turnOn": "Turn on for this board"
+    },
     "setupTitle": "Add your API key first",
     "setupHelp": "The assistant uses your own AI provider account. Add an API key in your account settings; usage is billed to that account.",
     "openSettings": "Open settings",
@@ -2941,7 +2949,8 @@
       "rateLimited": "Too many requests right now. Try again in a moment.",
       "refused": "The model declined this request.",
       "provider": "The AI provider reported an error. Try again.",
-      "tooManySteps": "The assistant took too many steps. Ask it to continue."
+      "tooManySteps": "The assistant took too many steps. Ask it to continue.",
+      "boardDisabled": "The AI assistant is turned off on this board."
     },
     "settings": {
       "tab": "AI assistant",

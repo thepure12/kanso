@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
+import { ASSISTANT_CLIENT_ID } from '#shared/assistant'
 import * as schema from '../db/schema'
 
 export { schema }
@@ -35,7 +36,9 @@ export type RequestAuth = SessionRef | { tokenId: string, boardIds: string[] | n
  * (a password or email change signs out older sessions) and the session row
  * is not revoked. API token requests skip that check (the token was checked
  * when it was resolved) and set app.token_boards / app.token_team, which
- * app.board_role reads to keep a limited token to its boards.
+ * app.board_role reads to keep a limited token to its boards. Requests of the
+ * built-in assistant's tools (client id ASSISTANT_CLIENT_ID) are limited the
+ * same way to the boards whose owners turned the assistant on.
  */
 export function withUser<T>(userId: string, fn: (tx: Tx) => Promise<T>, clientId: string, auth: RequestAuth): Promise<T> {
   appDb ??= connect(useRuntimeConfig().databaseUrl)
@@ -46,6 +49,8 @@ export function withUser<T>(userId: string, fn: (tx: Tx) => Promise<T>, clientId
       if (auth.boardIds) await tx.execute(sql`select set_config('app.token_boards', ${`{${auth.boardIds.join(',')}}`}, true)`)
       if (auth.teamId) await tx.execute(sql`select set_config('app.token_team', ${auth.teamId}, true)`)
     }
+    // The built-in assistant's tool calls reach only boards with the assistant on.
+    if (clientId === ASSISTANT_CLIENT_ID) await tx.execute(sql`select app.limit_to_assistant_boards()`)
     return fn(tx)
   })
 }
