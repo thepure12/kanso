@@ -24,6 +24,16 @@ export default defineNuxtConfig({
   },
   css: ['~/assets/css/main.css'],
   devtools: { enabled: true },
+  // No server sourcemaps in builds: Nitro chains a map through every bundled module,
+  // which roughly doubled the build's peak memory and got it OOM-killed on a 3 GB host.
+  // Dev keeps them (Nuxt turns them on there regardless).
+  sourcemap: { server: false, client: false },
+  icon: {
+    // The server bundles whole icon collections; simple-icons is 4.6 MB for the three
+    // sign-in logos, so those go into the client bundle instead and only lucide stays.
+    serverBundle: { collections: ['lucide'] },
+    clientBundle: { icons: ['simple-icons:discord', 'simple-icons:github', 'simple-icons:google'] },
+  },
   // Service worker scripts: always revalidate, so neither the browser's HTTP cache
   // (it may serve importScripts from it) nor a proxy keeps an old copy. Matched
   // below the base path.

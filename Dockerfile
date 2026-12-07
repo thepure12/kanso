@@ -17,9 +17,11 @@ COPY . .
 # Sub-path deployments (https://host/kanso/): --build-arg NUXT_APP_BASE_URL=/kanso/
 ARG NUXT_APP_BASE_URL=/
 ENV NUXT_APP_BASE_URL=$NUXT_APP_BASE_URL
-# Bundling the Nitro server needs more than Node's default heap (~1.7 GB on 64-bit),
-# else "JavaScript heap out of memory". MB; lower it on small hosts (--build-arg BUILD_HEAP_MB=3072).
-ARG BUILD_HEAP_MB=4096
+# Node heap for the build, MB. 1024 runs out ("JavaScript heap out of memory"), 1536 is
+# enough; peak memory of the whole build follows this limit (about heap + 0.9 GB: 2048
+# peaked at 2.9 GB, 4096 at 3.8 GB), so a higher value only gets the build OOM-killed on
+# small hosts. Raise it (--build-arg BUILD_HEAP_MB=3072) only after a heap-out-of-memory error.
+ARG BUILD_HEAP_MB=2048
 RUN pnpm install --frozen-lockfile --offline \
  && NODE_OPTIONS="--max-old-space-size=$BUILD_HEAP_MB" pnpm build
 
