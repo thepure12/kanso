@@ -32,6 +32,16 @@ describe('HomeDigests', () => {
     expect(w.find('[data-digest-id="d1"] button[aria-label="Hide from the home page"]').exists()).toBe(false)
   })
 
+  it('keeps each panel within the page width on phones', async () => {
+    home = [{ digest: digest('d2', 'Weekly'), run: null }]
+    clearNuxtData('home-digests')
+    const w = await mountSuspended(HomeDigests)
+    // Grid items default to min-width: auto, so a long truncated line would widen the panel past the screen.
+    expect(w.find('[data-digest-id="d2"]').classes()).toContain('min-w-0')
+    // The "as of · next update" line wraps on small screens instead of being cut off.
+    expect(w.find('[data-digest-id="d2"] [data-digest-when]').classes()).not.toContain('truncate')
+  })
+
   it('folds the section and remembers it on this device', async () => {
     localStorage.removeItem('kanban:home-collapsed')
     home = [{ digest: digest('d2', 'Weekly'), run: null }]

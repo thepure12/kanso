@@ -3,6 +3,9 @@ import type { HomeDigest } from '#shared/digests'
 
 // The digests marked "Show on the home page", each with what its latest run
 // held (as on /digests). Nothing is shown when none is marked.
+// Each panel is a grid item with min-w-0: grid items default to min-width
+// auto, so the longest truncated (no-wrap) line of a run would widen the panel
+// past a phone's screen instead of being cut off.
 const { t, locale } = useI18n()
 
 const { data } = await useFetch<HomeDigest[]>('/api/account/digests/home', { key: 'home-digests', default: () => [] })
@@ -21,13 +24,13 @@ const sections = useHomeSections()
       </ULink>
     </h2>
     <div v-if="!sections.isCollapsed('digests')" id="home-digests" class="grid gap-4" :class="digests.length > 1 ? 'lg:grid-cols-2' : ''">
-      <article v-for="{ digest, run } in digests" :key="digest.id" class="rounded-lg border border-default bg-default" :data-digest-id="digest.id">
+      <article v-for="{ digest, run } in digests" :key="digest.id" class="min-w-0 rounded-lg border border-default bg-default" :data-digest-id="digest.id">
         <header class="flex items-center gap-2 border-b border-default px-4 py-2">
           <div class="min-w-0 flex-1">
             <ULink :to="`/digests?digest=${digest.id}`" class="block truncate font-medium text-highlighted hover:underline">
               {{ digest.name }}
             </ULink>
-            <p class="text-xs text-muted truncate">
+            <p class="text-xs text-muted sm:truncate" data-digest-when>
               <template v-if="run">
                 {{ t('digests.asOf', { when: formatDateTime(run.createdAt, locale) }) }}
               </template>
