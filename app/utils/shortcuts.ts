@@ -44,6 +44,13 @@ export const shortcutGroups: { label: string, items: ShortcutHelp[] }[] = [
     ],
   },
   {
+    label: 'shortcuts.onHome',
+    items: [
+      { kbds: ['alt', 'shift', 'arrowleft'], description: 'shortcuts.moveTileEarlier' },
+      { kbds: ['alt', 'shift', 'arrowright'], description: 'shortcuts.moveTileLater' },
+    ],
+  },
+  {
     label: 'shortcuts.onCard',
     items: [
       { kbds: ['arrowleft', 'arrowdown', 'arrowup', 'arrowright'], description: 'shortcuts.moveFocus' },

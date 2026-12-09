@@ -151,6 +151,9 @@
     "inbox": "Zum Posteingang",
     "onMyWork": "Auf Meine Arbeit",
     "searchMyWork": "Deine Karten durchsuchen",
+    "onHome": "Auf der Startseite",
+    "moveTileEarlier": "Fokussierte Board- oder Ansichtskachel nach vorn verschieben",
+    "moveTileLater": "Fokussierte Board- oder Ansichtskachel nach hinten verschieben",
     "digests": "Zu den Zusammenfassungen"
   },
   "mail": {
@@ -1461,6 +1464,9 @@
         "links": "{count} Kartenverknüpfung übersprungen | {count} Kartenverknüpfungen übersprungen",
         "fieldValues": "{count} Feldwert übersprungen | {count} Feldwerte übersprungen"
       }
+    },
+    "tiles": {
+      "reset": "Reihenfolge zurücksetzen"
     }
   },
   "boardTemplates": {

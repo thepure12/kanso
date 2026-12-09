@@ -151,6 +151,9 @@
     "inbox": "Go to inbox",
     "onMyWork": "On My work",
     "searchMyWork": "Search your cards",
+    "onHome": "On the home page",
+    "moveTileEarlier": "Move the focused board or view tile earlier",
+    "moveTileLater": "Move the focused board or view tile later",
     "digests": "Go to digests"
   },
   "mail": {
@@ -1461,6 +1464,9 @@
         "links": "{count} card link skipped | {count} card links skipped",
         "fieldValues": "{count} field value skipped | {count} field values skipped"
       }
+    },
+    "tiles": {
+      "reset": "Reset order"
     }
   },
   "boardTemplates": {

@@ -20,3 +20,22 @@ describe('BoardGrid', () => {
     expect(w.text()).toContain('Archived')
   })
 })
+
+describe('BoardGrid ordering', () => {
+  const boards = [board(), board({ id: 'b2', name: 'Ops' }), board({ id: 'b3', name: 'Zoo' })]
+
+  it('moves a focused tile with Alt+Shift+arrows when sortable', async () => {
+    const w = await mountSuspended(BoardGrid, { props: { boards, sortable: true } })
+    await w.find('[data-tile-id="b2"]').trigger('keydown', { key: 'ArrowRight', altKey: true, shiftKey: true })
+    await w.find('[data-tile-id="b2"]').trigger('keydown', { key: 'ArrowUp', altKey: true, shiftKey: true })
+    await w.find('[data-tile-id="b1"]').trigger('keydown', { key: 'ArrowLeft', altKey: true, shiftKey: true })
+    expect(w.emitted('reorder')).toEqual([[['b1', 'b3', 'b2']], [['b2', 'b1', 'b3']]])
+  })
+
+  it('ignores the keys when not sortable', async () => {
+    const w = await mountSuspended(BoardGrid, { props: { boards } })
+    await w.find('[data-tile-id="b2"]').trigger('keydown', { key: 'ArrowRight', altKey: true, shiftKey: true })
+    expect(w.emitted('reorder')).toBeUndefined()
+    expect(w.find('[data-tile-id="b2"]').attributes('aria-keyshortcuts')).toBeUndefined()
+  })
+})

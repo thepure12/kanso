@@ -67,6 +67,14 @@ const sectionItems = computed<HomeSectionItem[]>(() => shownSections.value.map((
     default: return { key, label: teamById.value.get(key.slice(5))?.name ?? '', icon: 'i-lucide-users' }
   }
 }))
+// Tile order inside each section: personal, per device (`useHomeTileOrder`).
+const tiles = useHomeTileOrder()
+watch(teams, list => tiles.prune(list.map(team => team.id)))
+onMounted(() => tiles.prune(teams.value.map(team => team.id)))
+
+// "Reset order" next to a section heading once its tiles have their own order.
+const resetTiles = computed(() => ({ size: 'xs' as const, color: 'neutral' as const, variant: 'ghost' as const, icon: 'i-lucide-rotate-ccw', label: t('home.tiles.reset'), class: 'ms-auto font-normal', 'data-testid': 'reset-tiles' }))
+
 const reorderSections = (shown: string[]) => saveSections(applyShownOrder(sectionOrder.value, shown))
 const moveSection = (key: string, delta: number) => saveSections(moveHomeSection(sectionOrder.value, shownSections.value, key, delta))
 
@@ -314,10 +322,11 @@ async function onLeftTeam() {
           <HomeSectionToggle :collapsed="sections.isCollapsed('starred')" :label="t('home.starred')" controls="home-starred" @toggle="sections.toggle('starred')" />
           <UIcon name="i-lucide-star" mode="svg" class="size-5 text-warning [&_*]:fill-current" />
           {{ t('home.starred') }}
+          <UButton v-if="tiles.customized('starred', 'starred-views')" v-bind="resetTiles" @click="tiles.reset('starred', 'starred-views')" />
         </h2>
         <div v-if="!sections.isCollapsed('starred')" id="home-starred" class="space-y-4">
-          <BoardGrid v-if="starredBoards.length" :boards="starredBoards" @star="toggleStar" />
-          <CustomViewGrid v-if="starredViews.length" :views="starredViews" @star="toggleViewStar" />
+          <BoardGrid v-if="starredBoards.length" :boards="tiles.ordered('starred', starredBoards)" sortable @star="toggleStar" @reorder="ids => tiles.save('starred', ids)" />
+          <CustomViewGrid v-if="starredViews.length" :views="tiles.ordered('starred-views', starredViews)" sortable @star="toggleViewStar" @reorder="ids => tiles.save('starred-views', ids)" />
         </div>
       </section>
 
@@ -326,17 +335,29 @@ async function onLeftTeam() {
           <HomeSectionToggle :collapsed="sections.isCollapsed('views')" :label="t('customViews.title')" controls="home-views" @toggle="sections.toggle('views')" />
           <UIcon name="i-lucide-columns-3" class="size-5 text-muted" />
           {{ t('customViews.title') }}
+          <UButton v-if="tiles.customized('views')" v-bind="resetTiles" @click="tiles.reset('views')" />
         </h2>
-        <CustomViewGrid v-if="!sections.isCollapsed('views')" id="home-views" :views="views" @star="toggleViewStar" />
+        <CustomViewGrid
+          v-if="!sections.isCollapsed('views')"
+          id="home-views"
+          :views="tiles.ordered('views', views)"
+          sortable
+          @star="toggleViewStar"
+          @reorder="ids => tiles.save('views', ids)"
+        />
       </section>
 
       <section v-else-if="key === 'personal'" data-testid="personal">
         <h2 v-if="teams.length" class="text-lg font-semibold mb-4 flex items-center gap-2">
           <HomeSectionToggle :collapsed="sections.isCollapsed('personal')" :label="t('home.personal')" controls="home-personal" @toggle="sections.toggle('personal')" />
           {{ t('home.personal') }}
+          <UButton v-if="tiles.customized('personal')" v-bind="resetTiles" @click="tiles.reset('personal')" />
         </h2>
+        <div v-else-if="tiles.customized('personal')" class="mb-4 flex justify-end">
+          <UButton v-bind="resetTiles" @click="tiles.reset('personal')" />
+        </div>
         <div v-if="!teams.length || !sections.isCollapsed('personal')" id="home-personal">
-          <BoardGrid v-if="personalBoards.length" :boards="personalBoards" @star="toggleStar" />
+          <BoardGrid v-if="personalBoards.length" :boards="tiles.ordered('personal', personalBoards)" sortable @star="toggleStar" @reorder="ids => tiles.save('personal', ids)" />
           <UEmpty v-else icon="i-lucide-kanban" :title="t('home.emptyTitle')" :description="t('home.emptyDescription')" />
         </div>
       </section>
@@ -364,6 +385,7 @@ async function onLeftTeam() {
           </h2>
           <UBadge :color="roleColor[team.role]" variant="subtle" :label="t(`members.roles.${team.role}`)" />
           <div class="ms-auto flex items-center gap-2">
+            <UButton v-if="tiles.customized(teamSectionKey(team.id))" v-bind="resetTiles" @click="tiles.reset(teamSectionKey(team.id))" />
             <UAvatarGroup :max="5" size="xs">
               <UAvatar v-for="m in team.members" :key="m.userId" :src="m.avatarUrl ?? undefined" :alt="m.name" />
             </UAvatarGroup>
@@ -375,7 +397,13 @@ async function onLeftTeam() {
           </div>
         </div>
         <div v-if="!sections.isCollapsed(teamSectionKey(team.id))" :id="`home-team-${team.id}`">
-          <BoardGrid v-if="teamBoards(team.id).length" :boards="teamBoards(team.id)" @star="toggleStar" />
+          <BoardGrid
+            v-if="teamBoards(team.id).length"
+            :boards="tiles.ordered(teamSectionKey(team.id), teamBoards(team.id))"
+            sortable
+            @star="toggleStar"
+            @reorder="ids => tiles.save(teamSectionKey(team.id), ids)"
+          />
           <p v-else class="text-sm text-muted">
             {{ t('home.noTeamBoards') }}
           </p>

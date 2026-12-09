@@ -1,15 +1,40 @@
 <script setup lang="ts">
 import type { CustomViewSummary } from '#shared/types/customViews'
+import { VueDraggable } from 'vue-draggable-plus'
 import { backgroundStyle } from '#shared/boardBackgrounds'
+import { onHomeTileKey } from '~/composables/useHomeTileOrder'
 
-defineProps<{ views: CustomViewSummary[] }>()
-const emit = defineEmits<{ star: [view: CustomViewSummary] }>()
+// `sortable`: tiles reorder as in BoardGrid; `reorder` gets every view id in the new order.
+const props = defineProps<{ views: CustomViewSummary[], sortable?: boolean }>()
+const emit = defineEmits<{ star: [view: CustomViewSummary], reorder: [ids: string[]] }>()
+const reorder = (ids: string[]) => emit('reorder', ids)
+const onKey = (e: KeyboardEvent, id: string) => {
+  if (props.sortable) onHomeTileKey(e, props.views.map(v => v.id), id, reorder)
+}
 const { t } = useI18n()
 </script>
 
 <template>
-  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-    <NuxtLink v-for="v in views" :key="v.id" :to="`/views/${v.id}`" data-testid="custom-view-tile">
+  <VueDraggable
+    :model-value="views"
+    :disabled="!sortable"
+    :animation="150"
+    :delay="200"
+    :delay-on-touch-only="true"
+    :touch-start-threshold="5"
+    ghost-class="opacity-40"
+    class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+    @update:model-value="(list: CustomViewSummary[]) => reorder(list.map(v => v.id))"
+  >
+    <NuxtLink
+      v-for="v in views"
+      :key="v.id"
+      :to="`/views/${v.id}`"
+      data-testid="custom-view-tile"
+      :data-tile-id="v.id"
+      :aria-keyshortcuts="sortable ? 'Alt+Shift+ArrowLeft Alt+Shift+ArrowRight' : undefined"
+      @keydown="onKey($event, v.id)"
+    >
       <UCard class="hover:ring-primary transition overflow-hidden" :ui="{ header: 'p-0 sm:px-0 h-14' }">
         <template v-if="v.background" #header>
           <div class="size-full" :style="backgroundStyle(v.background, { viewId: v.id }, true, basePath(), v.accent)" />
@@ -40,5 +65,5 @@ const { t } = useI18n()
         </p>
       </UCard>
     </NuxtLink>
-  </div>
+  </VueDraggable>
 </template>

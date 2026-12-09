@@ -1,17 +1,43 @@
 <script setup lang="ts">
 import type { BoardSummary } from '#shared/types/board'
+import { VueDraggable } from 'vue-draggable-plus'
 import { backgroundStyle } from '#shared/boardBackgrounds'
+import { onHomeTileKey } from '~/composables/useHomeTileOrder'
 
-defineProps<{ boards: BoardSummary[] }>()
-const emit = defineEmits<{ star: [board: BoardSummary] }>()
+// With `sortable`, tiles are dragged into a new order (whole tile; on touch
+// after a 200 ms hold, so swipes scroll) or moved with Alt+Shift+arrows;
+// `reorder` gets every board id in the new order.
+const props = defineProps<{ boards: BoardSummary[], sortable?: boolean }>()
+const emit = defineEmits<{ star: [board: BoardSummary], reorder: [ids: string[]] }>()
+const reorder = (ids: string[]) => emit('reorder', ids)
+const onKey = (e: KeyboardEvent, id: string) => {
+  if (props.sortable) onHomeTileKey(e, props.boards.map(b => b.id), id, reorder)
+}
 
 const roleColor = { owner: 'primary', editor: 'success', commenter: 'info', viewer: 'neutral' } as const
 const { t } = useI18n()
 </script>
 
 <template>
-  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-    <NuxtLink v-for="b in boards" :key="b.id" :to="`/boards/${b.id}`">
+  <VueDraggable
+    :model-value="boards"
+    :disabled="!sortable"
+    :animation="150"
+    :delay="200"
+    :delay-on-touch-only="true"
+    :touch-start-threshold="5"
+    ghost-class="opacity-40"
+    class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+    @update:model-value="(list: BoardSummary[]) => reorder(list.map(b => b.id))"
+  >
+    <NuxtLink
+      v-for="b in boards"
+      :key="b.id"
+      :to="`/boards/${b.id}`"
+      :data-tile-id="b.id"
+      :aria-keyshortcuts="sortable ? 'Alt+Shift+ArrowLeft Alt+Shift+ArrowRight' : undefined"
+      @keydown="onKey($event, b.id)"
+    >
       <UCard class="hover:ring-primary transition overflow-hidden" :class="b.archivedAt && 'opacity-75'" :ui="{ header: 'p-0 sm:px-0 h-14' }">
         <template v-if="b.background" #header>
           <div class="size-full" :style="backgroundStyle(b.background, b.id, true, basePath(), b.accent)" />
@@ -45,5 +71,5 @@ const { t } = useI18n()
         </p>
       </UCard>
     </NuxtLink>
-  </div>
+  </VueDraggable>
 </template>
