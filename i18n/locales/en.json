@@ -754,6 +754,8 @@
       "pointsShown": "{points} in shown cards",
       "overWip": "Over the WIP limit of {limit}",
       "collapse": "Collapse column",
+      "openAlone": "Open on its own page",
+      "showBoard": "Show the whole board",
       "cardsHeading": "Cards",
       "carousel": "One at a time",
       "carouselPrev": "Previous card",

@@ -754,6 +754,8 @@
       "pointsShown": "{points} in angezeigten Karten",
       "overWip": "Über dem WIP-Limit von {limit}",
       "collapse": "Spalte einklappen",
+      "openAlone": "Auf eigener Seite öffnen",
+      "showBoard": "Ganzes Board zeigen",
       "cardsHeading": "Karten",
       "carousel": "Einzeln",
       "carouselPrev": "Vorherige Karte",
