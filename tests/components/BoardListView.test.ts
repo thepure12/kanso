@@ -79,6 +79,22 @@ describe('BoardListView', () => {
     expect(viewer.text()).toContain('Done')
   })
 
+  it('offers a priority select to editors only and emits the new priority', async () => {
+    const w = await mount()
+    const trigger = w.find('[aria-label="Priority of Card b"]')
+    expect(trigger.exists()).toBe(true)
+    expect(trigger.text()).toContain('Low')
+    expect(w.find('[aria-label="Priority of Card a"]').text()).toContain('Urgent')
+    const select = w.findAllComponents({ name: 'USelect' }).find(c => c.vm.$attrs['aria-label'] === 'Priority of Card b')!
+    select.vm.$emit('update:modelValue', 'high')
+    select.vm.$emit('update:modelValue', null)
+    select.vm.$emit('update:modelValue', 'low')
+    expect(w.emitted('priority')).toEqual([[cards[0], 'high'], [cards[0], null]])
+    const viewer = await mount(false)
+    expect(viewer.find('[aria-label="Priority of Card b"]').exists()).toBe(false)
+    expect(viewer.text()).toContain('Low')
+  })
+
   it('selects single cards and whole groups for bulk actions, editors only', async () => {
     const w = await mount(true, new Set(['a']))
     expect(w.find('[aria-label="Select Card a"]').attributes('data-state')).toBe('checked')

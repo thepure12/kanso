@@ -1171,6 +1171,7 @@ const settingsOpen = computed({
         :widths-key="listWidthsKey(id)"
         @open="cardId => editingCardId = cardId"
         @move="(card, columnId) => moveCard(card, columnId)"
+        @priority="(card, priority) => updateCard(card, { priority })"
         @select="select"
       />
     </div>

@@ -308,6 +308,7 @@ const headerStyle = (col: Column) => col.color ? { backgroundColor: col.color, c
             :widths-key="`kanban:column-page:list-widths:${id}`"
             @open="cardId => editingCardId = cardId"
             @move="(card, toColumnId) => moveCard(card, toColumnId)"
+            @priority="(card, priority) => updateCard(card, { priority })"
           />
         </div>
         <template v-else>

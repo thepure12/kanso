@@ -1816,6 +1816,7 @@
     "cardCount": "{n} Karte | {n} Karten",
     "noCards": "Keine Karten",
     "statusOf": "Status von {title}",
+    "priorityOf": "Priorität von {title}",
     "empty": "Keine Karten anzuzeigen.",
     "select": "{title} auswählen",
     "selectAll": "Alle Karten dieser Gruppe auswählen",

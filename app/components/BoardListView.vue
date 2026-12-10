@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
-import type { BoardField, Card, Column, Member, Tag } from '#shared/types/board'
+import type { BoardField, Card, Column, Member, Priority, Tag } from '#shared/types/board'
+import { priorities } from '#shared/types/board'
 
 const props = withDefaults(defineProps<{
   /** Shown (filtered) cards in board order. */
@@ -18,7 +19,12 @@ const props = withDefaults(defineProps<{
   /** Offers the checkbox column for bulk actions (default on; editors only). */
   selectable?: boolean
 }>(), { selectable: true })
-const emit = defineEmits<{ open: [cardId: string], move: [card: Card, columnId: string], select: [cardIds: string[], selected: boolean] }>()
+const emit = defineEmits<{
+  open: [cardId: string]
+  move: [card: Card, columnId: string]
+  priority: [card: Card, priority: Priority | null]
+  select: [cardIds: string[], selected: boolean]
+}>()
 
 const UButton = resolveComponent('UButton')
 const { t, locale } = useI18n()
@@ -152,6 +158,10 @@ function groupSelected(cards: Card[]) {
 }
 
 const columnItems = computed(() => props.columns.map(c => ({ label: c.title, value: c.id })))
+const priorityItems = computed(() => [
+  { label: t('common.none'), value: null, icon: 'i-lucide-minus' },
+  ...priorities.map(p => ({ label: t(`priority.${p}`), value: p, icon: priorityMeta[p].icon })),
+])
 const columnTitle = (id: string) => props.columns.find(c => c.id === id)?.title ?? ''
 const cardTags = (card: Card) => props.tags.filter(t => card.tagIds.includes(t.id))
 const assignees = (card: Card) => props.members.filter(m => card.assigneeIds.includes(m.userId))
@@ -243,8 +253,30 @@ const dueClass = (card: Card) => {
             </div>
           </template>
           <template #priority-cell="{ row }">
+            <USelect
+              v-if="props.canEdit"
+              :model-value="row.original.priority"
+              :items="priorityItems"
+              variant="ghost"
+              size="xs"
+              class="w-32 max-w-full -mx-1"
+              :aria-label="t('listView.priorityOf', { title: row.original.title })"
+              @update:model-value="(v: Priority | null) => v !== row.original.priority && emit('priority', row.original, v)"
+            >
+              <template #default>
+                <UBadge
+                  v-if="row.original.priority"
+                  :color="priorityMeta[row.original.priority].color"
+                  variant="subtle"
+                  size="sm"
+                  :icon="priorityMeta[row.original.priority].icon"
+                  :label="t(`priority.${row.original.priority}`)"
+                />
+                <span v-else class="text-dimmed">{{ t('common.none') }}</span>
+              </template>
+            </USelect>
             <UBadge
-              v-if="row.original.priority"
+              v-else-if="row.original.priority"
               :color="priorityMeta[row.original.priority].color"
               variant="subtle"
               size="sm"
