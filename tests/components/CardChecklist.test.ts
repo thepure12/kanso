@@ -34,3 +34,22 @@ describe('CardChecklist', () => {
     expect(tpl.find('button[aria-label="Set due date"]').exists()).toBe(false)
   })
 })
+
+describe('CardChecklist item text', () => {
+  const long = 'this takes a VERY long time to load and if it can be sped up that would be great for everyone'
+  const longList: Checklist = { ...list, items: [{ ...items[1]!, text: long }] }
+
+  it('edits item text in a textarea, so long items wrap', async () => {
+    const w = await mountSuspended(CardChecklist, { props: { list: longList, group: 'g', canEdit: true, cd, members } })
+    const field = w.find(`textarea[aria-label="Checklist item ${long}"]`)
+    expect(field.exists()).toBe(true)
+    expect((field.element as HTMLTextAreaElement).value).toBe(long)
+    expect(w.find('input[aria-label^="Checklist item"]').exists()).toBe(false)
+  })
+
+  it('wraps long words read-only', async () => {
+    const w = await mountSuspended(CardChecklist, { props: { list: longList, group: 'g', canEdit: false, cd, members } })
+    const text = w.findAll('span').find(s => s.text() === long)
+    expect(text?.classes()).toContain('wrap-break-word')
+  })
+})

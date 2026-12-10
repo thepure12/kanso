@@ -63,11 +63,25 @@ function onDrop(e: SortableEvent) {
   })
 }
 
+// Item text is a textarea so long items wrap. It grows with its text through `field-sizing: content`;
+// browsers without it get the height set from scrollHeight (on mount, render and input).
+const sizesItself = import.meta.client && typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content')
+function fitHeight(el: HTMLTextAreaElement) {
+  if (sizesItself) return
+  el.style.height = 'auto'
+  el.style.height = `${el.scrollHeight}px`
+}
+const vFitHeight = { mounted: fitHeight, updated: fitHeight }
+
 function rename(item: ChecklistItem, e: Event) {
-  const input = e.target as HTMLInputElement
-  const text = input.value.trim()
-  if (!text) input.value = item.text
-  else if (text !== item.text) props.cd.updateChecklistItem(item, { text })
+  const input = e.target as HTMLTextAreaElement
+  // Items are one line: pasted line breaks become spaces.
+  const text = input.value.replace(/\s*\n\s*/g, ' ').trim()
+  if (text !== input.value) {
+    input.value = text || item.text
+    fitHeight(input)
+  }
+  if (text && text !== item.text) props.cd.updateChecklistItem(item, { text })
 }
 
 function renameList(e: Event) {
@@ -125,25 +139,30 @@ async function removeList() {
       @update="onDrop"
       @add="onDrop"
     >
-      <div v-for="item in items" :key="item.id" class="group flex items-center gap-2">
-        <UIcon v-if="props.canEdit" name="i-lucide-grip-vertical" class="item-handle size-4 cursor-grab text-dimmed shrink-0 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100" />
+      <!-- items-start with mt-1 on the small parts: they line up with the first line of wrapped text. -->
+      <div v-for="item in items" :key="item.id" class="group flex items-start gap-2">
+        <UIcon v-if="props.canEdit" name="i-lucide-grip-vertical" class="item-handle mt-1 size-4 cursor-grab text-dimmed shrink-0 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100" />
         <UCheckbox
+          class="mt-1"
           :model-value="item.done"
           :disabled="!props.canEdit"
           :aria-label="item.done ? t('checklist.markNotDone', { text: item.text }) : t('checklist.markDone', { text: item.text })"
           @update:model-value="v => props.cd.updateChecklistItem(item, { done: !!v })"
         />
-        <input
+        <textarea
           v-if="props.canEdit"
+          v-fit-height
           :value="item.text"
-          class="flex-1 min-w-0 bg-transparent text-sm rounded px-1 py-0.5 focus:outline-none focus:ring ring-primary"
+          rows="1"
+          class="block flex-1 min-w-0 resize-none overflow-hidden field-sizing-content wrap-break-word bg-transparent text-sm rounded px-1 py-0.5 focus:outline-none focus:ring ring-primary"
           :class="item.done && 'line-through text-muted'"
           maxlength="500"
           :aria-label="t('checklist.item', { text: item.text })"
+          @input="fitHeight($event.target as HTMLTextAreaElement)"
           @change="rename(item, $event)"
-          @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
-        >
-        <span v-else class="flex-1 text-sm" :class="item.done && 'line-through text-muted'">{{ item.text }}</span>
+          @keydown.enter.prevent="($event.target as HTMLTextAreaElement).blur()"
+        />
+        <span v-else class="flex-1 min-w-0 py-0.5 text-sm wrap-break-word" :class="item.done && 'line-through text-muted'">{{ item.text }}</span>
         <template v-if="extras">
           <UPopover v-if="props.canEdit">
             <UButton
@@ -181,7 +200,7 @@ async function removeList() {
           </UPopover>
           <span
             v-else-if="item.dueDate"
-            class="text-xs shrink-0"
+            class="mt-1 text-xs shrink-0"
             :class="!item.done && item.dueDate < today ? 'text-error' : 'text-muted'"
           >{{ formatDate(item.dueDate, locale) }}</span>
 
@@ -203,7 +222,7 @@ async function removeList() {
             </UButton>
           </UDropdownMenu>
           <UTooltip v-else-if="item.assigneeId" :text="memberOf(item.assigneeId)?.name ?? t('common.someone')">
-            <UAvatar size="2xs" :src="memberOf(item.assigneeId)?.avatarUrl ?? undefined" :alt="memberOf(item.assigneeId)?.name ?? '?'" />
+            <UAvatar size="2xs" class="mt-1" :src="memberOf(item.assigneeId)?.avatarUrl ?? undefined" :alt="memberOf(item.assigneeId)?.name ?? '?'" />
           </UTooltip>
         </template>
         <UTooltip v-if="props.canEdit" :text="t('checklist.deleteItem')">
