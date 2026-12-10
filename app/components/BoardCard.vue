@@ -87,6 +87,13 @@ const showControls = computed(() => touched.value || coarsePointer.value)
 const editingTitle = ref(false)
 const titleDraft = ref('')
 const titleInput = ref<{ textareaRef?: HTMLTextAreaElement } | null>(null)
+// Not UTextarea's autoresize, which lays out the whole board twice per keystroke (see useFitRows).
+const titleRows = useFitRows(() => titleInput.value?.textareaRef, () => 1)
+function onTitleInput(value: string) {
+  const shorter = value.length < titleDraft.value.length
+  titleDraft.value = value
+  titleRows.fit(shorter)
+}
 let openTimer: ReturnType<typeof setTimeout> | undefined
 function cancelOpen() {
   clearTimeout(openTimer)
@@ -110,6 +117,7 @@ function startTitleEdit() {
   editingTitle.value = true
   nextTick(() => {
     const el = titleInput.value?.textareaRef
+    titleRows.fit(true)
     el?.focus()
     el?.select()
   })
@@ -187,15 +195,15 @@ const dueAriaLabel = computed(() => {
     <UTextarea
       v-if="editingTitle"
       ref="titleInput"
-      v-model="titleDraft"
+      :model-value="titleDraft"
       :rows="1"
-      autoresize
       :maxlength="CARD_TITLE_MAX"
       :aria-label="t('board.cardTitle')"
       class="card-title-edit w-full"
       :class="props.canEdit && 'pe-12'"
       :ui="{ base: 'text-sm font-medium px-1 py-0.5' }"
       @click.stop
+      @update:model-value="v => onTitleInput(String(v))"
       @keydown.stop
       @keydown.enter.exact.prevent="finishTitleEditByKey($event, true)"
       @keydown.esc.prevent="finishTitleEditByKey($event, false)"

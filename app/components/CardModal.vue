@@ -122,6 +122,10 @@ const form = reactive({
   // Text of the number input; empty = no estimate.
   estimate: '',
 })
+// The title grows with its text; not UTextarea's autoresize, which lays out the dialog and the
+// board behind it twice per keystroke (see useFitRows).
+const titleArea = useTemplateRef<{ textareaRef: HTMLTextAreaElement | null }>('titleArea')
+useFitTextareaRows(() => titleArea.value?.textareaRef, () => form.title, () => 1, () => 6)
 // Reset only when the dialog opens or shows another card, so a board reload keeps the draft.
 // Separate sources, not a getter returning an array: that array is new on every
 // run, so any new card object (a reload after someone else's move) reset the form.
@@ -371,11 +375,10 @@ const tabs = computed(() => [
               :error="titleTooLong ? t('card.errors.titleTooLong', { max: CARD_TITLE_MAX }) : undefined"
             >
               <UTextarea
+                ref="titleArea"
                 :model-value="form.title"
                 :maxlength="CARD_TITLE_MAX"
-                autoresize
                 :rows="1"
-                :maxrows="6"
                 class="w-full"
                 @update:model-value="v => form.title = String(v).replace(/\s*[\r\n]+\s*/g, ' ')"
                 @keydown.enter.exact="onTitleEnter"

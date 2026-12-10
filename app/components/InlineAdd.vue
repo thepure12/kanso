@@ -6,6 +6,9 @@ const { t } = useI18n()
 
 const editing = ref(false)
 const value = ref('')
+// Not UTextarea's autoresize: it lays out the whole board twice per keystroke (see useFitRows).
+const area = useTemplateRef<{ textareaRef: HTMLTextAreaElement | null }>('area')
+useFitTextareaRows(() => area.value?.textareaRef, () => value.value, () => 1, () => 6)
 
 defineExpose({ open: () => { editing.value = true } })
 
@@ -29,13 +32,12 @@ function onEnter(e: KeyboardEvent) {
   <form v-if="editing" class="flex flex-col gap-2" @submit.prevent="submit()">
     <!-- A textarea so long titles wrap while typing; Enter still adds, pasted line breaks become spaces. -->
     <UTextarea
+      ref="area"
       :model-value="value"
       :placeholder="props.placeholder"
       :maxlength="props.maxlength"
       autofocus
-      autoresize
       :rows="1"
-      :maxrows="6"
       @update:model-value="v => value = String(v).replace(/\s*[\r\n]+\s*/g, ' ')"
       @keydown.enter.exact="onEnter"
       @keydown.ctrl.enter.exact="onEnter"

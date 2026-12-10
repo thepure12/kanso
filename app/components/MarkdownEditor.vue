@@ -155,28 +155,11 @@ function measureOverlay() {
 // the overlay appears.
 watch([() => state.value.mentions.length > 0, preview], () => nextTick(measureOverlay))
 
-// Grows the textarea with its text (rows, never below props.rows). Not UTextarea's
-// `autoresize`: that shrinks to the minimum and measures twice on every keystroke, each a
-// layout of the whole card dialog, which made typing lag in cards with many comments.
-// Here typing measures once and only touches the rows when the text no longer fits;
-// shrinking (text got shorter) resets first.
-let metrics: { padding: number, lineHeight: number } | null = null
-function fitRows(shrink: boolean) {
-  const el = textarea.value?.textareaRef
-  if (!el) return
-  const min = props.rows ?? 6
-  if (shrink && Number(el.rows) !== min) el.rows = min
-  if (el.scrollHeight <= el.clientHeight) return
-  if (!metrics) {
-    const cs = getComputedStyle(el)
-    metrics = { padding: Number.parseFloat(cs.paddingTop) + Number.parseFloat(cs.paddingBottom), lineHeight: Number.parseFloat(cs.lineHeight) }
-  }
-  if (!metrics.lineHeight) return
-  el.rows = Math.max(min, Math.ceil((el.scrollHeight - metrics.padding) / metrics.lineHeight))
-}
+// Grows the textarea with its text (rows, never below props.rows), see useFitRows.
+const { fit: fitRows, reset: resetRows } = useFitRows(() => textarea.value?.textareaRef, () => props.rows ?? 6)
 watch(() => state.value.text, (text, before) => fitRows(text.length < before.length), { flush: 'post' })
 watch(preview, (on) => {
-  metrics = null
+  resetRows()
   if (!on) nextTick(() => fitRows(true))
 })
 
