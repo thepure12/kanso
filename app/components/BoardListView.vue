@@ -165,8 +165,10 @@ const priorityItems = computed(() => [
 /**
  * The priority select's trigger hugs its badge: no chevron (its padding cut the
  * badge off in the narrow Priority column) and no truncation of the value.
+ * The menu takes the trigger's width by default, which cut its labels off
+ * ("Urg…"), so it grows to fit them.
  */
-const priorityTriggerUi = { base: 'px-1 py-0.5', value: 'overflow-visible!' }
+const priorityTriggerUi = { base: 'px-1 py-0.5', value: 'overflow-visible!', content: 'min-w-fit' }
 const columnTitle = (id: string) => props.columns.find(c => c.id === id)?.title ?? ''
 const cardTags = (card: Card) => props.tags.filter(t => card.tagIds.includes(t.id))
 const assignees = (card: Card) => props.members.filter(m => card.assigneeIds.includes(m.userId))
@@ -239,6 +241,7 @@ const dueClass = (card: Card) => {
               :items="columnItems"
               size="xs"
               class="w-36 max-w-full"
+              :ui="{ content: 'min-w-fit max-w-80' }"
               :aria-label="t('listView.statusOf', { title: row.original.title })"
               @update:model-value="(v: string) => v !== row.original.columnId && emit('move', row.original, v)"
             />

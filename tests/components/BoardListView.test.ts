@@ -1,4 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import BoardListView from '~/components/BoardListView.vue'
 import type { BoardField, Card, Column, Member } from '#shared/types/board'
@@ -93,6 +94,12 @@ describe('BoardListView', () => {
     select.vm.$emit('update:modelValue', null)
     select.vm.$emit('update:modelValue', 'low')
     expect(w.emitted('priority')).toEqual([[cards[0], 'high'], [cards[0], null]])
+    // The menu is at least as wide as its labels, not just as wide as the small badge.
+    await trigger.trigger('pointerdown', { button: 0, pointerType: 'mouse' })
+    await flushPromises()
+    const content = document.body.querySelector('[role="listbox"]')?.closest('[data-slot="content"]')
+    expect(content?.classList.contains('min-w-fit')).toBe(true)
+    await trigger.trigger('keydown', { key: 'Escape' })
     const viewer = await mount(false)
     expect(viewer.find('[aria-label="Priority of Card b"]').exists()).toBe(false)
     expect(viewer.text()).toContain('Low')
