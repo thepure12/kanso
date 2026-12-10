@@ -191,10 +191,11 @@ function toolsGone(boardId: string) {
 function columnMenu(col: ViewCol) {
   const b = col.boardId
   const columnId = col.columnId
-  // Personal display options for everyone, then the board's column actions for editors.
+  // Personal display options for everyone (collapse, cards), then the board's column actions for editors.
+  const fold = [{ label: t('board.column.collapse'), icon: rows.value ? 'i-lucide-fold-vertical' : 'i-lucide-fold-horizontal', onSelect: () => collapsedColumns.setCollapsed(columnId, true) }]
   const display = autoplay.menuItems(columnId)
-  if (!canEditBoard(col.board)) return [display]
-  return [display, [
+  if (!canEditBoard(col.board)) return [fold, display]
+  return [fold, display, [
     { label: t('board.column.edit'), icon: 'i-lucide-pencil', onSelect: () => requestTool(b, { kind: 'edit', columnId }) },
     { label: t('board.column.colour'), icon: 'i-lucide-palette', onSelect: () => requestTool(b, { kind: 'colour', columnId }) },
     { label: t('board.column.rules'), icon: 'i-lucide-zap', onSelect: () => requestTool(b, { kind: 'rules', columnId }) },
@@ -712,17 +713,6 @@ const menu = computed(() => [
                   />
                 </UTooltip>
                 <UBadge v-else color="neutral" variant="soft" size="sm" :label="String(col.cards.length)" />
-                <UTooltip :text="t('board.column.collapse')">
-                  <UButton
-                    :icon="rows ? 'i-lucide-fold-vertical' : 'i-lucide-fold-horizontal'"
-                    size="xs"
-                    color="neutral"
-                    variant="ghost"
-                    :class="[collapseButtonClass, col.color && 'text-inherit hover:bg-black/10']"
-                    :aria-label="t('board.column.collapse')"
-                    @click="collapsedColumns.setCollapsed(col.columnId, true)"
-                  />
-                </UTooltip>
                 <UDropdownMenu :items="columnMenu(col)">
                   <template #autoplay-speed="{ item }">
                     <AutoplaySpeedItem :icon="item.icon" :label="item.label" :speed="autoplay.autoplay.speedOf(col.columnId)" @update="v => autoplay.autoplay.setAutoplay(col.columnId, v)" />

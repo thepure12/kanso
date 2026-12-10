@@ -1,6 +1,6 @@
 import { clearNuxtData } from '#app'
 import { mockNuxtImport, mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BoardDetail, Card } from '#shared/types/board'
 import type { CustomView, ViewColumn } from '#shared/types/customViews'
@@ -217,7 +217,12 @@ describe('custom view page', () => {
     try {
       const w = await mountPage()
       const section = () => w.find('[data-column-id="b1c2"]')
-      await section().find('button[aria-label="Collapse column"]').trigger('click')
+      // The column menu's first item folds it (no header button any more).
+      expect(section().find('button[aria-label="Collapse column"]').exists()).toBe(false)
+      const menu = w.findAllComponents({ name: 'UDropdownMenu' }).find(m => section().element.contains(m.element))!
+      const collapse = (menu.props('items') as { label: string, onSelect?: () => void }[][]).flat().find(i => i.label === 'Collapse column')!
+      collapse.onSelect!()
+      await nextTick()
       expect(section().find('[data-testid="collapsed-column"]').exists()).toBe(true)
       expect(section().text()).not.toContain('Review me')
       expect(JSON.parse(localStorage.getItem('kanban:custom-view:collapsed-columns:v1')!)).toEqual(['b1c2'])

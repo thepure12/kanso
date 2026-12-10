@@ -836,8 +836,12 @@ function columnMenu(col: Column) {
     disabled: hideCompleted.board.value,
     onUpdateChecked: (on: boolean) => hideCompleted.setColumn(col.id, on),
   }]
-  // The column on its own page (/boards/:id/lists/:columnId), for everyone. A link, so Ctrl/middle-click opens a tab.
-  const page = [{ label: t('board.column.openAlone'), icon: 'i-lucide-maximize-2', to: `/boards/${id}/lists/${col.id}` }]
+  // Folding the column to a strip (personal) and the column on its own page (/boards/:id/lists/:columnId),
+  // for everyone. The page is a link, so Ctrl/middle-click opens a tab.
+  const page = [
+    { label: t('board.column.collapse'), icon: rows.value ? 'i-lucide-fold-vertical' : 'i-lucide-fold-horizontal', onSelect: () => collapsedColumns.setCollapsed(col.id, true) },
+    { label: t('board.column.openAlone'), icon: 'i-lucide-maximize-2', to: `/boards/${id}/lists/${col.id}` },
+  ]
   if (!canEdit.value) return [page, display]
   return [page, display, [
     { label: t('board.column.edit'), icon: 'i-lucide-pencil', onSelect: () => { editingColumn.value = col } },
@@ -1300,7 +1304,7 @@ const settingsOpen = computed({
                   />
                 </div>
               </UTooltip>
-              <!-- Row 1: grip, title (wraps, never hidden), count, collapse, menu. Row 2 (when there is any): rules, points, time. -->
+              <!-- Row 1: grip, title (wraps, never hidden), count, menu. Row 2 (when there is any): rules, points, time. -->
               <header
                 class="@container flex flex-col gap-1.5 px-3 py-2 rounded-t-lg"
                 :class="rows && 'sm:col-start-1 sm:row-start-1 sm:rounded-tr-none'"
@@ -1338,17 +1342,6 @@ const settingsOpen = computed({
                       />
                     </UTooltip>
                     <UBadge v-else color="neutral" variant="soft" size="sm" class="hidden @min-[15rem]:inline-flex" :label="String(lists[col.id]?.length ?? 0)" />
-                    <UTooltip :text="t('board.column.collapse')">
-                      <UButton
-                        :icon="rows ? 'i-lucide-fold-vertical' : 'i-lucide-fold-horizontal'"
-                        size="xs"
-                        color="neutral"
-                        variant="ghost"
-                        :class="[collapseButtonClass, col.color && 'text-inherit hover:bg-black/10']"
-                        :aria-label="t('board.column.collapse')"
-                        @click="collapsedColumns.setCollapsed(col.id, true)"
-                      />
-                    </UTooltip>
                     <UDropdownMenu :items="columnMenu(col)">
                       <template #autoplay-speed="{ item }">
                         <AutoplaySpeedItem :icon="item.icon" :label="item.label" :speed="carouselAutoplay.speedOf(col.id)" @update="v => carouselAutoplay.setAutoplay(col.id, v)" />
