@@ -84,6 +84,9 @@ describe('BoardListView', () => {
     const trigger = w.find('[aria-label="Priority of Card b"]')
     expect(trigger.exists()).toBe(true)
     expect(trigger.text()).toContain('Low')
+    // No chevron and no truncation: the badge has to fit the narrow Priority column.
+    expect(trigger.find('[data-slot="trailing"]').exists()).toBe(false)
+    expect(trigger.find('[data-slot="value"]').classes()).toContain('overflow-visible!')
     expect(w.find('[aria-label="Priority of Card a"]').text()).toContain('Urgent')
     const select = w.findAllComponents({ name: 'USelect' }).find(c => c.vm.$attrs['aria-label'] === 'Priority of Card b')!
     select.vm.$emit('update:modelValue', 'high')

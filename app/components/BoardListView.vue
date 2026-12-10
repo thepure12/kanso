@@ -162,6 +162,11 @@ const priorityItems = computed(() => [
   { label: t('common.none'), value: null, icon: 'i-lucide-minus' },
   ...priorities.map(p => ({ label: t(`priority.${p}`), value: p, icon: priorityMeta[p].icon })),
 ])
+/**
+ * The priority select's trigger hugs its badge: no chevron (its padding cut the
+ * badge off in the narrow Priority column) and no truncation of the value.
+ */
+const priorityTriggerUi = { base: 'px-1 py-0.5', value: 'overflow-visible!' }
 const columnTitle = (id: string) => props.columns.find(c => c.id === id)?.title ?? ''
 const cardTags = (card: Card) => props.tags.filter(t => card.tagIds.includes(t.id))
 const assignees = (card: Card) => props.members.filter(m => card.assigneeIds.includes(m.userId))
@@ -259,7 +264,9 @@ const dueClass = (card: Card) => {
               :items="priorityItems"
               variant="ghost"
               size="xs"
-              class="w-32 max-w-full -mx-1"
+              :trailing="false"
+              class="-mx-1 cursor-pointer"
+              :ui="priorityTriggerUi"
               :aria-label="t('listView.priorityOf', { title: row.original.title })"
               @update:model-value="(v: Priority | null) => v !== row.original.priority && emit('priority', row.original, v)"
             >

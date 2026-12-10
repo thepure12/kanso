@@ -21,7 +21,7 @@ const DEFAULTS: Record<string, number> = {
   column: 176,
   assignees: 200,
   tags: 224,
-  priority: 120,
+  priority: 136,
   start: 128,
   due: 128,
   estimate: 104,
