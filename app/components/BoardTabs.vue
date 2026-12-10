@@ -10,10 +10,11 @@ import { type BoardTab, type BoardTabGroup, type TabGroupColor, boardTabPath, sh
  * Right-click (or the context menu key) on a tab puts it into a tab group: a
  * coloured, named chip before its tabs; clicking the chip collapses the group,
  * right-clicking it renames, recolours, ungroups or closes the group.
+ * Tabs closed here can be reopened (menu item, or Alt+Shift+T in the layout).
  */
 const props = defineProps<{ activeId: string }>()
 const { t } = useI18n()
-const { tabs, groups, forget, forgetGroup, move, drop, group, ungroupTab, ungroup, updateGroup } = useBoardTabs()
+const { tabs, groups, forget, forgetGroup, move, drop, group, ungroupTab, ungroup, updateGroup, canReopen, reopen } = useBoardTabs()
 
 // Sortable needs a list it may write; it mirrors the stored tabs.
 const list = ref<BoardTab[]>([])
@@ -68,7 +69,7 @@ function onKeydown(e: KeyboardEvent, id: string) {
 }
 
 function close(id: string) {
-  const next = forget(id)
+  const next = forget(id, { reopenable: true })
   if (id === props.activeId) navigateTo(next ? boardTabPath(next) : '/')
 }
 
@@ -76,6 +77,11 @@ function closeGroup(groupId: string) {
   const wasActive = tabs.value.some(tab => tab.id === props.activeId && tab.groupId === groupId)
   const next = forgetGroup(groupId, props.activeId)
   if (wasActive) navigateTo(next ? boardTabPath(next) : '/')
+}
+
+function reopenClosed() {
+  const tab = reopen()
+  if (tab) navigateTo(boardTabPath(tab))
 }
 
 function onAuxClick(e: MouseEvent, id: string) {
@@ -121,7 +127,10 @@ function tabMenu(tab: BoardTab) {
         : []),
       ...(tab.groupId ? [{ label: t('boardTabs.removeFromGroup'), icon: 'i-lucide-folder-minus', onSelect: () => ungroupTab(tab.id) }] : []),
     ],
-    [{ label: t('boardTabs.closeTab'), icon: 'i-lucide-x', onSelect: () => close(tab.id) }],
+    [
+      { label: t('boardTabs.closeTab'), icon: 'i-lucide-x', onSelect: () => close(tab.id) },
+      { label: t('boardTabs.reopenClosed'), icon: 'i-lucide-rotate-ccw', kbds: ['alt', 'shift', 't'], disabled: !canReopen.value, onSelect: reopenClosed },
+    ],
   ]
 }
 

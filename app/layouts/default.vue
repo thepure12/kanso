@@ -51,6 +51,7 @@ const menu = computed(() => [
 // Global shortcuts (listed in app/utils/shortcuts.ts). Ctrl/Cmd+K works while
 // typing too; the others skip inputs (defineShortcuts) and open dialogs.
 const paletteOpen = ref(false)
+const boardTabs = useBoardTabs()
 const shortcutsOpen = ref(false)
 defineShortcuts(computed(() => loggedIn.value
   ? {
@@ -60,6 +61,11 @@ defineShortcuts(computed(() => loggedIn.value
       'g-m': () => { if (!dialogOpen()) navigateTo('/my-work') },
       'g-i': () => { if (!dialogOpen()) navigateTo('/inbox') },
       'g-d': () => { if (!dialogOpen()) navigateTo('/digests') },
+      // Like a browser's Ctrl+Shift+T, which the browser keeps for itself.
+      'alt_shift_t': () => {
+        const tab = dialogOpen() ? null : boardTabs.reopen()
+        if (tab) navigateTo(boardTabPath(tab))
+      },
     }
   : {}))
 </script>

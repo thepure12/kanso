@@ -154,7 +154,8 @@
     "onHome": "On the home page",
     "moveTileEarlier": "Move the focused board or view tile earlier",
     "moveTileLater": "Move the focused board or view tile later",
-    "digests": "Go to digests"
+    "digests": "Go to digests",
+    "reopenBoardTab": "Reopen the last closed board or view tab"
   },
   "mail": {
     "linkExpiry": "The link expires in {expiry}. If the button does not work, paste this link into your browser:",
@@ -2622,6 +2623,7 @@
     "addToGroup": "Add tab to group",
     "removeFromGroup": "Remove from group",
     "closeTab": "Close tab",
+    "reopenClosed": "Reopen closed tab",
     "renameGroup": "Rename group",
     "groupColor": "Colour",
     "collapseGroup": "Collapse group",

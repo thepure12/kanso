@@ -154,7 +154,8 @@
     "onHome": "Auf der Startseite",
     "moveTileEarlier": "Fokussierte Board- oder Ansichtskachel nach vorn verschieben",
     "moveTileLater": "Fokussierte Board- oder Ansichtskachel nach hinten verschieben",
-    "digests": "Zu den Zusammenfassungen"
+    "digests": "Zu den Zusammenfassungen",
+    "reopenBoardTab": "Zuletzt geschlossenen Board- oder Ansichts-Tab wieder öffnen"
   },
   "mail": {
     "linkExpiry": "Der Link ist {expiry} gültig. Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser:",
@@ -2622,6 +2623,7 @@
     "addToGroup": "Tab zu Gruppe hinzufügen",
     "removeFromGroup": "Aus Gruppe entfernen",
     "closeTab": "Tab schließen",
+    "reopenClosed": "Geschlossenen Tab wieder öffnen",
     "renameGroup": "Gruppe umbenennen",
     "groupColor": "Farbe",
     "collapseGroup": "Gruppe minimieren",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addTabToGroup, BOARD_TABS_MAX, type BoardTab, type BoardTabGroup, boardTabPath, closeBoardTab, dropBoardTab, moveBoardTab, nextTabGroupColor, normalizeTabGroups, openBoardTab, parseBoardTabs, parseBoardTabsState, removeTabFromGroup, reorderBoardTabs, serializeBoardTabs, shownBoardTabs, stepBoardTab, TAB_GROUP_NAME_MAX, ungroupTabs, updateTabGroup } from '../../app/utils/boardTabs'
+import { addTabToGroup, BOARD_TABS_MAX, type BoardTab, type BoardTabGroup, boardTabPath, CLOSED_TABS_MAX, closeBoardTab, forgetClosedTabs, parseClosedBoardTabs, rememberClosedTabs, reopenClosedTabs, dropBoardTab, moveBoardTab, nextTabGroupColor, normalizeTabGroups, openBoardTab, parseBoardTabs, parseBoardTabsState, removeTabFromGroup, reorderBoardTabs, serializeBoardTabs, shownBoardTabs, stepBoardTab, TAB_GROUP_NAME_MAX, ungroupTabs, updateTabGroup } from '../../app/utils/boardTabs'
 
 const a = { id: 'a', name: 'A' }
 const b = { id: 'b', name: 'B' }
@@ -145,5 +145,93 @@ describe('board tab groups', () => {
     expect([...shownBoardTabs(tabs, groups, 'a')]).toEqual(['a'])
     expect([...shownBoardTabs(tabs, groups, 'c')]).toEqual(['a', 'c'])
     expect(nextTabGroupColor(groups)).toBe('blue')
+  })
+
+  describe('closed tabs', () => {
+    const g: BoardTabGroup = { id: 'g', name: 'Work', color: 'blue' }
+
+    it('remembers a closed tab with its place and reopens it there', () => {
+      const state = { tabs: [a, b, c], groups: [] }
+      const closed = rememberClosedTabs([], state, ['b'])
+      expect(closed).toEqual([{ tabs: [b], index: 1 }])
+      const { state: next, closed: rest, reopened } = reopenClosedTabs({ tabs: [a, c], groups: [] }, closed)
+      expect(next.tabs).toEqual([a, b, c])
+      expect(rest).toEqual([])
+      expect(reopened).toEqual(b)
+    })
+
+    it('reopens the newest close first, and nothing when none is left', () => {
+      let closed = rememberClosedTabs([], { tabs: [a, b, c], groups: [] }, ['a'])
+      closed = rememberClosedTabs(closed, { tabs: [b, c], groups: [] }, ['c'])
+      const first = reopenClosedTabs({ tabs: [b], groups: [] }, closed)
+      expect(first.reopened).toEqual(c)
+      expect(first.state.tabs).toEqual([b, c])
+      const second = reopenClosedTabs(first.state, first.closed)
+      expect(second.reopened).toEqual(a)
+      expect(second.state.tabs).toEqual([a, b, c])
+      const none = reopenClosedTabs(second.state, second.closed)
+      expect(none.reopened).toBeNull()
+      expect(none.state).toBe(second.state)
+    })
+
+    it('keeps only the newest closes and moves a tab closed again to the end', () => {
+      const many = Array.from({ length: CLOSED_TABS_MAX + 2 }, (_, i) => ({ id: `t${i}`, name: `T${i}` }))
+      let closed: ReturnType<typeof rememberClosedTabs> = []
+      for (const tab of many) closed = rememberClosedTabs(closed, { tabs: [tab], groups: [] }, [tab.id])
+      expect(closed).toHaveLength(CLOSED_TABS_MAX)
+      expect(closed[0]!.tabs[0]!.id).toBe('t2')
+      const again = rememberClosedTabs(closed, { tabs: [many[5]!], groups: [] }, ['t5'])
+      expect(again.filter(e => e.tabs[0]!.id === 't5')).toHaveLength(1)
+      expect(again.at(-1)!.tabs[0]!.id).toBe('t5')
+      expect(rememberClosedTabs(closed, { tabs: [], groups: [] }, ['x'])).toBe(closed)
+    })
+
+    it('reopens a closed group as a group, recreated and expanded when gone', () => {
+      const state = { tabs: [a, { ...b, groupId: 'g' }, { ...c, groupId: 'g' }], groups: [{ ...g, collapsed: true }] }
+      const closed = rememberClosedTabs([], state, ['b', 'c'])
+      expect(closed).toEqual([{ tabs: [{ ...b, groupId: 'g' }, { ...c, groupId: 'g' }], index: 1, group: { ...g, collapsed: true } }])
+      const { state: next, reopened } = reopenClosedTabs({ tabs: [a], groups: [] }, closed)
+      expect(next.tabs).toEqual(state.tabs)
+      expect(next.groups).toEqual([g])
+      expect(reopened).toEqual({ ...b, groupId: 'g' })
+    })
+
+    it('puts a tab back into its group while the group still exists', () => {
+      const state = { tabs: [{ ...a, groupId: 'g' }, { ...b, groupId: 'g' }, c], groups: [g] }
+      const closed = rememberClosedTabs([], state, ['a'])
+      const { state: next } = reopenClosedTabs({ tabs: [c, { ...b, groupId: 'g' }], groups: [g] }, closed)
+      // Back at its old place (first), the group gathering behind it.
+      expect(next.tabs).toEqual([{ ...a, groupId: 'g' }, { ...b, groupId: 'g' }, c])
+      expect(next.groups).toEqual([g])
+    })
+
+    it('leaves tabs open meanwhile in place and drops the first others past the limit', () => {
+      const closed = rememberClosedTabs([], { tabs: [a, b], groups: [] }, ['b'])
+      const open = reopenClosedTabs({ tabs: [b, a], groups: [] }, closed)
+      expect(open.state.tabs).toEqual([b, a])
+      expect(open.reopened).toEqual(b)
+      const many = Array.from({ length: BOARD_TABS_MAX }, (_, i) => ({ id: `t${i}`, name: `T${i}` }))
+      const full = reopenClosedTabs({ tabs: many, groups: [] }, [{ tabs: [c], index: 0 }])
+      expect(full.state.tabs).toHaveLength(BOARD_TABS_MAX)
+      expect(full.state.tabs[0]).toEqual(c)
+      expect(full.state.tabs[1]!.id).toBe('t1')
+    })
+
+    it('forgets gone boards and views among the closed tabs', () => {
+      const closed = [{ tabs: [a], index: 0 }, { tabs: [b, c], index: 1 }]
+      expect(forgetClosedTabs(closed, ['a', 'b'])).toEqual([{ tabs: [c], index: 1 }])
+      expect(forgetClosedTabs(closed, ['x'])).toBe(closed)
+    })
+
+    it('stores closed tabs with the tabs and reads back only good entries', () => {
+      const closed = [{ tabs: [{ ...b, groupId: 'g' }], index: 2, group: g }]
+      const raw = serializeBoardTabs([a], 'u1', [], closed)
+      expect(parseClosedBoardTabs(raw, 'u1')).toEqual(closed)
+      expect(parseClosedBoardTabs(raw, 'u2')).toEqual([])
+      expect(parseBoardTabs(raw, 'u1')).toEqual([a])
+      expect(parseClosedBoardTabs(serializeBoardTabs([a], 'u1'), 'u1')).toEqual([])
+      const bad = JSON.stringify({ userId: 'u1', tabs: [], closed: [null, { tabs: [] }, { tabs: [{ id: 1 }] }, { tabs: [{ ...c, groupId: 'x' }], index: -3 }] })
+      expect(parseClosedBoardTabs(bad, 'u1')).toEqual([{ tabs: [c], index: 0 }])
+    })
   })
 })

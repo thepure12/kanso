@@ -8,12 +8,15 @@ const m = vi.hoisted(() => ({
   tabs: null as unknown as { value: BoardTab[] },
   groups: null as unknown as { value: BoardTabGroup[] },
   updateGroup: vi.fn(),
+  forget: vi.fn(),
 }))
 
 mockNuxtImport('useBoardTabs', () => () => ({
   tabs: m.tabs,
   groups: m.groups,
-  forget: vi.fn(),
+  forget: m.forget,
+  canReopen: { value: false },
+  reopen: vi.fn(),
   forgetGroup: vi.fn(),
   move: vi.fn(),
   drop: vi.fn(),
@@ -55,5 +58,13 @@ describe('BoardTabs groups', () => {
     expect(w2.findAll('[data-tab-id]').map(l => l.attributes('data-tab-id'))).toEqual(['a'])
     // The first tab's item still carries the chip; the other is hidden.
     expect(w2.findAll('li').map(li => li.classes('hidden'))).toEqual([false, false, true])
+  })
+
+  it('closes a tab so it can be reopened', async () => {
+    setup(false)
+    m.forget.mockClear()
+    const w = await mountSuspended(BoardTabs, { props: { activeId: 'a' } })
+    await w.find('button[aria-label="Close Beta"]').trigger('click')
+    expect(m.forget).toHaveBeenCalledWith('b', { reopenable: true })
   })
 })

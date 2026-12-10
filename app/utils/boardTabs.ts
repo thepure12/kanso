@@ -53,47 +53,79 @@ export const boardTabsKey = 'kanban:board-tabs'
 /** Opening more boards than this drops the oldest-opened tab. */
 export const BOARD_TABS_MAX = 12
 
-interface StoredBoardTabs { userId: string, tabs: BoardTab[], groups?: BoardTabGroup[] }
+/**
+ * Tabs closed by hand (the x, middle click, the menus), newest last, so they
+ * can be reopened like a browser's recently closed tabs: one entry per close,
+ * a whole group's tabs together. `index` is where the first one stood; `group`
+ * is a copy of the tabs' group, recreated when it is gone by then.
+ */
+export interface ClosedBoardTabs {
+  tabs: BoardTab[]
+  index: number
+  group?: BoardTabGroup
+}
+
+/** How many closes are remembered for reopening. */
+export const CLOSED_TABS_MAX = 10
+
+interface StoredBoardTabs { userId: string, tabs: BoardTab[], groups?: BoardTabGroup[], closed?: ClosedBoardTabs[] }
 
 export interface BoardTabsState { tabs: BoardTab[], groups: BoardTabGroup[] }
 
-/** Reads stored tabs and groups for `userId`; anything malformed or stored by someone else gives none. */
-export function parseBoardTabsState(raw: string | null, userId: string): BoardTabsState {
-  const empty = { tabs: [], groups: [] }
-  if (!raw) return empty
+function readGroup(g: unknown): BoardTabGroup | null {
+  if (!g || typeof g !== 'object') return null
+  const { id, name, color, collapsed } = g as Record<string, unknown>
+  if (typeof id !== 'string' || !id || typeof name !== 'string') return null
+  return {
+    id,
+    name: name.slice(0, TAB_GROUP_NAME_MAX),
+    color: tabGroupColors.includes(color as TabGroupColor) ? color as TabGroupColor : 'grey',
+    ...(collapsed === true ? { collapsed: true } : {}),
+  }
+}
+
+/** A stored tab; `groupId` is kept only when `groupOk` accepts it. */
+function readTab(t: unknown, groupOk: (id: string) => boolean): BoardTab | null {
+  if (!t || typeof t !== 'object') return null
+  const { id, name, kind, groupId } = t as Record<string, unknown>
+  if (typeof id !== 'string' || typeof name !== 'string') return null
+  const tab: BoardTab = kind === 'view' ? { id, name, kind } : { id, name }
+  if (typeof groupId === 'string' && groupOk(groupId)) tab.groupId = groupId
+  return tab
+}
+
+function readStored(raw: string | null, userId: string): Partial<StoredBoardTabs> | null {
+  if (!raw) return null
   try {
     const parsed = JSON.parse(raw) as Partial<StoredBoardTabs> | null
-    if (!parsed || parsed.userId !== userId || !Array.isArray(parsed.tabs)) return empty
-    const groups: BoardTabGroup[] = []
-    const groupIds = new Set<string>()
-    for (const g of Array.isArray(parsed.groups) ? parsed.groups as unknown[] : []) {
-      if (!g || typeof g !== 'object') continue
-      const { id, name, color, collapsed } = g as Record<string, unknown>
-      if (typeof id !== 'string' || !id || groupIds.has(id) || typeof name !== 'string') continue
-      groupIds.add(id)
-      groups.push({
-        id,
-        name: name.slice(0, TAB_GROUP_NAME_MAX),
-        color: tabGroupColors.includes(color as TabGroupColor) ? color as TabGroupColor : 'grey',
-        ...(collapsed === true ? { collapsed: true } : {}),
-      })
-    }
-    const seen = new Set<string>()
-    const tabs: BoardTab[] = []
-    for (const t of parsed.tabs as unknown[]) {
-      if (!t || typeof t !== 'object') continue
-      const { id, name, kind, groupId } = t as Record<string, unknown>
-      if (typeof id !== 'string' || typeof name !== 'string' || seen.has(id)) continue
-      seen.add(id)
-      const tab: BoardTab = kind === 'view' ? { id, name, kind } : { id, name }
-      if (typeof groupId === 'string' && groupIds.has(groupId)) tab.groupId = groupId
-      tabs.push(tab)
-    }
-    return normalizeTabGroups(tabs.slice(-BOARD_TABS_MAX), groups)
+    return parsed && parsed.userId === userId && Array.isArray(parsed.tabs) ? parsed : null
   }
   catch {
-    return empty
+    return null
   }
+}
+
+/** Reads stored tabs and groups for `userId`; anything malformed or stored by someone else gives none. */
+export function parseBoardTabsState(raw: string | null, userId: string): BoardTabsState {
+  const parsed = readStored(raw, userId)
+  if (!parsed) return { tabs: [], groups: [] }
+  const groups: BoardTabGroup[] = []
+  const groupIds = new Set<string>()
+  for (const g of Array.isArray(parsed.groups) ? parsed.groups as unknown[] : []) {
+    const group = readGroup(g)
+    if (!group || groupIds.has(group.id)) continue
+    groupIds.add(group.id)
+    groups.push(group)
+  }
+  const seen = new Set<string>()
+  const tabs: BoardTab[] = []
+  for (const t of parsed.tabs as unknown[]) {
+    const tab = readTab(t, id => groupIds.has(id))
+    if (!tab || seen.has(tab.id)) continue
+    seen.add(tab.id)
+    tabs.push(tab)
+  }
+  return normalizeTabGroups(tabs.slice(-BOARD_TABS_MAX), groups)
 }
 
 /** Reads stored tabs for `userId` (see `parseBoardTabsState`). */
@@ -101,8 +133,34 @@ export function parseBoardTabs(raw: string | null, userId: string): BoardTab[] {
   return parseBoardTabsState(raw, userId).tabs
 }
 
-export function serializeBoardTabs(tabs: BoardTab[], userId: string, groups: BoardTabGroup[] = []): string {
-  return JSON.stringify({ userId, tabs, ...(groups.length ? { groups } : {}) } satisfies StoredBoardTabs)
+/** Reads the remembered closed tabs for `userId`; bad entries are dropped. */
+export function parseClosedBoardTabs(raw: string | null, userId: string): ClosedBoardTabs[] {
+  const parsed = readStored(raw, userId)
+  if (!parsed || !Array.isArray(parsed.closed)) return []
+  const closed: ClosedBoardTabs[] = []
+  for (const e of parsed.closed as unknown[]) {
+    if (!e || typeof e !== 'object') continue
+    const { tabs, index, group } = e as Record<string, unknown>
+    if (!Array.isArray(tabs)) continue
+    const g = group === undefined ? null : readGroup(group)
+    const read = tabs.map(t => readTab(t, id => id === g?.id)).filter((t): t is BoardTab => !!t)
+    if (!read.length) continue
+    closed.push({
+      tabs: read,
+      index: typeof index === 'number' && Number.isInteger(index) && index >= 0 ? index : 0,
+      ...(g ? { group: g } : {}),
+    })
+  }
+  return closed.slice(-CLOSED_TABS_MAX)
+}
+
+export function serializeBoardTabs(tabs: BoardTab[], userId: string, groups: BoardTabGroup[] = [], closed: ClosedBoardTabs[] = []): string {
+  return JSON.stringify({
+    userId,
+    tabs,
+    ...(groups.length ? { groups } : {}),
+    ...(closed.length ? { closed } : {}),
+  } satisfies StoredBoardTabs)
 }
 
 /** Adds a tab at the end, or renames the existing one in place (keeping its group). Drops the first tabs past the limit. */
@@ -281,4 +339,72 @@ export function moveBoardTab(tabs: BoardTab[], id: string, step: number): BoardT
   const next = tabs.filter(t => t.id !== id)
   next.splice(to, 0, tabs[i]!)
   return next
+}
+
+/**
+ * Remembers tabs `ids` (about to be closed by hand) for reopening, as one
+ * entry at the end of `closed`. They leave older entries, and only the newest
+ * `max` entries are kept. Returns `closed` itself when none of them is open.
+ */
+export function rememberClosedTabs(closed: ClosedBoardTabs[], state: BoardTabsState, ids: string[], max = CLOSED_TABS_MAX): ClosedBoardTabs[] {
+  const wanted = new Set(ids)
+  const tabs = state.tabs.filter(t => wanted.has(t.id))
+  if (!tabs.length) return closed
+  const groupId = tabs[0]!.groupId
+  const group = groupId && tabs.every(t => t.groupId === groupId) ? state.groups.find(g => g.id === groupId) : undefined
+  const entry: ClosedBoardTabs = {
+    tabs: tabs.map((t) => {
+      if (!t.groupId || t.groupId === group?.id) return { ...t }
+      const { groupId: _other, ...plain } = t
+      return plain
+    }),
+    index: state.tabs.indexOf(tabs[0]!),
+    ...(group ? { group: { ...group } } : {}),
+  }
+  const next = [...forgetClosedTabs(closed, tabs.map(t => t.id)), entry]
+  return next.slice(-max)
+}
+
+/** Drops tabs `ids` from the remembered closed tabs (a board or view that is gone); empty entries go. Returns `closed` itself when none was there. */
+export function forgetClosedTabs(closed: ClosedBoardTabs[], ids: string[]): ClosedBoardTabs[] {
+  const gone = new Set(ids)
+  if (!closed.some(e => e.tabs.some(t => gone.has(t.id)))) return closed
+  return closed
+    .map(e => e.tabs.some(t => gone.has(t.id)) ? { ...e, tabs: e.tabs.filter(t => !gone.has(t.id)) } : e)
+    .filter(e => e.tabs.length)
+}
+
+/**
+ * Reopens the newest remembered close: its tabs go back where they stood (into
+ * their group, which is recreated when it is gone meanwhile and expanded), tabs
+ * open again in the meantime stay where they are. Past `BOARD_TABS_MAX` the
+ * first other tabs are dropped. `reopened` is the first tab of the entry (the
+ * one to show), null when nothing is remembered.
+ */
+export function reopenClosedTabs(state: BoardTabsState, closed: ClosedBoardTabs[], max = BOARD_TABS_MAX): { state: BoardTabsState, closed: ClosedBoardTabs[], reopened: BoardTab | null } {
+  const entry = closed.at(-1)
+  if (!entry) return { state, closed, reopened: null }
+  const rest = closed.slice(0, -1)
+  let groups = state.groups
+  const group = entry.group
+  if (group) {
+    const current = groups.find(g => g.id === group.id)
+    if (!current) {
+      const { collapsed: _collapsed, ...expanded } = group
+      groups = [...groups, expanded]
+    }
+    else if (current.collapsed) groups = updateTabGroup(groups, group.id, { collapsed: false })
+  }
+  const open = new Set(state.tabs.map(t => t.id))
+  const back = entry.tabs.filter(t => !open.has(t.id)).map(t => ({ ...t }))
+  const tabs = [...state.tabs]
+  tabs.splice(Math.min(entry.index, tabs.length), 0, ...back)
+  const reopenedIds = new Set(back.map(t => t.id))
+  while (tabs.length > max) {
+    const drop = tabs.findIndex(t => !reopenedIds.has(t.id))
+    if (drop < 0) break
+    tabs.splice(drop, 1)
+  }
+  const reopened = state.tabs.find(t => t.id === entry.tabs[0]!.id) ?? tabs.find(t => t.id === entry.tabs[0]!.id) ?? null
+  return { state: normalizeTabGroups(tabs, groups), closed: rest, reopened }
 }
