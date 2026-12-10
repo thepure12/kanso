@@ -61,6 +61,16 @@
   .carousel-slide { animation: none; }
 }
 
+/* Board cards (`BoardCard`) skip style, layout and paint while off-screen (below a
+   column's fold, in a scrolled-away column). Boards hold hundreds of cards, and
+   some changes restyle the whole page: a dialog's scroll lock sets inline styles
+   on <body>, which every element inherits from. Until a card was on screen once,
+   it takes the placeholder height; afterwards its last real height. */
+.board-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 6rem;
+}
+
 /* Group drag of selected cards (`app/utils/dragStack.ts`): the dragged card is
    drawn as the top of a stack with the number of cards in a badge. `.drag-stack`
    is the native drag picture, `.sortable-fallback` the touch drag clone. */
@@ -73,6 +83,8 @@
     10px 10px 0 0 var(--ui-border-accented) !important;
   /* UCard clips its content; the badge sits over the corner. */
   overflow: visible !important;
+  /* The native picture is built off-screen, where `.board-card` would skip drawing it. */
+  content-visibility: visible !important;
 }
 :is(.drag-stack, .sortable-fallback)[data-drag-count]::after {
   content: attr(data-drag-count);

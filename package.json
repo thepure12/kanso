@@ -18,6 +18,7 @@
     "@anthropic-ai/sdk": "^1.17.0",
     "@iconify-json/lucide": "^1.2.0",
     "@iconify-json/simple-icons": "^1.2.0",
+    "@iconify/utils": "^3.1.7",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@nuxt/ui": "^4.11.3",
     "@nuxtjs/i18n": "^10.6.0",

@@ -14,11 +14,23 @@ export const priorityMeta: Record<Priority, { color: 'error' | 'warning' | 'info
  * components, the recipient's on the server); undefined = runtime default.
  */
 
+// `toLocaleDateString` builds a new formatter on every call, which a board of a
+// few hundred cards with dates feels on every render; the formatters are kept.
+const dateFormats = new Map<string, Intl.DateTimeFormat>()
+function dateFormat(locale: string | undefined, withYear: boolean) {
+  const key = `${locale ?? ''}|${withYear}`
+  let format = dateFormats.get(key)
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', ...(withYear && { year: 'numeric' }) })
+    dateFormats.set(key, format)
+  }
+  return format
+}
+
 /** "12 Mar" this year, "12 Mar 2027" otherwise. Takes YYYY-MM-DD. */
 export function formatDate(date: string, locale?: string) {
   const [y, m, d] = date.split('-').map(Number)
-  const value = new Date(y!, m! - 1, d!)
-  return value.toLocaleDateString(locale, { day: 'numeric', month: 'short', ...(y !== new Date().getFullYear() && { year: 'numeric' }) })
+  return dateFormat(locale, y !== new Date().getFullYear()).format(new Date(y!, m! - 1, d!))
 }
 
 export function formatDateTime(iso: string, locale?: string) {

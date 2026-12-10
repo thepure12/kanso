@@ -33,6 +33,10 @@ export default defineNuxtConfig({
     // sign-in logos, so those go into the client bundle instead and only lucide stays.
     serverBundle: { collections: ['lucide'] },
     clientBundle: { icons: ['simple-icons:discord', 'simple-icons:github', 'simple-icons:google'] },
+    // The collections the app uses. Without this the client resolves every icon name against
+    // the whole iconify list (and sorts that reactive list each time), a quarter of a
+    // second of a big board's hydration.
+    collections: ['lucide', 'simple-icons'],
   },
   // Service worker scripts: always revalidate, so neither the browser's HTTP cache
   // (it may serve importScripts from it) nor a proxy keeps an old copy. Matched
