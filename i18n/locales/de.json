@@ -795,7 +795,9 @@
       "resizeHint": "Ziehen zum Ändern, Doppelklick zum Zurücksetzen",
       "wip": "WIP-Limit {limit}",
       "actions": "Spaltenaktionen",
-      "edit": "Spalte bearbeiten"
+      "edit": "Spalte bearbeiten",
+      "hideCompleted": "Erledigte Karten ausblenden",
+      "completedHidden": "{count} erledigte Karte ausgeblendet | {count} erledigte Karten ausgeblendet"
     },
     "menu": {
       "fields": "Eigene Felder",
@@ -834,7 +836,8 @@
       "agentRules": "Agentenregeln",
       "bots": "Bots",
       "gitIssues": "GitHub-Issues",
-      "accessGroups": "Zugriffsgruppen"
+      "accessGroups": "Zugriffsgruppen",
+      "hideCompleted": "Erledigte Karten ausblenden"
     },
     "undo": {
       "action": "Rückgängig",
@@ -2797,7 +2800,8 @@
       "unarchive": "Macht das Board wieder bearbeitbar.",
       "delete": "Löscht das Board mit allen Karten. Das lässt sich nicht rückgängig machen.",
       "gitIssues": "Neue Issues aus GitHub-Repositories in eine Spalte holen.",
-      "accessGroups": "Benannte Zugriffsbeschränkungen für mehrere Mitglieder auf einmal."
+      "accessGroups": "Benannte Zugriffsbeschränkungen für mehrere Mitglieder auf einmal.",
+      "hideCompleted": "Als erledigt markierte Karten verschwinden aus jeder Ansicht; einzelne Spalten können sie auch über ihr Spaltenmenü ausblenden. Nur dieses Board, auf diesem Gerät."
     },
     "assistantDescription": "Erlaube den eingebauten KI-Assistenten auf diesem Board. Solange er ausgeschaltet ist, kann der Assistent das Board weder lesen noch ändern."
   },

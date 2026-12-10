@@ -79,8 +79,11 @@ const today = ref(isoDate())
 let dayTimer: ReturnType<typeof setInterval> | undefined
 onMounted(() => { dayTimer = setInterval(() => { today.value = isoDate() }, 60_000) })
 onBeforeUnmount(() => clearInterval(dayTimer))
-const visibleCards = computed(() => columnList.value.filter(c => matchesFilter(c, filter.value, today.value, assigneeGroups.value)))
+// Completed cards hidden as on the board (the board's setting or this column's; personal).
+const hideCompleted = useHideCompleted(id, computed(() => columns.value.map(c => c.id)))
+const visibleCards = computed(() => columnList.value.filter(c => !hideCompleted.hides(c) && matchesFilter(c, filter.value, today.value, assigneeGroups.value)))
 const visibleIds = computed(() => new Set(visibleCards.value.map(c => c.id)))
+const completedHidden = computed(() => columnList.value.filter(c => hideCompleted.hides(c)).length)
 // The table offers no bulk selection here.
 const noneSelected = new Set<string>()
 const dragDisabled = computed(() => !canEdit.value && !limited.value)
@@ -171,8 +174,16 @@ const cardAutomationCount = (cardId: string) =>
 
 const columnMenu = computed(() => {
   const back = [{ label: t('board.column.showBoard'), icon: 'i-lucide-square-kanban', to: `/boards/${id}` }]
-  if (!canEdit.value || !column.value) return [back]
-  return [back, [
+  const display = [{
+    label: t('board.column.hideCompleted'),
+    icon: 'i-lucide-circle-check',
+    type: 'checkbox' as const,
+    checked: hideCompleted.inColumn(columnId),
+    disabled: hideCompleted.board.value,
+    onUpdateChecked: (on: boolean) => hideCompleted.setColumn(columnId, on),
+  }]
+  if (!canEdit.value || !column.value) return [back, display]
+  return [back, display, [
     { label: t('board.column.edit'), icon: 'i-lucide-pencil', onSelect: () => { editOpen.value = true } },
     { label: t('board.column.colour'), icon: 'i-lucide-palette', onSelect: () => { colourOpen.value = true } },
     { label: t('board.column.rules'), icon: 'i-lucide-zap', onSelect: () => { rulesOpen.value = true } },
@@ -267,6 +278,9 @@ const headerStyle = (col: Column) => col.color ? { backgroundColor: col.color, c
             <span v-if="minutes" class="inline-flex items-center gap-1 tabular-nums">
               <UIcon name="i-lucide-timer" class="size-4 shrink-0" />{{ t('board.column.timeLogged', { time: formatDuration(minutes, t) }) }}
             </span>
+            <span v-if="completedHidden" class="inline-flex items-center gap-1 tabular-nums" data-testid="completed-hidden">
+              <UIcon name="i-lucide-eye-off" class="size-4 shrink-0" />{{ t('board.column.completedHidden', { count: completedHidden }, completedHidden) }}
+            </span>
             <component
               :is="canEdit ? 'button' : 'span'"
               v-if="column.rules.length"
@@ -338,7 +352,7 @@ const headerStyle = (col: Column) => col.color ? { backgroundColor: col.color, c
             />
           </VueDraggable>
           <p v-if="!visibleCards.length" class="text-sm text-muted text-center py-6" :class="backed && 'bg-default/90 rounded-lg'">
-            {{ filtering && columnList.length ? t('columnPage.noMatch') : t('columnPage.empty') }}
+            {{ filtering && columnList.length ? t('columnPage.noMatch') : completedHidden ? t('board.column.completedHidden', { count: completedHidden }, completedHidden) : t('columnPage.empty') }}
           </p>
         </template>
         <div v-if="canAddToColumn(columnId)" :class="[layout === 'grid' ? 'max-w-sm' : '', backed && 'bg-default/90 rounded-lg p-1']">

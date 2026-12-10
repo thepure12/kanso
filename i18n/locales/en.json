@@ -795,7 +795,9 @@
       "resizeHint": "Drag to resize, double-click to reset",
       "wip": "WIP limit {limit}",
       "actions": "Column actions",
-      "edit": "Edit column"
+      "edit": "Edit column",
+      "hideCompleted": "Hide completed cards",
+      "completedHidden": "{count} completed card hidden | {count} completed cards hidden"
     },
     "menu": {
       "fields": "Custom fields",
@@ -834,7 +836,8 @@
       "agentRules": "Agent rules",
       "bots": "Bots",
       "gitIssues": "GitHub issues",
-      "accessGroups": "Access groups"
+      "accessGroups": "Access groups",
+      "hideCompleted": "Hide completed cards"
     },
     "undo": {
       "action": "Undo",
@@ -2797,7 +2800,8 @@
       "unarchive": "Makes the board editable again.",
       "delete": "Deletes the board with all its cards. This cannot be undone.",
       "gitIssues": "Bring new issues of GitHub repositories into a column.",
-      "accessGroups": "Named access limits for several members at once."
+      "accessGroups": "Named access limits for several members at once.",
+      "hideCompleted": "Cards marked complete disappear from every view; single columns can also hide them from their column menu. Only this board, on this device."
     },
     "assistantDescription": "Let people use the built-in AI assistant on this board. While it is off, the assistant can neither read nor change the board."
   },

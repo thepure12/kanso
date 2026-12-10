@@ -250,7 +250,11 @@ const today = ref(isoDate())
 let dayTimer: ReturnType<typeof setInterval> | undefined
 onMounted(() => { dayTimer = setInterval(() => { today.value = isoDate() }, 60_000) })
 onBeforeUnmount(() => clearInterval(dayTimer))
-const visibleIds = computed(() => new Set(allCards.value.filter(c => matchesFilter(c, filter.value, today.value, assigneeGroups.value)).map(c => c.id)))
+// Completed cards hidden for the whole board or per column (personal, per board).
+const hideCompleted = useHideCompleted(id, computed(() => columns.value.map(c => c.id)))
+const visibleIds = computed(() => new Set(allCards.value.filter(c => !hideCompleted.hides(c) && matchesFilter(c, filter.value, today.value, assigneeGroups.value)).map(c => c.id)))
+/** Completed cards a column hides through the setting (counted whatever the filter says). */
+const completedHidden = (columnId: string) => (lists.value[columnId] ?? []).filter(c => hideCompleted.hides(c)).length
 // Limited members drag the cards they may edit (others carry .card-locked, filtered
 // out of dragging) into the columns they may edit (group put).
 const dragDisabled = computed(() => !canEdit.value && !limited.value)
@@ -823,7 +827,15 @@ function columnMenu(col: Column) {
   const selectable = selectableInColumn(col.id)
   const allSelected = selectable.length > 0 && selectable.every(cardId => selected.value.has(cardId))
   // Personal display options, for everyone (viewers too).
-  const display = autoplayMenuItems(col.id)
+  const display = [...autoplayMenuItems(col.id), {
+    label: t('board.column.hideCompleted'),
+    icon: 'i-lucide-circle-check',
+    type: 'checkbox' as const,
+    // The board-wide setting covers every column; it is turned off in the board menu.
+    checked: hideCompleted.inColumn(col.id),
+    disabled: hideCompleted.board.value,
+    onUpdateChecked: (on: boolean) => hideCompleted.setColumn(col.id, on),
+  }]
   // The column on its own page (/boards/:id/lists/:columnId), for everyone. A link, so Ctrl/middle-click opens a tab.
   const page = [{ label: t('board.column.openAlone'), icon: 'i-lucide-maximize-2', to: `/boards/${id}/lists/${col.id}` }]
   if (!canEdit.value) return [page, display]
@@ -937,6 +949,15 @@ const boardSections = computed<BoardSettingsSection[]>(() => {
         type: 'checkbox' as const,
         checked: rows.value,
         onUpdateChecked: (value: boolean) => { rows.value = value },
+      },
+      {
+        key: 'hideCompleted',
+        label: t('board.menu.hideCompleted'),
+        icon: 'i-lucide-circle-check',
+        description: d('hideCompleted'),
+        type: 'checkbox' as const,
+        checked: hideCompleted.board.value,
+        onUpdateChecked: (value: boolean) => hideCompleted.setBoard(value),
       },
     ] },
     { key: 'manage', label: t('board.menu.sections.manage'), danger: true, items: owner
@@ -1341,7 +1362,7 @@ const settingsOpen = computed({
                   :class="[
                     canEdit && !shownGroup && 'pl-6 pointer-coarse:pl-8',
                     col.color ? 'opacity-80' : 'text-muted',
-                    !(col.rules.length || columnPoints(col) !== null || columnTime(col)) && '@min-[15rem]:hidden',
+                    !(col.rules.length || columnPoints(col) !== null || columnTime(col) || completedHidden(col.id)) && '@min-[15rem]:hidden',
                   ]"
                 >
                   <UTooltip v-if="col.wipLimit" :text="wipState(col) === 'over' ? t('board.column.overWip', { limit: col.wipLimit }) : t('board.column.wip', { limit: col.wipLimit })">
@@ -1367,6 +1388,11 @@ const settingsOpen = computed({
                   <UTooltip v-if="columnTime(col)" :text="t(filtering ? 'board.column.timeShown' : 'board.column.timeLogged', { time: formatDuration(columnTime(col), t) })">
                     <span class="inline-flex items-center gap-0.5 text-xs font-medium tabular-nums">
                       <UIcon name="i-lucide-timer" class="size-3.5 shrink-0" />{{ formatDuration(columnTime(col), t) }}
+                    </span>
+                  </UTooltip>
+                  <UTooltip v-if="completedHidden(col.id)" :text="t('board.column.completedHidden', { count: completedHidden(col.id) }, completedHidden(col.id))">
+                    <span class="inline-flex items-center gap-0.5 text-xs font-medium tabular-nums" data-testid="completed-hidden">
+                      <UIcon name="i-lucide-eye-off" class="size-3.5 shrink-0" />{{ completedHidden(col.id) }}
                     </span>
                   </UTooltip>
                 </div>
