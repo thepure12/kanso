@@ -221,6 +221,12 @@ const priorityItems = computed(() => [
 
 const selectedTags = computed(() => props.tags.filter(t => form.tagIds.includes(t.id)))
 
+// Tags save at once (like stickers), not with the form; the rest of a draft stays unsaved.
+function setTags(ids: string[]) {
+  form.tagIds = [...ids]
+  if (props.canEdit && !sameSet(ids, props.card.tagIds)) emit('save', { tagIds: [...ids] })
+}
+
 // A tag typed into the select is not created at once: the user picks its colour first.
 const newTag = ref<{ name: string, color: string } | null>(null)
 const creatingTag = ref(false)
@@ -240,7 +246,7 @@ async function confirmNewTag() {
   try {
     const tag = await props.createTag({ name, color: draft.color })
     if (tag) {
-      form.tagIds.push(tag.id)
+      setTags([...form.tagIds, tag.id])
       newTag.value = null
     }
   }
@@ -571,7 +577,7 @@ const tabs = computed(() => [
           </div>
           <UFormField :label="t('card.tags')">
             <USelectMenu
-              v-model="form.tagIds"
+              :model-value="form.tagIds"
               :items="props.tags"
               value-key="id"
               label-key="name"
@@ -580,6 +586,7 @@ const tabs = computed(() => [
               :placeholder="t('card.noTags')"
               class="w-full"
               :disabled="!props.canEdit"
+              @update:model-value="setTags"
               @create="addTag"
             >
               <template v-if="selectedTags.length" #default>

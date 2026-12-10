@@ -2,7 +2,7 @@ import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import CardModal from '~/components/CardModal.vue'
-import type { Card, CardDetail, Column } from '#shared/types/board'
+import type { Card, CardDetail, Column, Tag } from '#shared/types/board'
 
 const detail: CardDetail = {
   checklists: [], matrixThread: null, comments: [], attachments: [], activity: [], timeEntries: [], timeTotal: 0, tokenUsage: [],
@@ -90,5 +90,52 @@ describe('CardModal', () => {
     press()
     await flushPromises()
     expect(w.emitted('complete')).toHaveLength(2)
+  })
+
+  it('saves tags at once, keeping the rest of the draft unsaved', async () => {
+    const tags: Tag[] = [{ id: 't1', name: 'Bug', color: '#ef4444' }, { id: 't2', name: 'UI', color: '#3b82f6' }]
+    const created: Tag = { id: 't3', name: 'New', color: '#22c55e' }
+    const w = await mountSuspended(CardModal, {
+      props: {
+        open: true, card: card({ tagIds: ['t1'] }), members: [], tags, fields: [], cards: [card()], columns,
+        canEdit: true, isOwner: false, createTag: async () => created, remoteVersion: 0,
+      },
+    })
+    await flushPromises()
+    const title = document.body.querySelector<HTMLTextAreaElement>('textarea')!
+    title.value = 'Unsaved title'
+    title.dispatchEvent(new Event('input'))
+    await flushPromises()
+
+    const select = w.findAllComponents({ name: 'USelectMenu' }).find(c => JSON.stringify(c.props('items')) === JSON.stringify(tags))!
+    select.vm.$emit('update:modelValue', ['t1', 't2'])
+    await flushPromises()
+    expect(w.emitted('save')).toEqual([[{ tagIds: ['t1', 't2'] }]])
+
+    // The parent applies it; the title draft is still there.
+    await w.setProps({ card: card({ tagIds: ['t1', 't2'] }) })
+    await flushPromises()
+    expect(document.body.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('Unsaved title')
+
+    // A tag created from the select is added and saved too.
+    select.vm.$emit('create', 'New')
+    await flushPromises()
+    document.body.querySelector<HTMLFormElement>('form[aria-label="New card tag"]')!.requestSubmit()
+    await flushPromises()
+    expect(w.emitted('save')).toEqual([[{ tagIds: ['t1', 't2'] }], [{ tagIds: ['t1', 't2', 't3'] }]])
+  })
+
+  it('saves no tags for people who cannot edit', async () => {
+    const tags: Tag[] = [{ id: 't1', name: 'Bug', color: '#ef4444' }]
+    const w = await mountSuspended(CardModal, {
+      props: {
+        open: true, card: card(), members: [], tags, fields: [], cards: [card()], columns,
+        canEdit: false, isOwner: false, createTag: async () => undefined, remoteVersion: 0,
+      },
+    })
+    await flushPromises()
+    w.findAllComponents({ name: 'USelectMenu' }).find(c => JSON.stringify(c.props('items')) === JSON.stringify(tags))!.vm.$emit('update:modelValue', ['t1'])
+    await flushPromises()
+    expect(w.emitted('save')).toBeUndefined()
   })
 })
