@@ -686,6 +686,20 @@
     "disableHelp": "Gib einen Code aus deiner App oder einen Wiederherstellungscode ein.",
     "makeCodes": "Neue Codes erstellen"
   },
+  "columnPage": {
+    "gone": "Diese Spalte ist nicht mehr auf dem Board",
+    "layoutLabel": "Darstellung",
+    "layouts": {
+      "list": "Liste",
+      "grid": "Raster",
+      "table": "Tabelle"
+    },
+    "cardCount": "{count} Karte | {count} Karten",
+    "cardsShown": "{shown} von {count} Karten angezeigt",
+    "wip": "{count}/{limit} (WIP-Limit)",
+    "empty": "Noch keine Karten in dieser Spalte",
+    "noMatch": "Keine Karten passen zu den Filtern"
+  },
   "board": {
     "title": "Board",
     "notFound": "Board nicht gefunden",

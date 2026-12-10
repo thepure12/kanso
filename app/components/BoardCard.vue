@@ -25,6 +25,8 @@ const props = withDefaults(defineProps<{
   buttons?: BoardButton[]
   /** Where the card buttons sit in their row (board setting); null = left. */
   buttonAlign?: ButtonAlign | null
+  /** Shows the first lines of the description under the title (column page). */
+  excerpt?: boolean
 }>(), { fields: () => [], selectable: true, buttons: () => [] })
 const emit = defineEmits<{ open: [], delete: [], select: [range: boolean], rename: [title: string], runButton: [button: BoardButton], complete: [completed: boolean] }>()
 const { t, locale } = useI18n()
@@ -40,6 +42,7 @@ const completed = computed(() => !!props.card.completedAt)
 // A completed card has met its due date: no overdue or due soon colours.
 const due = computed(() => completed.value ? null : dueStatus(props.card.dueDate, props.today))
 const dueColor = computed(() => ({ overdue: 'error', today: 'warning', soon: 'warning', later: 'neutral' } as const)[due.value ?? 'later'])
+const excerptText = computed(() => props.excerpt && props.card.description ? descriptionExcerpt(props.card.description) : '')
 const checklistDone = computed(() => props.card.checklist.total > 0 && props.card.checklist.done === props.card.checklist.total)
 const hasMeta = computed(() => {
   const c = props.card
@@ -224,6 +227,9 @@ const dueAriaLabel = computed(() => {
         {{ props.card.title }}
       </p>
     </div>
+    <p v-if="excerptText" class="mt-1.5 text-sm text-muted break-words line-clamp-3">
+      {{ excerptText }}
+    </p>
     <div v-if="props.card.stickers?.length" class="flex flex-wrap gap-0.5 mt-1.5 text-xl leading-none" role="img" :aria-label="t('stickers.onCard', { stickers: props.card.stickers.join(' ') })">
       <span v-for="s in props.card.stickers" :key="s" aria-hidden="true">{{ s }}</span>
     </div>
@@ -295,7 +301,7 @@ const dueAriaLabel = computed(() => {
         :aria-label="t('boardCard.estimate', { points: formatPoints(props.card.estimate, i18n) })"
       />
       <UIcon v-if="props.card.watching" name="i-lucide-eye" class="size-4" :aria-label="t('boardCard.watching')" />
-      <UIcon v-if="props.card.description" name="i-lucide-align-left" class="size-4" :aria-label="t('boardCard.hasDescription')" />
+      <UIcon v-if="props.card.description && !excerptText" name="i-lucide-align-left" class="size-4" :aria-label="t('boardCard.hasDescription')" />
       <span v-if="props.card.checklist.total" class="inline-flex items-center gap-0.5" :class="checklistDone && 'text-success'">
         <UIcon name="i-lucide-square-check" class="size-4" />
         {{ props.card.checklist.done }}/{{ props.card.checklist.total }}

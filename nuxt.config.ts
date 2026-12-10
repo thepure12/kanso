@@ -42,13 +42,15 @@ export default defineNuxtConfig({
     '/push-sw.js': { headers: { 'cache-control': 'no-cache' } },
   },
   hooks: {
-    // One column of a board on its own (/boards/:id/lists/:columnId): the board page
-    // again, narrowed to that column. A second route on the same file rather than a
-    // nested page, so app/pages/boards/[id].vue needs no <NuxtPage> and the page
-    // stays mounted (same key, see its definePageMeta) when switching between both.
+    // One column of a board on its own page (/boards/:id/lists/:columnId). The file sits
+    // under pages/boards/[id]/, which makes it a child of the board page; hoist it to a
+    // top-level route so app/pages/boards/[id].vue needs no <NuxtPage>.
     'pages:extend'(pages) {
       const board = pages.find(p => p.file?.endsWith('/pages/boards/[id].vue'))
-      if (board) pages.push({ ...board, name: 'boards-id-lists-columnId', path: '/boards/:id()/lists/:columnId()', children: [] })
+      const column = board?.children?.find(p => p.file?.endsWith('/pages/boards/[id]/lists/[columnId].vue'))
+      if (!board || !column) return
+      board.children = board.children!.filter(p => p !== column)
+      pages.push({ ...column, path: '/boards/:id()/lists/:columnId()' })
     },
   },
   vite: {

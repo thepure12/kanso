@@ -686,6 +686,20 @@
     "disableHelp": "Enter a code from your app or a recovery code.",
     "makeCodes": "Make new codes"
   },
+  "columnPage": {
+    "gone": "That column is no longer on the board",
+    "layoutLabel": "Layout",
+    "layouts": {
+      "list": "List",
+      "grid": "Grid",
+      "table": "Table"
+    },
+    "cardCount": "{count} card | {count} cards",
+    "cardsShown": "{shown} of {count} cards shown",
+    "wip": "{count}/{limit} (WIP limit)",
+    "empty": "No cards in this column yet",
+    "noMatch": "No cards match the filters"
+  },
   "board": {
     "title": "Board",
     "notFound": "Board not found",

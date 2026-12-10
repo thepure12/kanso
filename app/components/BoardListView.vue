@@ -2,7 +2,7 @@
 import type { TableColumn } from '@nuxt/ui'
 import type { BoardField, Card, Column, Member, Tag } from '#shared/types/board'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   /** Shown (filtered) cards in board order. */
   cards: Card[]
   columns: Column[]
@@ -15,7 +15,9 @@ const props = defineProps<{
   selectedIds: Set<string>
   /** localStorage key for the column widths (none = not kept). */
   widthsKey?: string
-}>()
+  /** Offers the checkbox column for bulk actions (default on; editors only). */
+  selectable?: boolean
+}>(), { selectable: true })
 const emit = defineEmits<{ open: [cardId: string], move: [card: Card, columnId: string], select: [cardIds: string[], selected: boolean] }>()
 
 const UButton = resolveComponent('UButton')
@@ -77,7 +79,7 @@ const shownFields = computed(() => props.fields.filter(f => f.showOnCard))
 // Empty cells return null, not '': an empty string renders no text node on the
 // server, so the cell's fragment fails to hydrate.
 const baseColumns = computed<TableColumn<Card>[]>(() => [
-  ...(props.canEdit ? [{ id: 'select' }] : []),
+  ...(props.canEdit && props.selectable ? [{ id: 'select' }] : []),
   { id: 'title', header: sortHeader(t('listView.title'), 'title') },
   { id: 'column', header: sortHeader(t('listView.status'), 'column') },
   { id: 'assignees', header: sortHeader(t('listView.assignees'), 'assignees') },

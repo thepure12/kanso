@@ -12,10 +12,6 @@ import type { CardBox } from '~/utils/cardFocus'
 import type { BoardSettingsSection } from '~/utils/boardSettings'
 import type { QuickEditMode } from '~/utils/shortcuts'
 
-// The page also serves /boards/:id/lists/:columnId (nuxt.config.ts), one column on its own.
-// Same key for both routes, so switching between them keeps the page (and the loaded board).
-definePageMeta({ key: route => `board-${route.params.id}` })
-
 const route = useRoute()
 const id = route.params.id as string
 const boardTabs = useBoardTabs()
@@ -39,21 +35,7 @@ if (error.value) {
   throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: t('board.notFound'), fatal: true })
 }
 
-// Column shown on its own (/boards/:id/lists/:columnId), else null.
-const focusColumnId = computed(() => typeof route.params.columnId === 'string' ? route.params.columnId : null)
-const focusColumn = computed(() => focusColumnId.value ? columns.value.find(c => c.id === focusColumnId.value) ?? null : null)
-// A column that is gone (or never existed) falls back to the whole board.
-watch(focusColumnId, (columnId) => {
-  if (columnId && !columns.value.some(c => c.id === columnId)) navigateTo({ path: `/boards/${id}`, query: route.query }, { replace: true })
-}, { immediate: true })
-watch(columns, (list) => {
-  if (focusColumnId.value && !list.some(c => c.id === focusColumnId.value)) navigateTo({ path: `/boards/${id}`, query: route.query }, { replace: true })
-})
-
-useHead({ title: () => {
-  const name = board.value?.name ?? t('board.title')
-  return focusColumn.value ? `${focusColumn.value.title} · ${name}` : name
-} })
+useHead({ title: () => board.value?.name ?? t('board.title') })
 
 const toggleStar = useBoardStar()
 
@@ -282,9 +264,8 @@ function columnCards(columnId: string) {
   const list = lists.value[columnId] ?? []
   return filtering.value && dragDisabled.value ? list.filter(c => visibleIds.value.has(c.id)) : list
 }
-/** Shown cards in board order, for the list, calendar and timeline views (only the focused column's on its own page). */
-const visibleCards = computed(() => (focusColumn.value ? [focusColumn.value] : columns.value)
-  .flatMap(col => (lists.value[col.id] ?? []).filter(c => visibleIds.value.has(c.id))))
+/** Shown cards in board order, for the list, calendar and timeline views. */
+const visibleCards = computed(() => columns.value.flatMap(col => (lists.value[col.id] ?? []).filter(c => visibleIds.value.has(c.id))))
 
 // View (?view=, board when absent) and swimlane grouping. The last choice per
 // board is remembered in localStorage and restored when the URL names no view.
@@ -315,9 +296,7 @@ onMounted(() => {
 const columnGroupKey = `kanban:column-group:${id}`
 const columnGroupId = ref<string | null>(null)
 const shownGroup = computed(() => columnGroups.value.find(g => g.id === columnGroupId.value) ?? null)
-const shownColumns = computed(() => focusColumn.value ? [focusColumn.value] : columnsInGroup(columns.value, shownGroup.value))
-// Only some columns are shown (a column tag, or one column on its own): no column drag or add.
-const narrowed = computed(() => !!shownGroup.value || !!focusColumn.value)
+const shownColumns = computed(() => columnsInGroup(columns.value, shownGroup.value))
 const shownColumnIds = computed(() => new Set(shownColumns.value.map(c => c.id)))
 const columnGroupItems = computed(() => [
   { label: t('columnGroups.all'), value: 'all' },
@@ -845,9 +824,8 @@ function columnMenu(col: Column) {
   const allSelected = selectable.length > 0 && selectable.every(cardId => selected.value.has(cardId))
   // Personal display options, for everyone (viewers too).
   const display = autoplayMenuItems(col.id)
-  const page = focusColumn.value
-    ? [{ label: t('board.column.showBoard'), icon: 'i-lucide-square-kanban', to: `/boards/${id}` }]
-    : [{ label: t('board.column.openAlone'), icon: 'i-lucide-maximize-2', to: `/boards/${id}/lists/${col.id}` }]
+  // The column on its own page (/boards/:id/lists/:columnId), for everyone. A link, so Ctrl/middle-click opens a tab.
+  const page = [{ label: t('board.column.openAlone'), icon: 'i-lucide-maximize-2', to: `/boards/${id}/lists/${col.id}` }]
   if (!canEdit.value) return [page, display]
   return [page, display, [
     { label: t('board.column.edit'), icon: 'i-lucide-pencil', onSelect: () => { editingColumn.value = col } },
@@ -1015,16 +993,7 @@ const settingsOpen = computed({
             </ULink>
             <span class="text-dimmed" aria-hidden="true">/</span>
           </template>
-          <template v-if="focusColumn">
-            <ULink :to="`/boards/${board.id}`" class="text-muted hover:underline truncate shrink-[2]">
-              {{ board.name }}
-            </ULink>
-            <span class="text-dimmed" aria-hidden="true">/</span>
-            <h1 class="font-semibold truncate">
-              {{ focusColumn.title }}
-            </h1>
-          </template>
-          <h1 v-else class="font-semibold truncate">
+          <h1 class="font-semibold truncate">
             {{ board.name }}
           </h1>
         </div>
@@ -1105,7 +1074,7 @@ const settingsOpen = computed({
             :aria-label="t('board.swimlanes')"
           />
           <USelect
-            v-if="view === 'board' && columnGroups.length && !focusColumn"
+            v-if="view === 'board' && columnGroups.length"
             v-model="columnGroupModel"
             :items="columnGroupItems"
             icon="i-lucide-columns-3"
@@ -1233,7 +1202,7 @@ const settingsOpen = computed({
       <div class="flex gap-3 sm:gap-4 p-3 sm:p-6" :class="rows ? 'flex-col' : 'items-start min-h-full w-max min-w-full'">
         <VueDraggable
           v-model="columns"
-          :disabled="!canEdit || narrowed"
+          :disabled="!canEdit || !!shownGroup"
           handle=".column-handle"
           :animation="150"
           class="flex gap-4"
@@ -1272,7 +1241,7 @@ const settingsOpen = computed({
               <button
                 type="button"
                 class="flex items-center gap-2 rounded-lg cursor-pointer hover:bg-accented/40 focus-visible:outline-2 focus-visible:outline-primary"
-                :class="[rows ? 'px-3 py-2 text-left' : 'flex-col py-2 min-h-40', canEdit && !narrowed && 'column-handle']"
+                :class="[rows ? 'px-3 py-2 text-left' : 'flex-col py-2 min-h-40', canEdit && !shownGroup && 'column-handle']"
                 :style="col.color ? { backgroundColor: col.color, color: contrastText(col.color) } : undefined"
                 :aria-label="t('board.column.expand', { title: col.title, count: lists[col.id]?.length ?? 0 })"
                 :title="t('board.column.expand', { title: col.title, count: lists[col.id]?.length ?? 0 })"
@@ -1316,7 +1285,7 @@ const settingsOpen = computed({
                 :style="col.color ? { backgroundColor: col.color, color: contrastText(col.color) } : undefined"
               >
                 <div class="flex items-start gap-2">
-                  <UIcon v-if="canEdit && !narrowed" name="i-lucide-grip-vertical" class="column-handle cursor-grab shrink-0 mt-1 pointer-coarse:size-6 pointer-coarse:mt-0.5" :class="col.color ? 'opacity-60' : 'text-dimmed'" />
+                  <UIcon v-if="canEdit && !shownGroup" name="i-lucide-grip-vertical" class="column-handle cursor-grab shrink-0 mt-1 pointer-coarse:size-6 pointer-coarse:mt-0.5" :class="col.color ? 'opacity-60' : 'text-dimmed'" />
                   <input
                     v-if="renamingColumnId === col.id"
                     :ref="focusRenameInput"
@@ -1370,7 +1339,7 @@ const settingsOpen = computed({
                 <div
                   class="flex flex-wrap items-center gap-x-2.5 gap-y-1 -mt-1"
                   :class="[
-                    canEdit && !narrowed && 'pl-6 pointer-coarse:pl-8',
+                    canEdit && !shownGroup && 'pl-6 pointer-coarse:pl-8',
                     col.color ? 'opacity-80' : 'text-muted',
                     !(col.rules.length || columnPoints(col) !== null || columnTime(col)) && '@min-[15rem]:hidden',
                   ]"
@@ -1521,7 +1490,7 @@ const settingsOpen = computed({
           </section>
         </VueDraggable>
 
-        <div v-if="canEdit && !focusColumn" class="w-72 max-w-[calc(100vw-3rem)] shrink-0 snap-start" :class="backed && 'bg-default/85 backdrop-blur-sm rounded-lg p-1'">
+        <div v-if="canEdit" class="w-72 max-w-[calc(100vw-3rem)] shrink-0 snap-start" :class="backed && 'bg-default/85 backdrop-blur-sm rounded-lg p-1'">
           <InlineAdd :label="t('board.addColumn')" :placeholder="t('board.columnTitle')" @add="title => addColumn(title, shownGroup?.id)" />
         </div>
       </div>

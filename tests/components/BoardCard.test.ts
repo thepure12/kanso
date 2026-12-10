@@ -96,6 +96,13 @@ describe('BoardCard', () => {
     expect(w.find('[aria-label^="Due"]').exists()).toBe(false)
   })
 
+  it('shows a description excerpt only with excerpt (column page)', async () => {
+    const c = card({ description: '**Ship** the [page](https://x.test)' })
+    expect((await mount(c)).text()).not.toContain('Ship the page')
+    const w = await mountSuspended(BoardCard, { props: { card: c, tags, members, canEdit: false, today: '2026-10-13', excerpt: true } })
+    expect(w.find('p.line-clamp-3').text()).toBe('Ship the page')
+  })
+
   it('shows tags, priority, overdue date and counts', async () => {
     const w = await mount(card({
       tagIds: ['t2'], priority: 'urgent', dueDate: '2026-10-01',
