@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Card } from '#shared/types/board'
-import { cardsByDate, daysBetween, monthGrid, monthTitle, moveDatePatch, shiftMonth, weekdayNames } from '../../app/utils/calendar'
+import { CALENDAR_TRAY_DEFAULT, CALENDAR_TRAY_MAX, CALENDAR_TRAY_MIN, cardsByDate, clampCalendarTrayWidth, daysBetween, monthGrid, monthTitle, moveDatePatch, shiftMonth, parseCalendarTrayWidth, weekdayNames } from '../../app/utils/calendar'
 
 const card = (over: Partial<Card> = {}): Card => ({
   id: 'c', columnId: 'col', title: 'Card', description: '', position: 1,
@@ -71,5 +71,22 @@ describe('moveDatePatch', () => {
   it('counts days across months', () => {
     expect(daysBetween('2026-10-30', '2026-11-02')).toBe(3)
     expect(daysBetween('2026-11-02', '2026-10-30')).toBe(-3)
+  })
+})
+
+describe('calendar tray width', () => {
+  it('clamps to the allowed range and rounds', () => {
+    expect(clampCalendarTrayWidth(10)).toBe(CALENDAR_TRAY_MIN)
+    expect(clampCalendarTrayWidth(5000)).toBe(CALENDAR_TRAY_MAX)
+    expect(clampCalendarTrayWidth(300.6)).toBe(301)
+    expect(clampCalendarTrayWidth(Number.NaN)).toBe(CALENDAR_TRAY_DEFAULT)
+  })
+
+  it('reads stored values, falling back to the default', () => {
+    expect(parseCalendarTrayWidth('320')).toBe(320)
+    expect(parseCalendarTrayWidth('9999')).toBe(CALENDAR_TRAY_MAX)
+    expect(parseCalendarTrayWidth(null)).toBe(CALENDAR_TRAY_DEFAULT)
+    expect(parseCalendarTrayWidth('')).toBe(CALENDAR_TRAY_DEFAULT)
+    expect(parseCalendarTrayWidth('wide')).toBe(CALENDAR_TRAY_DEFAULT)
   })
 })

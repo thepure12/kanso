@@ -82,3 +82,23 @@ export function moveDatePatch(card: Pick<Card, 'startDate' | 'dueDate'>, mode: C
   }
   return { startDate: date }
 }
+
+/** Width of the calendar's "No date" tray on wide screens, in px. Default matches Tailwind `w-64`. */
+export const CALENDAR_TRAY_DEFAULT = 256
+export const CALENDAR_TRAY_MIN = 192
+export const CALENDAR_TRAY_MAX = 640
+/** Keyboard step for the tray's resize handle (arrow keys; Shift for a bigger step). */
+export const CALENDAR_TRAY_STEP = 16
+/** Personal, the same for every board and custom view. */
+export const CALENDAR_TRAY_KEY = 'kanban:calendar-tray-width'
+
+export function clampCalendarTrayWidth(px: number): number {
+  if (!Number.isFinite(px)) return CALENDAR_TRAY_DEFAULT
+  return Math.round(Math.min(CALENDAR_TRAY_MAX, Math.max(CALENDAR_TRAY_MIN, px)))
+}
+
+/** Reads a stored width; anything that is not a number gives the default. */
+export function parseCalendarTrayWidth(raw: string | null): number {
+  const px = raw === null || raw.trim() === '' ? Number.NaN : Number(raw)
+  return clampCalendarTrayWidth(px)
+}

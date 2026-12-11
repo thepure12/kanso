@@ -53,6 +53,9 @@ function drop(date: string | null) {
 
 const dayLabel = (date: string) => new Date(`${date}T00:00`).toLocaleDateString(locale.value, { dateStyle: 'full' })
 const agendaDay = (date: string) => new Date(`${date}T00:00`).toLocaleDateString(locale.value, { weekday: 'short', day: 'numeric', month: 'short' })
+
+// Width of the "No date" tray on wide screens (its left edge drags).
+const tray = useCalendarTrayWidth()
 </script>
 
 <template>
@@ -142,7 +145,32 @@ const agendaDay = (date: string) => new Date(`${date}T00:00`).toLocaleDateString
       </div>
     </div>
     <!-- On wide screens the tray takes the view's height and scrolls, instead of stretching it. -->
-    <div class="w-full lg:w-64 shrink-0 lg:relative">
+    <div
+      class="w-full lg:w-(--tray-width) lg:max-w-[50%] shrink-0 lg:relative"
+      :style="{ '--tray-width': `${tray.width.value}px` }"
+      data-calendar-tray
+    >
+      <UTooltip :content="{ side: 'left' }" :text="t('calendar.resizeHint')">
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          tabindex="0"
+          :aria-label="t('calendar.resizeTray')"
+          :aria-valuenow="tray.width.value"
+          :aria-valuemin="CALENDAR_TRAY_MIN"
+          :aria-valuemax="CALENDAR_TRAY_MAX"
+          data-tray-resize
+          class="hidden lg:flex absolute inset-y-0 -left-3.5 z-10 w-3 cursor-col-resize touch-none group/resize justify-center focus:outline-none"
+          @pointerdown="tray.startResize"
+          @dblclick="tray.resetWidth"
+          @keydown="tray.onResizeKey"
+        >
+          <span
+            class="w-0.5 h-full rounded-full transition-colors group-hover/resize:bg-primary group-focus-visible/resize:bg-primary"
+            :class="tray.resizing.value ? 'bg-primary' : 'bg-transparent'"
+          />
+        </div>
+      </UTooltip>
       <aside
         class="w-full lg:absolute lg:inset-0 rounded-lg ring ring-default p-3 flex flex-col gap-2"
         :class="overDate === null && 'bg-primary/10'"

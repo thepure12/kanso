@@ -1,5 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
 import BoardCalendarView from '~/components/BoardCalendarView.vue'
 import type { Card } from '#shared/types/board'
 
@@ -56,5 +57,47 @@ describe('BoardCalendarView', () => {
   it('does not let viewers drag', async () => {
     const w = await mount(false)
     expect(w.find('[data-card="a"]').attributes('draggable')).toBe('false')
+  })
+
+  describe('tray width', () => {
+    afterEach(() => localStorage.removeItem('kanban:calendar-tray-width'))
+    const trayWidth = (w: Awaited<ReturnType<typeof mount>>) =>
+      (w.find('[data-calendar-tray]').element as HTMLElement).style.getPropertyValue('--tray-width')
+
+    it('loads the stored width', async () => {
+      localStorage.setItem('kanban:calendar-tray-width', '400')
+      const w = await mount()
+      await nextTick()
+      expect(trayWidth(w)).toBe('400px')
+      expect(w.find('[data-tray-resize]').attributes('aria-valuenow')).toBe('400')
+    })
+
+    it('resizes with the keyboard, saves, and resets with Home', async () => {
+      const w = await mount()
+      const handle = w.find('[data-tray-resize]')
+      expect(trayWidth(w)).toBe('256px')
+      await handle.trigger('keydown', { key: 'ArrowLeft' })
+      expect(trayWidth(w)).toBe('272px')
+      expect(localStorage.getItem('kanban:calendar-tray-width')).toBe('272')
+      await handle.trigger('keydown', { key: 'ArrowRight', shiftKey: true })
+      expect(trayWidth(w)).toBe('208px')
+      await handle.trigger('keydown', { key: 'Home' })
+      expect(trayWidth(w)).toBe('256px')
+      expect(localStorage.getItem('kanban:calendar-tray-width')).toBeNull()
+    })
+
+    it('widens when the left edge is dragged left', async () => {
+      const w = await mount()
+      const handle = w.find('[data-tray-resize]')
+      await handle.trigger('pointerdown', { button: 0, clientX: 500, pointerId: 1 })
+      handle.element.dispatchEvent(new PointerEvent('pointermove', { clientX: 400, pointerId: 1 }))
+      handle.element.dispatchEvent(new PointerEvent('pointerup', { clientX: 400, pointerId: 1 }))
+      await nextTick()
+      // happy-dom draws no layout, so the drag starts from the stored width.
+      expect(trayWidth(w)).toBe('356px')
+      expect(localStorage.getItem('kanban:calendar-tray-width')).toBe('356')
+      await handle.trigger('dblclick')
+      expect(trayWidth(w)).toBe('256px')
+    })
   })
 })

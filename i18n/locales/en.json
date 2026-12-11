@@ -1853,7 +1853,9 @@
     "noStart": "No start date",
     "dragHint": "Drag cards onto a day to set the date, or here to clear it.",
     "noneThisMonth": "No cards this month",
-    "tapHint": "Tap a card to change its dates"
+    "tapHint": "Tap a card to change its dates",
+    "resizeTray": "Resize the list of cards without a date",
+    "resizeHint": "Drag to resize, double-click to reset"
   },
   "boardFields": {
     "title": "Fields",
