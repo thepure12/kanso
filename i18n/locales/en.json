@@ -1856,7 +1856,8 @@
     "tapHint": "Tap a card to change its dates",
     "resizeTray": "Resize the list of cards without a date",
     "resizeHint": "Drag to resize, double-click to reset",
-    "fullTitles": "Show full card titles"
+    "fullTitles": "Show full card titles",
+    "fullTitlesShort": "Full titles"
   },
   "boardFields": {
     "title": "Fields",

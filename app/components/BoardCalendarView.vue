@@ -78,12 +78,14 @@ const tray = useCalendarTrayWidth()
           {{ monthTitle(month, locale) }}
         </h2>
         <UTooltip :text="t('calendar.fullTitles')">
+          <!-- Labelled and filled in the accent colour while on, with a check, so the state shows at a glance. -->
           <UButton
             icon="i-lucide-wrap-text"
-            color="neutral"
-            :variant="fullTitles ? 'soft' : 'ghost'"
+            :trailing-icon="fullTitles ? 'i-lucide-check' : undefined"
+            :label="t('calendar.fullTitlesShort')"
+            :color="fullTitles ? 'primary' : 'neutral'"
+            :variant="fullTitles ? 'solid' : 'outline'"
             class="ms-auto"
-            :aria-label="t('calendar.fullTitles')"
             :aria-pressed="fullTitles"
             data-full-titles
             @click="setCalendarFullTitles(!fullTitles)"

@@ -1856,7 +1856,8 @@
     "tapHint": "Tippe auf eine Karte, um ihre Termine zu ändern",
     "resizeTray": "Breite der Liste ohne Datum ändern",
     "resizeHint": "Ziehen zum Ändern der Breite, Doppelklick zum Zurücksetzen",
-    "fullTitles": "Kartentitel vollständig zeigen"
+    "fullTitles": "Kartentitel vollständig zeigen",
+    "fullTitlesShort": "Ganze Titel"
   },
   "boardFields": {
     "title": "Felder",
