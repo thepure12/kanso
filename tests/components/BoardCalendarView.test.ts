@@ -100,4 +100,27 @@ describe('BoardCalendarView', () => {
       expect(trayWidth(w)).toBe('256px')
     })
   })
+
+  it('shows full card titles once switched on and remembers it', async () => {
+    localStorage.removeItem('kanban:calendar-full-titles')
+    const w = await mount()
+    expect(w.find('[data-card="a"]').classes()).toContain('truncate')
+    await w.find('[data-full-titles]').trigger('click')
+    expect(w.find('[data-card="a"]').classes()).not.toContain('truncate')
+    expect(w.find('[data-card="b"]').classes()).toContain('wrap-break-word')
+    expect(w.find('[data-full-titles]').attributes('aria-pressed')).toBe('true')
+    expect(localStorage.getItem('kanban:calendar-full-titles')).toBe('1')
+    await w.find('[data-full-titles]').trigger('click')
+    expect(w.find('[data-card="a"]').classes()).toContain('truncate')
+    expect(localStorage.getItem('kanban:calendar-full-titles')).toBeNull()
+  })
+
+  it('reads the stored choice after mount', async () => {
+    localStorage.setItem('kanban:calendar-full-titles', '1')
+    const w = await mount()
+    await nextTick()
+    expect(w.find('[data-card="a"]').classes()).not.toContain('truncate')
+    await w.find('[data-full-titles]').trigger('click')
+    expect(localStorage.getItem('kanban:calendar-full-titles')).toBeNull()
+  })
 })

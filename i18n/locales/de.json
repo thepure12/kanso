@@ -1855,7 +1855,8 @@
     "noneThisMonth": "Keine Karten in diesem Monat",
     "tapHint": "Tippe auf eine Karte, um ihre Termine zu ändern",
     "resizeTray": "Breite der Liste ohne Datum ändern",
-    "resizeHint": "Ziehen zum Ändern der Breite, Doppelklick zum Zurücksetzen"
+    "resizeHint": "Ziehen zum Ändern der Breite, Doppelklick zum Zurücksetzen",
+    "fullTitles": "Kartentitel vollständig zeigen"
   },
   "boardFields": {
     "title": "Felder",

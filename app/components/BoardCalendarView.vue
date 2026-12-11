@@ -24,6 +24,11 @@ const agenda = computed(() => weeks.value.flat()
   .flatMap(d => byDate.value.get(d)?.length ? [{ date: d, cards: byDate.value.get(d)! }] : []))
 const tagColor = (card: Card) => props.tags.find(t => card.tagIds.includes(t.id))?.color
 
+// Full titles wrap over several lines instead of being cut to one (personal, all boards).
+const fullTitles = useCalendarFullTitles()
+onMounted(loadCalendarFullTitles)
+const titleClass = computed(() => fullTitles.value ? 'wrap-break-word' : 'truncate')
+
 // Drag and drop between days (native HTML drag events; editors only).
 const draggingId = ref<string | null>(null)
 const overDate = ref<string | null | undefined>(undefined)
@@ -72,7 +77,19 @@ const tray = useCalendarTrayWidth()
         <h2 class="text-lg font-semibold ms-1" aria-live="polite">
           {{ monthTitle(month, locale) }}
         </h2>
-        <USelect v-model="mode" :items="modeItems" icon="i-lucide-calendar" class="w-36 ms-auto" :aria-label="t('calendar.placeBy')" />
+        <UTooltip :text="t('calendar.fullTitles')">
+          <UButton
+            icon="i-lucide-wrap-text"
+            color="neutral"
+            :variant="fullTitles ? 'soft' : 'ghost'"
+            class="ms-auto"
+            :aria-label="t('calendar.fullTitles')"
+            :aria-pressed="fullTitles"
+            data-full-titles
+            @click="setCalendarFullTitles(!fullTitles)"
+          />
+        </UTooltip>
+        <USelect v-model="mode" :items="modeItems" icon="i-lucide-calendar" class="w-36" :aria-label="t('calendar.placeBy')" />
       </div>
       <ol class="sm:hidden flex flex-col gap-3" :aria-label="monthTitle(month, locale)">
         <li v-for="day in agenda" :key="day.date" class="flex gap-3">
@@ -85,7 +102,8 @@ const tray = useCalendarTrayWidth()
               v-for="card in day.cards"
               :key="card.id"
               type="button"
-              class="text-left text-sm rounded px-2 py-1.5 bg-default ring ring-default truncate border-s-4"
+              class="text-left text-sm rounded px-2 py-1.5 bg-default ring ring-default border-s-4"
+              :class="titleClass"
               :style="{ borderInlineStartColor: tagColor(card) ?? 'var(--ui-border-accented)' }"
               @click="emit('open', card.id)"
             >
@@ -125,13 +143,13 @@ const tray = useCalendarTrayWidth()
               class="text-xs self-end size-6 grid place-items-center rounded-full"
               :class="date === props.today ? 'bg-primary text-inverted font-semibold' : ''"
             >{{ Number(date.slice(8)) }}</span>
-            <UTooltip v-for="card in byDate.get(date) ?? []" :key="card.id" :text="card.title">
+            <UTooltip v-for="card in byDate.get(date) ?? []" :key="card.id" :text="card.title" :disabled="fullTitles">
               <button
                 type="button"
                 :draggable="props.canEdit"
                 :data-card="card.id"
-                class="text-left text-xs rounded px-1.5 py-1 bg-default ring ring-default hover:ring-primary/50 truncate border-s-4"
-                :class="[draggingId === card.id && 'opacity-40', props.canEdit && 'cursor-grab']"
+                class="text-left text-xs rounded px-1.5 py-1 bg-default ring ring-default hover:ring-primary/50 border-s-4"
+                :class="[titleClass, draggingId === card.id && 'opacity-40', props.canEdit && 'cursor-grab']"
                 :style="{ borderInlineStartColor: tagColor(card) ?? 'var(--ui-border-accented)' }"
                 @click="emit('open', card.id)"
                 @dragstart="dragStart(card, $event)"
@@ -183,13 +201,13 @@ const tray = useCalendarTrayWidth()
           {{ t(mode === 'due' ? 'calendar.noDue' : 'calendar.noStart') }} <span class="text-muted font-normal">· {{ undated.length }}</span>
         </h3>
         <div class="flex flex-col gap-2 overflow-y-auto max-h-80 lg:max-h-none lg:flex-1 lg:min-h-0 -mx-1 px-1 py-0.5">
-          <UTooltip v-for="card in undated" :key="card.id" :text="card.title">
+          <UTooltip v-for="card in undated" :key="card.id" :text="card.title" :disabled="fullTitles">
             <button
               type="button"
               :draggable="props.canEdit"
               :data-card="card.id"
-              class="shrink-0 text-left text-sm rounded px-2 py-1 bg-default ring ring-default hover:ring-primary/50 truncate border-s-4"
-              :class="[draggingId === card.id && 'opacity-40', props.canEdit && 'cursor-grab']"
+              class="shrink-0 text-left text-sm rounded px-2 py-1 bg-default ring ring-default hover:ring-primary/50 border-s-4"
+              :class="[titleClass, draggingId === card.id && 'opacity-40', props.canEdit && 'cursor-grab']"
               :style="{ borderInlineStartColor: tagColor(card) ?? 'var(--ui-border-accented)' }"
               @click="emit('open', card.id)"
               @dragstart="dragStart(card, $event)"
