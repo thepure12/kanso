@@ -728,21 +728,28 @@ describe('board automations', () => {
     for (const a of [scoped, move]) expect((await bob.req(`/api/automations/${a.id}`, { method: 'DELETE' })).status).toBe(200)
   })
 
-  it('takes a card instead of a column; cards can skip board automations', async () => {
+  it('takes a card, with or without a column; cards can skip board automations', async () => {
     const card = await newCard('Own automations')
     const post = (body: unknown) => bob.req<BoardAutomation>(`/api/boards/${board.id}/automations`, { method: 'POST', body })
     const { status, data: move } = await post({ kind: 'move_card', days: 2, cardId: card.id, targetColumnId: col('Done').id })
     expect(status).toBe(200)
-    expect(move).toMatchObject({ kind: 'move_card', cardId: card.id, columnId: null })
-    expect((await post({ kind: 'notify_stale', days: 2, cardId: card.id, columnId: col('Review').id })).status).toBe(400)
+    expect(move).toMatchObject({ kind: 'move_card', cardId: card.id, columnId: null, reopen: false })
     expect((await post({ kind: 'move_card', days: 2, targetColumnId: col('Done').id })).status).toBe(400)
+    // A card and a column: that card while it is in that column, e.g. back from Done, reopened.
+    const { status: cycleStatus, data: cycle } = await post({ kind: 'move_card', days: 5, cardId: card.id, columnId: col('Done').id, targetColumnId: col('Backlog').id, reopen: true })
+    expect(cycleStatus).toBe(200)
+    expect(cycle).toMatchObject({ cardId: card.id, columnId: col('Done').id, targetColumnId: col('Backlog').id, reopen: true })
+    const { data: stale } = await post({ kind: 'notify_stale', days: 2, cardId: card.id, columnId: col('Review').id })
+    expect(stale).toMatchObject({ kind: 'notify_stale', cardId: card.id, columnId: col('Review').id })
+    expect(stale).not.toHaveProperty('reopen')
 
     const skipped = await bob.req<Card>(`/api/cards/${card.id}`, { method: 'PATCH', body: { skipAutomations: true } })
     expect(skipped.data.skipAutomations).toBe(true)
     const { data } = await alice.req<BoardDetail>(`/api/boards/${board.id}`)
     expect(data.cards.find(c => c.id === card.id)!.skipAutomations).toBe(true)
     expect(data.automations.find(a => a.id === move.id)).toMatchObject({ cardId: card.id })
-    expect((await bob.req(`/api/automations/${move.id}`, { method: 'DELETE' })).status).toBe(200)
+    expect(data.automations.find(a => a.id === cycle.id)).toMatchObject({ reopen: true })
+    for (const a of [move, cycle, stale]) expect((await bob.req(`/api/automations/${a.id}`, { method: 'DELETE' })).status).toBe(200)
   })
 
   it('schedules and deletes one-shot card actions', async () => {

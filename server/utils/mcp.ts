@@ -855,12 +855,13 @@ function buildMcpServer(caller: McpCaller): { server: McpServer, registry: Regis
   server.registerTool('create_automation', {
     description: 'Add a time-based automation (runs hourly on open cards: not archived, not in the last column; '
       + 'with columnId only on the cards in that column, the last column included; with cardId only on that card, '
-      + 'also when it skips automations). '
+      + 'also when it skips automations; with both, only while that card is in that column, so the card can cycle, '
+      + 'e.g. after 5 days in Done back to To do). '
       + 'archive_done: archive cards in the last column (or columnId) for `days` days. tag_stale: add tagId to cards without activity for `days` days. '
       + 'notify_stale: notify assignees and watchers of cards without activity for `days` days. '
       + 'raise_priority: set `priority` on cards due within `days` days (0 = today) or overdue. '
       + 'move_card: move cards that have been in columnId (or cardId\'s current column) for `days` days to the end of targetColumnId '
-      + '(column rules run; one per column or card). '
+      + '(column rules run; one per column or card); reopen marks the moved card open again. '
       + 'days is 1-365 (raise_priority 0-365).',
     inputSchema: {
       boardId: id,
@@ -869,8 +870,9 @@ function buildMcpServer(caller: McpCaller): { server: McpServer, registry: Regis
       tagId: id.optional().describe('tag_stale only'),
       priority: z.enum(priorities).optional().describe('raise_priority only'),
       columnId: id.optional().describe('Limit to the cards in this column; move_card needs it or cardId'),
-      cardId: id.optional().describe('Limit to this card (not with columnId)'),
+      cardId: id.optional().describe('Limit to this card (with columnId: while it is in that column)'),
       targetColumnId: id.optional().describe('move_card only: where the cards go'),
+      reopen: z.boolean().optional().describe('move_card only: mark the moved card open again (not complete)'),
     },
     annotations: write,
   }, ({ boardId, ...body }) => run(() => call(`/api/boards/${boardId}/automations`, { method: 'POST', body })))

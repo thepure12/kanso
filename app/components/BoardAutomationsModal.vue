@@ -54,7 +54,9 @@ function describe(a: BoardAutomation | NewBoardAutomation) {
   const column = columnTitle(a.columnId)
   const target = a.kind === 'move_card' ? columnTitle(a.targetColumnId) : ''
   const priority = a.kind === 'raise_priority' ? t(`priority.${a.priority}`) : ''
-  // One card: its own wording. raise_priority has three forms: due today, within a day, within {n} days.
+  // One card: its own wording, naming the column it is limited to. raise_priority has three forms:
+  // due today, within a day, within {n} days.
+  if (a.cardId && a.columnId) return t(`automations.cardColumnText.${a.kind}`, { n: a.days, column, target, priority }, a.days)
   if (a.cardId) return t(`automations.cardText.${a.kind}`, { n: a.days, target, priority }, a.days)
   if (a.kind === 'raise_priority') return t('automations.text.raise_priority', { n: a.days, priority }, a.days)
   if (a.kind === 'move_card') return t('automations.text.move_card', { n: a.days, column, target }, a.days)
@@ -78,8 +80,15 @@ const kindItems = computed(() => boardAutomationKinds.map(k => ({
 const priorityItems = computed(() => priorities.map(p => ({ label: t(`priority.${p}`), value: p })))
 // Select items cannot have a null or empty value (Reka uses '' to clear), so ALL stands for no column.
 const ALL = 'all'
+// On a card, ALL means the card's current column (move_card), the last column (archive_done)
+// or any column but the last (the others).
+const allLabel = computed(() => {
+  if (!cardMode.value) return t('automations.allColumns')
+  if (draft.kind === 'move_card') return t('automations.card.anyColumn')
+  return t(draft.kind === 'archive_done' ? 'automations.card.lastColumn' : 'automations.card.openColumns')
+})
 const scopeItems = computed(() => [
-  { label: t('automations.allColumns'), value: ALL, color: null as string | null },
+  { label: allLabel.value, value: ALL, color: null as string | null },
   ...props.columns.map(c => ({ label: c.title, value: c.id, color: c.color })),
 ])
 const targetItems = computed(() => props.columns.filter(c => c.id !== draft.columnId).map(c => ({ label: c.title, value: c.id, color: c.color })))
@@ -91,6 +100,7 @@ const defaults = () => ({
   priority: 'high' as Priority,
   columnId: (props.card ? ALL : props.columnId ?? ALL) as string | undefined,
   targetColumnId: undefined as string | undefined,
+  reopen: false,
 })
 const draft = reactive(defaults())
 // move_card needs a column (on the board); the target cannot be the same one.
@@ -102,7 +112,7 @@ watch(() => draft.kind, (k) => {
   if (k === 'move_card' && draft.columnId === ALL) draft.columnId = undefined
   else if (k !== 'move_card' && !draft.columnId) draft.columnId = ALL
 })
-const scopedColumn = computed(() => !cardMode.value && draft.columnId && draft.columnId !== ALL ? draft.columnId : null)
+const scopedColumn = computed(() => draft.columnId && draft.columnId !== ALL ? draft.columnId : null)
 
 const minDays = computed(() => draft.kind === 'raise_priority' ? 0 : 1)
 const valid = computed(() => draft.days >= minDays.value && draft.days <= 365
@@ -112,7 +122,7 @@ const valid = computed(() => draft.days >= minDays.value && draft.days <= 365
 function newAutomation(): NewBoardAutomation {
   const { kind, days } = draft
   const scope = { columnId: scopedColumn.value, cardId: props.card?.id ?? null }
-  if (kind === 'move_card') return { kind, days, ...scope, targetColumnId: draft.targetColumnId ?? '' }
+  if (kind === 'move_card') return { kind, days, ...scope, targetColumnId: draft.targetColumnId ?? '', reopen: draft.reopen }
   if (kind === 'tag_stale') return { kind, days, ...scope, tagId: draft.tagId ?? '' }
   if (kind === 'raise_priority') return { kind, days, ...scope, priority: draft.priority }
   return { kind, days, ...scope }
@@ -274,6 +284,9 @@ function schedule() {
             <p v-if="scopeText(a)" class="text-xs text-muted">
               {{ scopeText(a) }}
             </p>
+            <p v-if="a.kind === 'move_card' && a.reopen" class="text-xs text-muted">
+              {{ t('automations.reopens') }}
+            </p>
             <p class="text-xs text-muted">
               {{ a.lastRunAt ? t('automations.lastRun', { time: formatDateTime(a.lastRunAt, locale) }) : t('automations.neverRun') }}
             </p>
@@ -302,11 +315,14 @@ function schedule() {
             <UFormField :label="t('automations.kind')">
               <USelect v-model="draft.kind" :items="kindItems" class="w-full" />
             </UFormField>
-            <div v-if="!props.card || draft.kind === 'move_card'" class="flex flex-wrap gap-3">
-              <UFormField v-if="!props.card" :label="draft.kind === 'move_card' ? t('automations.fromColumn') : t('automations.column')" class="flex-1 min-w-40">
+            <div class="flex flex-wrap gap-3">
+              <UFormField
+                :label="draft.kind === 'move_card' ? t('automations.fromColumn') : props.card ? t('automations.card.inColumn') : t('automations.column')"
+                class="flex-1 min-w-40"
+              >
                 <USelect
                   v-model="draft.columnId"
-                  :items="draft.kind === 'move_card' ? scopeItems.slice(1) : scopeItems"
+                  :items="draft.kind === 'move_card' && !props.card ? scopeItems.slice(1) : scopeItems"
                   :placeholder="t('automations.chooseColumn')"
                   class="w-full"
                 >
@@ -323,6 +339,12 @@ function schedule() {
                 </USelect>
               </UFormField>
             </div>
+            <UCheckbox
+              v-if="draft.kind === 'move_card'"
+              v-model="draft.reopen"
+              :label="t('automations.reopen')"
+              :description="t('automations.reopenHelp')"
+            />
             <div class="flex flex-wrap gap-3">
               <UFormField :label="t('automations.days')" class="w-32">
                 <UInputNumber v-model="draft.days" :min="minDays" :max="365" />
@@ -352,6 +374,9 @@ function schedule() {
               {{ describe(newAutomation()) }}
               <template v-if="scopeText(newAutomation())">
                 · {{ scopeText(newAutomation()) }}
+              </template>
+              <template v-if="draft.kind === 'move_card' && draft.reopen">
+                · {{ t('automations.reopens') }}
               </template>
             </p>
             <UButton type="submit" icon="i-lucide-plus" :label="t('common.add')" :disabled="!valid" />

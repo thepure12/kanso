@@ -42,10 +42,10 @@ const age = (cardId: string, days: number) => owner.begin(sql => [
   sql`update card_activity set created_at = created_at - make_interval(days => ${days}) where card_id = ${cardId}`,
 ])
 
-type Extra = { tagId?: string, priority?: string, columnId?: string, targetColumnId?: string, cardId?: string }
+type Extra = { tagId?: string, priority?: string, columnId?: string, targetColumnId?: string, cardId?: string, reopen?: boolean }
 const automate = (userId: string, kind: string, days: number, extra: Extra = {}) =>
-  as(userId, async sql => (await sql`insert into board_automations (board_id, kind, days, tag_id, priority, column_id, target_column_id, card_id)
-    values (${boardId}, ${kind}, ${days}, ${extra.tagId ?? null}, ${extra.priority ?? null}, ${extra.columnId ?? null}, ${extra.targetColumnId ?? null}, ${extra.cardId ?? null})
+  as(userId, async sql => (await sql`insert into board_automations (board_id, kind, days, tag_id, priority, column_id, target_column_id, card_id, reopen)
+    values (${boardId}, ${kind}, ${days}, ${extra.tagId ?? null}, ${extra.priority ?? null}, ${extra.columnId ?? null}, ${extra.targetColumnId ?? null}, ${extra.cardId ?? null}, ${extra.reopen ?? false})
     returning id`)[0]!.id as string)
 
 /** A column between Todo and Done (Done stays last), so a test has its own cards. */
@@ -348,8 +348,6 @@ describe('board automations', () => {
     const other = await newCard(col)
     await age(mine, 5)
     await age(other, 5)
-    // Not with a column too.
-    await rejectsWith(automate(editor.id, 'notify_stale', 3, { cardId: mine, columnId: col }), '23514')
     await as(editor.id, sql => sql`update cards set skip_automations = true where id = ${mine}`)
     const id = await automate(editor.id, 'tag_stale', 3, { tagId, cardId: mine })
     try {
@@ -397,6 +395,68 @@ describe('board automations', () => {
     }
     // move_card needs a column or a card.
     await rejectsWith(automate(editor.id, 'move_card', 2, { targetColumnId: doneId }), '23514')
+  })
+
+  it('a card with a column too: only while the card is in that column', async () => {
+    const col = await newColumn('Card and column')
+    const mine = await newCard(col)
+    const other = await newCard(col)
+    const elsewhere = await newCard(todoId)
+    await age(mine, 5)
+    await age(other, 5)
+    await age(elsewhere, 5)
+    const here = await automate(editor.id, 'tag_stale', 3, { tagId, cardId: mine, columnId: col })
+    const there = await automate(editor.id, 'notify_stale', 3, { cardId: elsewhere, columnId: col })
+    try {
+      expect(await run(here)).toEqual([mine])
+      expect(await run(there)).toEqual([])
+    }
+    finally {
+      await remove(here)
+      await remove(there)
+    }
+  })
+
+  it('a card\'s move_card with a column cycles: back from Done each time, reopened', async () => {
+    const cycle = await newColumn('Cycle')
+    const card = await newCard(cycle)
+    // Waits in its own column: the automation only counts days in Done.
+    await age(card, 10)
+    const id = await automate(editor.id, 'move_card', 5, { cardId: card, columnId: doneId, targetColumnId: cycle, reopen: true })
+    try {
+      expect(await run(id)).toEqual([])
+      for (let round = 0; round < 2; round++) {
+        await as(editor.id, sql => sql`update cards set column_id = ${doneId}, completed_at = now() where id = ${card}`)
+        await age(card, 3)
+        expect(await run(id)).toEqual([])
+        await age(card, 3)
+        expect(await run(id)).toEqual([card])
+        const [row] = await owner`select column_id, completed_at from cards where id = ${card}`
+        expect(row).toMatchObject({ column_id: cycle, completed_at: null })
+        const kinds = (await owner`select kind, actor_id, data from card_activity where card_id = ${card} order by created_at desc limit 2`)
+        expect(kinds.map(k => k.kind).sort()).toEqual(['moved', 'reopened'])
+        expect(kinds.every(k => k.actor_id === null && k.data.automation === true)).toBe(true)
+      }
+    }
+    finally {
+      await remove(id)
+    }
+  })
+
+  it('a move_card without reopen leaves a completed card complete; reopen is move_card only', async () => {
+    const col = await newColumn('Keep complete')
+    const card = await newCard(col)
+    await as(editor.id, sql => sql`update cards set completed_at = now() where id = ${card}`)
+    await age(card, 3)
+    const id = await automate(editor.id, 'move_card', 2, { cardId: card, columnId: col, targetColumnId: todoId })
+    try {
+      expect(await run(id)).toEqual([card])
+      expect((await owner`select completed_at from cards where id = ${card}`)[0]!.completed_at).not.toBeNull()
+    }
+    finally {
+      await remove(id)
+    }
+    await rejectsWith(automate(editor.id, 'archive_done', 2, { cardId: card, reopen: true }), '23514')
   })
 
   it('deleting the card deletes its automations', async () => {

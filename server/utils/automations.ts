@@ -9,6 +9,7 @@ export const boardAutomationFields = {
   columnId: schema.boardAutomations.columnId,
   targetColumnId: schema.boardAutomations.targetColumnId,
   cardId: schema.boardAutomations.cardId,
+  reopen: schema.boardAutomations.reopen,
   active: schema.boardAutomations.active,
   lastRunAt: schema.boardAutomations.lastRunAt,
 }
@@ -22,6 +23,7 @@ type AutomationRow = {
   columnId: string | null
   targetColumnId: string | null
   cardId: string | null
+  reopen: boolean
   active: boolean
   lastRunAt: Date | null
 }
@@ -38,7 +40,7 @@ export function toBoardAutomation(r: AutomationRow): BoardAutomation {
     case 'raise_priority':
       return { ...base, kind: r.kind, priority: r.priority! }
     case 'move_card':
-      return { ...base, kind: r.kind, targetColumnId: r.targetColumnId! }
+      return { ...base, kind: r.kind, targetColumnId: r.targetColumnId!, reopen: r.reopen }
   }
 }
 

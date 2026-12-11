@@ -664,8 +664,10 @@ export const columnRules = pgTable('column_rules', {
 // move_card: moves cards that have been in column_id for `days` days to the end of target_column_id.
 // column_id (optional except for move_card, fixed at creation) limits an automation to the cards
 // in that column (the last column too); archive_done then counts the days in that column.
-// card_id (fixed at creation, not with column_id) limits it to one card; move_card then counts
+// card_id (fixed at creation) limits it to one card; with column_id too only while the card is in
+// that column (0199: "after 5 days in Done, back to To do" each time), without it move_card counts
 // the days in the card's current column. Cards with skip_automations only get their own.
+// reopen (move_card only) marks the moved card open again.
 export const boardAutomations = pgTable('board_automations', {
   id: uuid('id').primaryKey().defaultRandom(),
   boardId: uuid('board_id').notNull().references(() => boards.id, { onDelete: 'cascade' }),
@@ -676,6 +678,8 @@ export const boardAutomations = pgTable('board_automations', {
   columnId: uuid('column_id'),
   targetColumnId: uuid('target_column_id'),
   cardId: uuid('card_id'),
+  // move_card only: the moved card is marked open again (completed_at cleared).
+  reopen: boolean('reopen').notNull().default(false),
   active: boolean('active').notNull().default(true),
   lastRunAt: timestamp('last_run_at', { withTimezone: true }),
   createdAt: createdAt(),
@@ -685,7 +689,7 @@ export const boardAutomations = pgTable('board_automations', {
   foreignKey({ columns: [t.columnId, t.boardId], foreignColumns: [columns.id, columns.boardId], name: 'board_automations_column_board_fk' }).onDelete('cascade'),
   foreignKey({ columns: [t.targetColumnId, t.boardId], foreignColumns: [columns.id, columns.boardId], name: 'board_automations_target_board_fk' }).onDelete('cascade'),
   foreignKey({ columns: [t.cardId, t.boardId], foreignColumns: [cards.id, cards.boardId], name: 'board_automations_card_board_fk' }).onDelete('cascade'),
-  check('board_automations_scope', sql`${t.columnId} is null or ${t.cardId} is null`),
+  check('board_automations_reopen', sql`not ${t.reopen} or ${t.kind}::text = 'move_card'`),
   check('board_automations_kind_fields', sql`case ${t.kind}::text
     when 'archive_done' then ${t.days} between 1 and 365 and ${t.tagId} is null and ${t.priority} is null and ${t.targetColumnId} is null
     when 'tag_stale' then ${t.days} between 1 and 365 and ${t.tagId} is not null and ${t.priority} is null and ${t.targetColumnId} is null

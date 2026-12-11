@@ -2343,12 +2343,23 @@
       "raise_priority": "Raise this card to {priority} when it is due today or overdue | Raise this card to {priority} when it is due within a day | Raise this card to {priority} when it is due within {n} days",
       "move_card": "Move this card to {target} after a day in a column | Move this card to {target} after {n} days in a column"
     },
+    "cardColumnText": {
+      "archive_done": "Archive this card after a day in {column} | Archive this card after {n} days in {column}",
+      "tag_stale": "Tag this card when it has had no activity for a day in {column} | Tag this card when it has had no activity for {n} days in {column}",
+      "notify_stale": "Notify assignees and watchers when this card has had no activity for a day in {column} | Notify assignees and watchers when this card has had no activity for {n} days in {column}",
+      "raise_priority": "Raise this card to {priority} while in {column} when it is due today or overdue | Raise this card to {priority} while in {column} when it is due within a day | Raise this card to {priority} while in {column} when it is due within {n} days",
+      "move_card": "Move this card from {column} to {target} after a day there | Move this card from {column} to {target} after {n} days there"
+    },
     "card": {
       "title": "Automations: {card}",
-      "description": "Checked every hour. Changes show up in the activity log as made by Automation.",
+      "description": "Checked every hour. An automation limited to a column runs each time the card is there, so the card can come round again, e.g. after 5 days in Done back to To do. Changes show up in the activity log as made by Automation.",
       "skip": "Skip board and column automations",
       "skipHelp": "Automations of the whole board or of a column leave this card alone. The automations and scheduled actions of this card still run.",
-      "recurring": "Automations of this card"
+      "recurring": "Automations of this card",
+      "inColumn": "In column",
+      "anyColumn": "Any column",
+      "lastColumn": "The last column",
+      "openColumns": "Any column but the last"
     },
     "scheduled": {
       "title": "Scheduled actions",
@@ -2371,7 +2382,10 @@
       "notePlaceholder": "Optional, sent with the reminder",
       "add": "Schedule",
       "delete": "Delete scheduled action"
-    }
+    },
+    "reopen": "Mark the card open again",
+    "reopenHelp": "A card marked complete is open again after the move, for cards that come round again.",
+    "reopens": "Marks the card open again"
   },
   "boardRules": {
     "title": "Rules",

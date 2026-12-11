@@ -2343,12 +2343,23 @@
       "raise_priority": "Diese Karte auf {priority} setzen, wenn sie heute fällig oder überfällig ist | Diese Karte auf {priority} setzen, wenn sie innerhalb eines Tages fällig ist | Diese Karte auf {priority} setzen, wenn sie innerhalb von {n} Tagen fällig ist",
       "move_card": "Diese Karte nach einem Tag in einer Spalte nach {target} verschieben | Diese Karte nach {n} Tagen in einer Spalte nach {target} verschieben"
     },
+    "cardColumnText": {
+      "archive_done": "Diese Karte nach einem Tag in {column} archivieren | Diese Karte nach {n} Tagen in {column} archivieren",
+      "tag_stale": "Diese Karte markieren, wenn sie in {column} einen Tag keine Aktivität hatte | Diese Karte markieren, wenn sie in {column} {n} Tage keine Aktivität hatte",
+      "notify_stale": "Zugewiesene und Beobachtende benachrichtigen, wenn diese Karte in {column} einen Tag keine Aktivität hatte | Zugewiesene und Beobachtende benachrichtigen, wenn diese Karte in {column} {n} Tage keine Aktivität hatte",
+      "raise_priority": "Diese Karte in {column} auf {priority} setzen, wenn sie heute fällig oder überfällig ist | Diese Karte in {column} auf {priority} setzen, wenn sie innerhalb eines Tages fällig ist | Diese Karte in {column} auf {priority} setzen, wenn sie innerhalb von {n} Tagen fällig ist",
+      "move_card": "Diese Karte nach einem Tag in {column} nach {target} verschieben | Diese Karte nach {n} Tagen in {column} nach {target} verschieben"
+    },
     "card": {
       "title": "Automatisierungen: {card}",
-      "description": "Wird stündlich geprüft. Änderungen erscheinen im Verlauf als von „Automatisierung“.",
+      "description": "Wird stündlich geprüft. Eine auf eine Spalte beschränkte Automatisierung läuft jedes Mal, wenn die Karte dort ist, so kann die Karte wiederkehren, z. B. nach 5 Tagen in Erledigt zurück nach Zu erledigen. Änderungen erscheinen im Verlauf als von „Automatisierung“.",
       "skip": "Board- und Spalten-Automatisierungen überspringen",
       "skipHelp": "Automatisierungen des ganzen Boards oder einer Spalte lassen diese Karte in Ruhe. Die Automatisierungen und geplanten Aktionen dieser Karte laufen weiter.",
-      "recurring": "Automatisierungen dieser Karte"
+      "recurring": "Automatisierungen dieser Karte",
+      "inColumn": "In Spalte",
+      "anyColumn": "Jede Spalte",
+      "lastColumn": "Die letzte Spalte",
+      "openColumns": "Jede Spalte außer der letzten"
     },
     "scheduled": {
       "title": "Geplante Aktionen",
@@ -2371,7 +2382,10 @@
       "notePlaceholder": "Optional, wird mit der Erinnerung gesendet",
       "add": "Planen",
       "delete": "Geplante Aktion löschen"
-    }
+    },
+    "reopen": "Karte wieder öffnen",
+    "reopenHelp": "Eine als erledigt markierte Karte ist nach dem Verschieben wieder offen, für Karten, die wiederkehren.",
+    "reopens": "Öffnet die Karte wieder"
   },
   "boardRules": {
     "title": "Regeln",

@@ -1387,6 +1387,20 @@
       "when": 1797004246333,
       "tag": "0197_column_watchers_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 198,
+      "version": "7",
+      "when": 1797006011244,
+      "tag": "0198_card_column_automations",
+      "breakpoints": true
+    },
+    {
+      "idx": 199,
+      "version": "7",
+      "when": 1797006018973,
+      "tag": "0199_card_column_automations_rls",
+      "breakpoints": true
     }
   ]
 }

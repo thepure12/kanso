@@ -147,9 +147,11 @@ export type NewColumnRuleRequest = NewColumnRule & { applyToExisting?: boolean }
  * archived and not in the last column. With `columnId` an automation only looks
  * at the (unarchived) cards in that column, the last column included; it is
  * fixed at creation, and deleting the column deletes the automation. With
- * `cardId` (instead of a column) it only looks at that card, also when the card
- * has skipAutomations; move_card then counts the days in the card's current
- * column. Changes show up in the activity log with no actor and `automation: true`.
+ * `cardId` it only looks at that card, also when the card has skipAutomations;
+ * with both, only while that card is in that column (a cycle of the card's own:
+ * "after 5 days in Done, back to To do", every time). A card's move_card without
+ * a column counts the days in the card's current column. Changes show up in the
+ * activity log with no actor and `automation: true`.
  */
 export type NewBoardAutomation = (
   /** Archives cards that have been in the last column (or in columnId) for `days` days (1-365). */
@@ -163,8 +165,9 @@ export type NewBoardAutomation = (
   /**
    * Moves cards that have been in columnId (or cardId's current column) for `days` days (1-365)
    * to the end of targetColumnId; column rules run. Needs columnId or cardId; one per column or card.
+   * reopen (default false) marks the moved card open again (completedAt cleared), fixed at creation.
    */
-  | { kind: 'move_card', days: number, targetColumnId: string }
+  | { kind: 'move_card', days: number, targetColumnId: string, reopen?: boolean }
 ) & { columnId?: string | null, cardId?: string | null }
 
 /**
