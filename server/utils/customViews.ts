@@ -1,17 +1,19 @@
 import { and, asc, count, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { CustomView, CustomViewSummary, ViewColumn } from '#shared/types/customViews'
 
-const { customViews: v, customViewColumns: vc, columns: c, boards: b } = schema
+const { customViews: v, customViewColumns: vc, columns: c, boards: b, teams: tm } = schema
 
 const columnFields = { columnId: c.id, boardId: c.boardId, boardName: b.name, title: c.title, color: c.color }
 
 /**
  * Columns the user may put into a view: every column they can see (the
  * columns policies; limited members only their visible ones) on unarchived
- * boards, by board name and column order.
+ * boards, by board name and column order. Each carries its board's team when
+ * the user can see the team (the picker's "all boards of a team").
  */
 export function loadViewableColumns(tx: Tx): Promise<ViewColumn[]> {
-  return tx.select(columnFields).from(c).innerJoin(b, eq(b.id, c.boardId))
+  return tx.select({ ...columnFields, teamId: tm.id, teamName: tm.name }).from(c).innerJoin(b, eq(b.id, c.boardId))
+    .leftJoin(tm, eq(tm.id, b.teamId))
     .where(isNull(b.archivedAt))
     .orderBy(asc(sql`lower(${b.name})`), asc(b.id), asc(c.position))
 }

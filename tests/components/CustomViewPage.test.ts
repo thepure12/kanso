@@ -378,6 +378,38 @@ describe('custom view page', () => {
     finally { route.query = {} }
   })
 
+  it('filters the cards of every tab and narrows the board view to the picked boards', async () => {
+    const w = await mountPage()
+    const filters = w.findComponent({ name: 'BoardFilters' })
+    expect(filters.exists()).toBe(true)
+    expect(filters.props('boards')).toEqual([{ id: 'b2', name: 'Beta' }, { id: 'b1', name: 'Alpha' }])
+    filters.vm.$emit('update:boardIds', ['b1'])
+    await nextTick()
+    expect(w.findAll('[data-column-id]').map(s => s.attributes('data-column-id'))).toEqual(['b1c2'])
+    filters.vm.$emit('update:boardIds', [])
+    filters.vm.$emit('update:modelValue', { text: 'beta', tagIds: [], assigneeIds: [], priorities: [], due: 'any', fields: {} })
+    await nextTick()
+    // Columns stay; only the matching cards show.
+    expect(w.findAll('[data-column-id]')).toHaveLength(2)
+    expect(w.text()).toContain('Beta work')
+    expect(w.text()).not.toContain('Review me')
+    expect(filters.props('shown')).toBe(1)
+    expect(filters.props('total')).toBe(1 + b1Cards.filter(c => c.columnId === 'b1c2').length)
+  })
+
+  it('applies the filters to the list view too', async () => {
+    route.query = { view: 'list' }
+    try {
+      const w = await mountPage()
+      w.findComponent({ name: 'BoardFilters' }).vm.$emit('update:boardIds', ['b2'])
+      await nextTick()
+      const list = w.find('[data-testid="view-list"]')
+      expect(list.text()).toContain('Beta work')
+      expect(list.text()).not.toContain('Review me')
+    }
+    finally { route.query = {} }
+  })
+
   it('offers the calendar and timeline views', async () => {
     for (const v of ['calendar', 'timeline']) {
       route.query = { view: v }
@@ -417,8 +449,20 @@ describe('CustomViewModal', () => {
   })
   it('keeps the column search when a column is picked, so several matches can be ticked in a row', async () => {
     const w = await mountSuspended(CustomViewModal, { props: { open: true }, global: { stubs: { UModal: Overlay } } })
-    const picker = w.findComponent({ name: 'USelectMenu' })
+    const picker = w.findAllComponents({ name: 'USelectMenu' }).find(c => c.props('multiple'))!
     expect(picker.exists()).toBe(true)
     expect(picker.props('resetSearchTermOnSelect')).toBe(false)
+  })
+
+  it('adds every column of a board picked as a whole, after the ones already chosen', async () => {
+    const w = await mountSuspended(CustomViewModal, { props: { open: true, view }, global: { stubs: { UModal: Overlay } } })
+    await new Promise(r => setTimeout(r, 0))
+    const boards = w.findAllComponents({ name: 'USelectMenu' }).find(c => !c.props('multiple'))!
+    const items = (boards.props('items') as { label: string, value?: string }[][]).flat()
+    expect(items.map(i => i.label)).toEqual(['Boards', 'Alpha', 'Beta'])
+    boards.vm.$emit('update:modelValue', items.find(i => i.label === 'Alpha')!.value)
+    await nextTick()
+    const rows = w.findAll('[data-testid="view-columns"] li').map(li => li.text())
+    expect(rows.map(r => r.split(' · ')[0])).toEqual(['Doing', 'Review', 'Todo'])
   })
 })

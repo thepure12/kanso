@@ -1026,6 +1026,7 @@
     "loadFailed": "Aktivität konnte nicht geladen werden"
   },
   "filters": {
+    "boards": "Boards",
     "clearPanel": "Filter zurücksetzen",
     "button": "Filter",
     "any": "Alle",
@@ -2834,6 +2835,14 @@
     "pickColumns": "Spalten wählen",
     "searchColumns": "Spalten oder Boards suchen…",
     "columnCount": "{count} Spalte | {count} Spalten",
+    "addBoards": "Ganze Boards",
+    "addBoardsHelp": "Fügt alle Spalten eines Boards hinzu oder aller Boards eines Teams. Spalten, die ein Board später bekommt, kommen nicht von selbst dazu.",
+    "pickBoards": "Board oder Team hinzufügen",
+    "searchBoards": "Boards oder Teams suchen…",
+    "teams": "Teams",
+    "boards": "Boards",
+    "teamBoards": "Alle Boards von {team}",
+    "boardCount": "{count} Board | {count} Boards",
     "moveUp": "Nach oben",
     "moveDown": "Nach unten",
     "removeColumn": "Spalte entfernen",

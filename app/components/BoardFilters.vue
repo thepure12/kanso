@@ -1,15 +1,27 @@
 <script setup lang="ts">
 import { priorities, type AssigneeGroup, type BoardField, type Member, type Tag } from '#shared/types/board'
 
-const props = defineProps<{ tags: Tag[], fields: BoardField[], members: Member[], assigneeGroups?: AssigneeGroup[], shown: number, total: number }>()
+const props = defineProps<{
+  tags: Tag[]
+  fields: BoardField[]
+  members: Member[]
+  assigneeGroups?: AssigneeGroup[]
+  /** Boards to filter by (custom views over several boards); the picker shows with two or more. */
+  boards?: { id: string, name: string }[]
+  shown: number
+  total: number
+}>()
 const filter = defineModel<CardFilter>({ required: true })
+/** Picked boards (ids of `boards`); empty = all. */
+const boardIds = defineModel<string[]>('boardIds', { default: () => [] })
 const { t } = useI18n()
 
-const active = computed(() => isFilterActive(filter.value))
+const boardFilter = computed(() => (props.boards?.length ?? 0) > 1)
+const active = computed(() => isFilterActive(filter.value) || !!boardIds.value.length)
 // Filters set in the panel (the search box sits outside it).
 const panelCount = computed(() => {
   const f = filter.value
-  return [f.tagIds.length, f.assigneeIds.length, f.priorities.length, f.due !== 'any', ...Object.values(f.fields).map(v => v.length)]
+  return [boardIds.value.length, f.tagIds.length, f.assigneeIds.length, f.priorities.length, f.due !== 'any', ...Object.values(f.fields).map(v => v.length)]
     .filter(Boolean).length
 })
 
@@ -60,6 +72,11 @@ const fieldFilters = computed(() => props.fields.filter(isFilterableField).map(f
 // Resets what the panel sets; the search text stays.
 function clearPanel() {
   filter.value = { ...emptyFilter(), text: filter.value.text }
+  boardIds.value = []
+}
+function clearAll() {
+  filter.value = emptyFilter()
+  boardIds.value = []
 }
 function setFieldFilter(fieldId: string, keys: string[]) {
   filter.value = { ...filter.value, fields: { ...filter.value.fields, [fieldId]: keys } }
@@ -82,6 +99,19 @@ const dueItems = computed(() => (['any', 'overdue', 'today', 'week', 'none', 'st
       </UButton>
       <template #content>
         <div class="p-4 w-[min(18rem,calc(100vw-2rem))] flex flex-col gap-3">
+          <UFormField v-if="boardFilter" :label="t('filters.boards')">
+            <USelectMenu
+              v-model="boardIds"
+              :items="props.boards"
+              value-key="id"
+              label-key="name"
+              multiple
+              :placeholder="t('filters.any')"
+              icon="i-lucide-square-kanban"
+              class="w-full"
+              data-testid="filter-boards"
+            />
+          </UFormField>
           <UFormField :label="t('filters.tags')">
             <USelectMenu
               v-model="filter.tagIds"
@@ -172,7 +202,7 @@ const dueItems = computed(() => (['any', 'overdue', 'today', 'week', 'none', 'st
         <span class="sr-only sm:hidden group-data-c1/tb:inline">{{ t('filters.shown', { shown: props.shown, total: props.total }, props.total) }}</span>
       </span>
       <!-- While the search box shows, its own x clears the text; this one is for the other filters. -->
-      <UButton v-if="panelCount || !showSearch" size="sm" color="neutral" variant="ghost" icon="i-lucide-x" :aria-label="t('common.clear')" @click="filter = emptyFilter()">
+      <UButton v-if="panelCount || !showSearch" size="sm" color="neutral" variant="ghost" icon="i-lucide-x" :aria-label="t('common.clear')" @click="clearAll">
         <span class="hidden sm:inline group-data-c1/tb:hidden">{{ t('common.clear') }}</span>
       </UButton>
     </template>

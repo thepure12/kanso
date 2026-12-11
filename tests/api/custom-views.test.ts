@@ -89,6 +89,19 @@ describe('custom views', () => {
     expect(bobs.some(c => c.boardId === boardB.id)).toBe(false)
   })
 
+  it('names the team of a team board among the columns one can pick', async () => {
+    const team = (await alice.req<{ id: string }>('/api/teams', { method: 'POST', body: { name: 'Views team' } })).data
+    try {
+      const boardId = (await alice.req<{ id: string }>('/api/boards', { method: 'POST', body: { name: 'Views T', teamId: team.id } })).data.id
+      const mine = (await alice.req<ViewColumn[]>('/api/views/columns')).data
+      const teamColumns = mine.filter(c => c.boardId === boardId)
+      expect(teamColumns.length).toBeGreaterThan(0)
+      expect(teamColumns.every(c => c.teamId === team.id && c.teamName === 'Views team')).toBe(true)
+      expect(mine.filter(c => c.boardId === boardA.id).every(c => c.teamId === null)).toBe(true)
+    }
+    finally { await alice.req(`/api/teams/${team.id}`, { method: 'DELETE' }) }
+  })
+
   it('creates, reads, edits and deletes a view of columns from two boards', async () => {
     const columnIds = [boardB.columns[0]!.id, boardA.columns[1]!.id]
     const created = await alice.req<CustomView>('/api/views', { method: 'POST', body: { name: 'Across', columnIds } })

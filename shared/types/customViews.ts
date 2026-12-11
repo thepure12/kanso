@@ -10,6 +10,9 @@ export interface ViewColumn {
   title: string
   /** Heading colour (#rrggbb) or null. */
   color: string | null
+  /** The board's team, when the person can see it (only in GET /api/views/columns). */
+  teamId?: string | null
+  teamName?: string | null
 }
 
 /** A person's own named set of columns from several boards (GET /api/views/:id). */

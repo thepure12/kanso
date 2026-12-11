@@ -1026,6 +1026,7 @@
     "loadFailed": "Could not load activity"
   },
   "filters": {
+    "boards": "Boards",
     "clearPanel": "Clear filters",
     "button": "Filters",
     "any": "Any",
@@ -2834,6 +2835,14 @@
     "pickColumns": "Pick columns",
     "searchColumns": "Search columns or boards…",
     "columnCount": "{count} column | {count} columns",
+    "addBoards": "Whole boards",
+    "addBoardsHelp": "Adds every column of a board, or of every board of a team. Columns added to a board later are not added by themselves.",
+    "pickBoards": "Add a board or team",
+    "searchBoards": "Search boards or teams…",
+    "teams": "Teams",
+    "boards": "Boards",
+    "teamBoards": "All boards of {team}",
+    "boardCount": "{count} board | {count} boards",
     "moveUp": "Move up",
     "moveDown": "Move down",
     "removeColumn": "Remove column",

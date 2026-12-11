@@ -38,6 +38,7 @@ onMounted(() => watch(() => view.value?.name, (name) => {
   if (name) boardTabs.remember({ id, name, kind: 'view' })
 }, { immediate: true }))
 defineShortcuts({
+  '/': () => { if (!dialogOpen()) filters.value?.focus() },
   'g-t': () => {
     const next = dialogOpen() ? null : stepBoardTab(boardTabs.tabs.value, id, 1)
     if (next) navigateTo(boardTabPath(next))
@@ -102,14 +103,60 @@ function syncSubscriptions(ids: string[]) {
 onMounted(() => watch(() => [boardIds.value, Object.keys(boards.value)] as const, ([ids]) => syncSubscriptions(ids), { immediate: true }))
 onBeforeUnmount(() => syncSubscriptions([]))
 
-// Columns of the view whose board loaded, with their cards in board order.
-const columns = computed(() => (view.value?.columns ?? []).flatMap((vc) => {
+// Columns of the view whose board loaded, with all their cards in board order.
+const allColumns = computed(() => (view.value?.columns ?? []).flatMap((vc) => {
   const board = boards.value[vc.boardId]
   const column = board?.columns.find(c => c.id === vc.columnId)
   if (!board || !column) return []
-  return [{ ...vc, column, title: column.title, color: column.color, board, cards: board.cards.filter(c => c.columnId === column.id) }]
+  const cards = board.cards.filter(c => c.columnId === column.id)
+  return [{ ...vc, column, title: column.title, color: column.color, board, cards, allCards: cards }]
 }))
-type ViewCol = (typeof columns.value)[number]
+type ViewCol = (typeof allColumns.value)[number]
+
+const today = ref(isoDate())
+let dayTimer: ReturnType<typeof setInterval> | undefined
+onMounted(() => { dayTimer = setInterval(() => { today.value = isoDate() }, 60_000) })
+onBeforeUnmount(() => clearInterval(dayTimer))
+
+// Boards, card tags, fields and people of the view's boards. Ids are unique across boards,
+// so they merge into one list; with several boards, field and assignee group names carry
+// their board's name, and card tags of the same name are one filter entry.
+const severalBoards = computed(() => new Set(allColumns.value.map(c => c.boardId)).size > 1)
+const viewBoards = computed(() => [...new Map(allColumns.value.map(c => [c.boardId, c.board])).values()])
+const mergedTags = computed(() => viewBoards.value.flatMap(b => b.tags))
+const mergedFields = computed(() => viewBoards.value.flatMap(b => b.fields))
+const mergedMembers = computed(() => [...new Map(viewBoards.value.flatMap(b => b.members).map((m): [string, Member] => [m.userId, m])).values()])
+const withBoardName = <T extends { name: string }>(board: BoardDetail, item: T): T =>
+  severalBoards.value ? { ...item, name: `${board.name} › ${item.name}` } : item
+const filterTags = computed(() => mergeTagsByName(mergedTags.value))
+const filterFields = computed(() => viewBoards.value.flatMap(b => b.fields.map(f => withBoardName(b, f))))
+const filterGroups = computed(() => viewBoards.value.flatMap(b => b.assigneeGroups.map(g => withBoardName(b, g))))
+const filterBoards = computed(() => viewBoards.value.map(b => ({ id: b.id, name: b.name })))
+
+// Filters as on the board page (page state), plus a board filter: every view tab shows only
+// the matching cards, and the board view only the picked boards' columns.
+const filter = ref(emptyFilter())
+const boardFilter = ref<string[]>([])
+// Forget filters on boards and fields that left the view or can no longer be filtered on.
+watch(viewBoards, (list) => {
+  const ids = new Set(list.map(b => b.id))
+  if (boardFilter.value.some(b => !ids.has(b))) boardFilter.value = boardFilter.value.filter(b => ids.has(b))
+  for (const fieldId of Object.keys(filter.value.fields)) {
+    if (!list.some(b => b.fields.some(f => f.id === fieldId && isFilterableField(f)))) delete filter.value.fields[fieldId]
+  }
+})
+const cardFilter = computed(() => expandTagFilter(filter.value, filterTags.value.sameName))
+const filtering = computed(() => isFilterActive(filter.value))
+const filters = useTemplateRef<{ focus: () => void }>('filters')
+
+// The view's columns as shown: those of the picked boards, with the cards that match.
+const columns = computed(() => allColumns.value.flatMap((col) => {
+  if (boardFilter.value.length && !boardFilter.value.includes(col.boardId)) return []
+  if (!filtering.value) return [col]
+  return [{ ...col, cards: col.allCards.filter(c => matchesFilter(c, cardFilter.value, today.value, filterGroups.value)) }]
+}))
+const totalCards = computed(() => allColumns.value.reduce((sum, c) => sum + c.allCards.length, 0))
+const shownCardCount = computed(() => columns.value.reduce((sum, c) => sum + c.cards.length, 0))
 
 /** Column tags (column groups) of the column on its board, shown as chips in its header. */
 const columnChips = (col: ViewCol) => groupsForColumn(col.board.columnGroups, col.columnId)
@@ -200,7 +247,7 @@ function columnMenu(col: ViewCol) {
     { label: t('board.column.colour'), icon: 'i-lucide-palette', onSelect: () => requestTool(b, { kind: 'colour', columnId }) },
     { label: t('board.column.rules'), icon: 'i-lucide-zap', onSelect: () => requestTool(b, { kind: 'rules', columnId }) },
     { label: t('board.column.automations'), icon: 'i-lucide-timer', onSelect: () => requestTool(b, { kind: 'automations', columnId }) },
-    { label: t('board.column.sortPriority'), icon: 'i-lucide-arrow-down-wide-narrow', disabled: col.cards.length < 2, onSelect: () => requestTool(b, { kind: 'sort', columnId }) },
+    { label: t('board.column.sortPriority'), icon: 'i-lucide-arrow-down-wide-narrow', disabled: col.allCards.length < 2, onSelect: () => requestTool(b, { kind: 'sort', columnId }) },
     {
       label: t('columnGroups.menu'),
       icon: 'i-lucide-columns-3',
@@ -247,7 +294,7 @@ function focusRenameInput(el: unknown) {
 function wipState(col: ViewCol) {
   const limit = col.column.wipLimit
   if (!limit) return null
-  return col.cards.length > limit ? 'over' : col.cards.length === limit ? 'full' : 'ok'
+  return col.allCards.length > limit ? 'over' : col.allCards.length === limit ? 'full' : 'ok'
 }
 function columnStyle(col: ViewCol) {
   const size = rows.value ? {} : collapsedColumns.isCollapsed(col.columnId) ? { width: `${COLLAPSED_COLUMN_WIDTH}px` } : columnWidths.styleOf(col.columnId)
@@ -281,18 +328,13 @@ onMounted(() => {
   if (route.query.view === undefined && isViewKind(stored) && stored !== 'board') viewKind.value = stored
 })
 // With columns of several boards, column names carry their board's name.
-const severalBoards = computed(() => new Set(columns.value.map(c => c.boardId)).size > 1)
 const mergedColumns = computed<Column[]>(() => columns.value.flatMap((c) => {
   const column = c.board.columns.find(bc => bc.id === c.columnId)
   if (!column) return []
   return [severalBoards.value ? { ...column, title: `${c.board.name} › ${column.title}` } : column]
 }))
 const mergedCards = computed(() => columns.value.flatMap(c => c.cards))
-const viewBoards = computed(() => [...new Map(columns.value.map(c => [c.boardId, c.board])).values()])
-const mergedTags = computed(() => viewBoards.value.flatMap(b => b.tags))
-const mergedFields = computed(() => viewBoards.value.flatMap(b => b.fields))
-const mergedMembers = computed(() => [...new Map(viewBoards.value.flatMap(b => b.members).map((m): [string, Member] => [m.userId, m])).values()])
-const cardBoard = computed(() => new Map(columns.value.flatMap(c => c.cards.map(card => [card.id, c.boardId] as const))))
+const cardBoard = computed(() => new Map(allColumns.value.flatMap(c => c.cards.map(card => [card.id, c.boardId] as const))))
 function openById(cardId: string) {
   const boardId = cardBoard.value.get(cardId)
   if (boardId) openCard.value = { boardId, cardId }
@@ -415,11 +457,6 @@ const linkMarks = computed(() => Object.fromEntries(Object.entries(boards.value)
 }])))
 const cardButtons = (board: BoardDetail) => board.buttons.filter(b => b.scope === 'card')
 
-const today = ref(isoDate())
-let dayTimer: ReturnType<typeof setInterval> | undefined
-onMounted(() => { dayTimer = setInterval(() => { today.value = isoDate() }, 60_000) })
-onBeforeUnmount(() => clearInterval(dayTimer))
-
 // The open card (its board loads in ViewCardDialog). Closing reloads that board:
 // this tab's own changes send it no live event.
 const openCard = ref<{ boardId: string, cardId: string } | null>(null)
@@ -501,7 +538,7 @@ async function remove() {
 // (localStorage `kanban:labels`, all boards and views).
 const labels = useLabelDisplay()
 onMounted(loadLabelDisplay)
-const hasColumnGroups = computed(() => columns.value.some(c => columnChips(c).length))
+const hasColumnGroups = computed(() => allColumns.value.some(c => columnChips(c).length))
 const menu = computed(() => [
   [
     { label: t('customViews.edit'), icon: 'i-lucide-pencil', onSelect: () => { editOpen.value = true } },
@@ -561,7 +598,21 @@ const menu = computed(() => [
           </template>
         </UButton>
       </UTooltip>
-      <div class="ms-auto flex items-center gap-2">
+      <div class="ms-auto flex flex-wrap items-center gap-2">
+        <BoardFilters
+          v-if="allColumns.length"
+          ref="filters"
+          v-model="filter"
+          v-model:board-ids="boardFilter"
+          :tags="filterTags.tags"
+          :fields="filterFields"
+          :members="mergedMembers"
+          :assignee-groups="filterGroups"
+          :boards="filterBoards"
+          :shown="shownCardCount"
+          :total="totalCards"
+          data-testid="view-filters"
+        />
         <UTabs v-model="viewKind" :items="viewItems" :content="false" size="sm" class="hidden sm:flex" :aria-label="t('board.viewLabel')" />
         <USelect
           v-model="viewKind"
@@ -581,7 +632,7 @@ const menu = computed(() => [
     </div>
 
     <UEmpty
-      v-if="!columns.length"
+      v-if="!allColumns.length"
       icon="i-lucide-columns-3"
       :title="t('customViews.emptyTitle')"
       :description="view.columns.length ? t('customViews.unavailable') : t('customViews.emptyDescription')"
@@ -652,7 +703,7 @@ const menu = computed(() => [
             :color="wipState(col) === 'over' ? 'error' : wipState(col) === 'full' ? 'warning' : 'neutral'"
             :variant="wipState(col) === 'over' ? 'solid' : 'soft'"
             size="sm"
-            :label="col.column.wipLimit ? `${col.cards.length}/${col.column.wipLimit}` : String(col.cards.length)"
+            :label="col.column.wipLimit ? `${col.allCards.length}/${col.column.wipLimit}` : String(col.cards.length)"
           />
           <span class="font-medium whitespace-nowrap overflow-hidden text-ellipsis" :class="rows ? 'min-w-0' : '[writing-mode:vertical-rl] max-h-[calc(100dvh-20rem)]'">{{ col.title }}</span>
         </button>
@@ -709,7 +760,7 @@ const menu = computed(() => [
                     :color="wipState(col) === 'over' ? 'error' : wipState(col) === 'full' ? 'warning' : 'neutral'"
                     :variant="wipState(col) === 'over' ? 'solid' : 'soft'"
                     size="sm"
-                    :label="`${col.cards.length}/${col.column.wipLimit}`"
+                    :label="`${col.allCards.length}/${col.column.wipLimit}`"
                   />
                 </UTooltip>
                 <UBadge v-else color="neutral" variant="soft" size="sm" :label="String(col.cards.length)" />

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CustomView, ViewColumn } from '#shared/types/customViews'
 import { CUSTOM_VIEW_MAX_COLUMNS } from '#shared/customViews'
+import type { ViewColumnShortcut } from '~/utils/customViews'
 
 // Creates a custom view or edits one: name plus columns from any boards, in order.
 const props = defineProps<{ view?: CustomView | null }>()
@@ -46,6 +47,31 @@ const items = computed((): PickerItem[][] => {
   ])
 })
 
+// Shortcuts: every column of a board, or of every board of a team, added at the end.
+const shortcuts = computed(() => viewColumnShortcuts(available.value))
+const shortcutItems = computed((): PickerItem[][] => {
+  const teams = shortcuts.value.filter(s => s.kind === 'team')
+  const boards = shortcuts.value.filter(s => s.kind === 'board')
+  const item = (s: ViewColumnShortcut) => ({
+    label: s.kind === 'team' ? t('customViews.teamBoards', { team: s.name }) : s.name,
+    description: s.kind === 'team'
+      ? t('customViews.boardCount', {}, s.boardCount)
+      : t('customViews.columnCount', {}, s.columnIds.length),
+    value: `${s.kind}:${s.id}`,
+  })
+  return [
+    teams.length ? [{ type: 'label' as const, label: t('customViews.teams') }, ...teams.map(item)] : [],
+    boards.length ? [{ type: 'label' as const, label: t('customViews.boards') }, ...boards.map(item)] : [],
+  ].filter(group => group.length)
+})
+const shortcut = ref<string>()
+function addShortcut(key: string | undefined) {
+  const picked = shortcuts.value.find(s => `${s.kind}:${s.id}` === key)
+  if (picked) columnIds.value = addViewColumns(columnIds.value, picked.columnIds, CUSTOM_VIEW_MAX_COLUMNS)
+  // Back to the placeholder, so the same board can be picked again after removing its columns.
+  nextTick(() => { shortcut.value = undefined })
+}
+
 function move(index: number, by: -1 | 1) {
   const ids = [...columnIds.value]
   const [id] = ids.splice(index, 1)
@@ -83,6 +109,21 @@ async function save() {
       <form class="space-y-4" @submit.prevent="save">
         <UFormField :label="t('customViews.name')" :error="nameError">
           <UInput v-model="name" :placeholder="t('customViews.namePlaceholder')" maxlength="100" class="w-full" autofocus />
+        </UFormField>
+        <UFormField :label="t('customViews.addBoards')" :description="t('customViews.addBoardsHelp')">
+          <USelectMenu
+            v-model="shortcut"
+            :items="shortcutItems"
+            value-key="value"
+            :filter-fields="['label']"
+            :loading="loading"
+            :placeholder="t('customViews.pickBoards')"
+            :search-input="{ placeholder: t('customViews.searchBoards') }"
+            icon="i-lucide-square-kanban"
+            class="w-full"
+            data-testid="view-board-picker"
+            @update:model-value="addShortcut"
+          />
         </UFormField>
         <UFormField :label="t('customViews.columns')" :description="t('customViews.columnsHelp')">
           <USelectMenu
