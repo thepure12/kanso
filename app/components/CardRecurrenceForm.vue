@@ -7,6 +7,12 @@ const props = defineProps<{
   /** Target column for a new schedule: the template's own column. */
   defaultColumnId: string
   canEdit: boolean
+  /**
+   * The card's due date (YYYY-MM-DD) when this is a normal card, not a
+   * template: it repeats when completed, so there is no "due after" and the
+   * defaults follow the due date.
+   */
+  dueDate?: string
 }>()
 const emit = defineEmits<{
   save: [input: RecurrenceInput]
@@ -28,9 +34,11 @@ const form = reactive({
   dueInDays: '',
   active: true,
 })
+const forCard = computed(() => props.dueDate !== undefined)
 // Reset from the saved schedule when it changes (saved here or by someone else).
 watch(() => props.recurrence, (r) => {
-  const today = new Date()
+  const [y, m, d] = (props.dueDate ?? '').split('-').map(Number)
+  const today = y && m && d ? new Date(y, m - 1, d) : new Date()
   Object.assign(form, {
     columnId: r?.columnId ?? props.defaultColumnId,
     rule: r?.rule ?? 'weekly',
@@ -52,10 +60,16 @@ const input = computed(() => {
     interval: Number(form.interval),
     weekdays: form.weekdays,
     dayOfMonth: Number(form.dayOfMonth),
-    dueInDays: due === '' ? null : Number(due),
+    dueInDays: due === '' || forCard.value ? null : Number(due),
     active: form.active,
   })
 })
+
+/** YYYY-MM-DD of an ISO timestamp in the browser's time zone (next_run_at is midnight there, as a rule). */
+function localDate(iso: string) {
+  const d = new Date(iso)
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+}
 
 function toggleDay(day: number) {
   form.weekdays = form.weekdays.includes(day) ? form.weekdays.filter(d => d !== day) : [...form.weekdays, day]
@@ -75,9 +89,12 @@ function save() {
       <UBadge v-if="props.recurrence && !props.recurrence.active" color="neutral" variant="subtle" size="sm" :label="t('recurrence.paused')" />
     </div>
 
+    <p v-if="forCard" class="text-sm text-muted">
+      {{ t('recurrence.cardHint') }}
+    </p>
     <p v-if="props.recurrence" class="text-sm text-muted">
       {{ describeRecurrence(props.recurrence, i18n) }}<template v-if="props.recurrence.active">
-        · {{ t('recurrence.next', { date: formatDateTime(props.recurrence.nextRunAt, locale) }) }}
+        · {{ forCard ? t('recurrence.nextDue', { date: formatDate(localDate(props.recurrence.nextRunAt), locale) }) : t('recurrence.next', { date: formatDateTime(props.recurrence.nextRunAt, locale) }) }}
       </template>
     </p>
     <p v-else-if="!props.canEdit" class="text-sm text-muted">
@@ -111,7 +128,7 @@ function save() {
       <UFormField :label="t('recurrence.column')">
         <USelect v-model="form.columnId" :items="columnItems" class="w-full" />
       </UFormField>
-      <UFormField :label="t('recurrence.dueAfter')">
+      <UFormField v-if="!forCard" :label="t('recurrence.dueAfter')">
         <UInput v-model="form.dueInDays" type="number" min="0" max="365" :placeholder="t('recurrence.noDueDate')" class="w-full" />
       </UFormField>
       <USwitch v-if="props.recurrence" v-model="form.active" :label="t('recurrence.active')" />

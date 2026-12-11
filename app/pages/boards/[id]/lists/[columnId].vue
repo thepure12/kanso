@@ -25,7 +25,7 @@ const {
   addAutomation, updateAutomation, deleteAutomation, addScheduledAction, deleteScheduledAction,
   addCard, updateCard, setCardCounts, cardLinkChanged, archiveCard, setCardCompleted, snoozeCard, deleteCard,
   cardMoved, moveCard, addTag, updateTag, setFieldValue, updateButton, runButton, setButtonOnCard, saveAsTemplate,
-  undo, redo,
+  recurrences, setRecurrence, deleteRecurrence, undo, redo,
 } = await useBoard(id)
 
 if (error.value) {
@@ -375,6 +375,8 @@ const headerStyle = (col: Column) => col.color ? { backgroundColor: col.color, c
       :can-edit="canEditCard(editingCard)"
       :can-comment="canCommentOn(editingCard)"
       :can-create-tags="canEdit"
+      :can-repeat="canEdit"
+      :recurrence="recurrences.find(r => r.templateId === editingCard!.id) ?? null"
       :move-column-ids="limited ? columns.filter(c => canAddToColumn(c.id)).map(c => c.id) : undefined"
       :is-owner="isOwner && !archived"
       :can-react="!archived && !offline"
@@ -393,6 +395,8 @@ const headerStyle = (col: Column) => col.color ? { backgroundColor: col.color, c
       @complete="value => setCardCompleted(editingCard!, value)"
       @delete="deleteCard(editingCard!)"
       @save-template="withAssignees => saveAsTemplate(editingCard!, withAssignees)"
+      @set-recurrence="input => setRecurrence(editingCard!, input)"
+      @delete-recurrence="deleteRecurrence(editingCard!)"
       @open-card="openLinkedCard"
       @link="(link, added) => cardLinkChanged(editingCard!, link, added)"
       @set-field="(field, value) => setFieldValue(editingCard!, field, value)"

@@ -2402,14 +2402,42 @@ describe('card templates and recurring cards', () => {
     expect(monthly.data).toMatchObject({ id: rec.id, rule: 'monthly', dayOfMonth: 31, weekdays: null })
     expect((await alice.req(`/api/cards/${tpl.id}/recurrence`, { method: 'PUT', body: { columnId: target.id, rule: 'weekly' } })).status).toBe(400)
     expect((await outsider.req(`/api/cards/${tpl.id}/recurrence`, { method: 'PUT', body })).status).toBe(404)
-    // Normal cards cannot repeat.
+    // Normal cards repeat only with a due date.
     const plain = await newCard('Not a template')
-    expect((await alice.req(`/api/cards/${plain.id}/recurrence`, { method: 'PUT', body })).status).toBe(400)
+    const noDue = await alice.req<{ statusMessage: string }>(`/api/cards/${plain.id}/recurrence`, { method: 'PUT', body })
+    expect(noDue.status).toBe(400)
+    expect(noDue.data.statusMessage).toBe('Repeating cards need a due date')
 
     expect((await bob.req(`/api/cards/${tpl.id}/recurrence`, { method: 'DELETE' })).status).toBe(200)
     expect((await bob.req(`/api/cards/${tpl.id}/recurrence`, { method: 'DELETE' })).status).toBe(404)
     expect((await alice.req(`/api/cards/${tpl.id}`, { method: 'DELETE' })).status).toBe(200)
     expect((await alice.req<BoardDetail>(`/api/boards/${boardId}`)).data.templates.some(t => t.id === tpl.id)).toBe(false)
+  })
+
+  it('repeats a card with a due date when it is completed', async () => {
+    const card = await newCard('Water the plants')
+    const [first, second] = board.columns
+    const due = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+    await bob.req(`/api/cards/${card.id}`, { method: 'PATCH', body: { dueDate: due(2) } })
+    const { status, data: rec } = await bob.req<CardRecurrence>(`/api/cards/${card.id}/recurrence`, { method: 'PUT', body: { columnId: second!.id, rule: 'daily', interval: 3, dueInDays: 4 } })
+    expect(status).toBe(200)
+    expect(rec).toMatchObject({ templateId: card.id, dueInDays: null })
+    let detail = (await alice.req<BoardDetail>(`/api/boards/${boardId}`)).data
+    expect(detail.cards.find(c => c.id === card.id)?.recurring).toBe(true)
+    expect(detail.recurrences.some(r => r.templateId === card.id)).toBe(true)
+
+    expect((await bob.req(`/api/cards/${card.id}`, { method: 'PATCH', body: { completed: true } })).status).toBe(200)
+    detail = (await alice.req<BoardDetail>(`/api/boards/${boardId}`)).data
+    const next = detail.recurrences.find(r => r.id === rec.id)!.templateId
+    expect(next).not.toBe(card.id)
+    expect(detail.cards.find(c => c.id === card.id)).toMatchObject({ recurring: false, columnId: first!.id })
+    expect(detail.cards.find(c => c.id === next)).toMatchObject({ title: 'Water the plants', columnId: second!.id, recurring: true, completedAt: null })
+
+    // Clearing the due date stops it.
+    await bob.req(`/api/cards/${next}`, { method: 'PATCH', body: { dueDate: null } })
+    detail = (await alice.req<BoardDetail>(`/api/boards/${boardId}`)).data
+    expect(detail.recurrences.some(r => r.id === rec.id)).toBe(false)
+    expect(detail.cards.find(c => c.id === next)?.recurring).toBe(false)
   })
 })
 

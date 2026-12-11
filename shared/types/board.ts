@@ -370,6 +370,8 @@ export interface Card {
   blockerIds: string[]
   /** Custom field values by field id; fields without a value have no key. */
   fields: Record<string, FieldValue>
+  /** The card repeats: completing it makes the next one (see CardRecurrence). */
+  recurring?: boolean
   /** Board and column automations leave the card alone (its own automations and scheduled actions still run). */
   skipAutomations?: boolean
   /** Emoji stickers on the card's front, in the order added (shared/stickers.ts). */
@@ -414,6 +416,10 @@ export type RecurrenceRule = (typeof recurrenceRules)[number]
  * Schedule that creates a card from a template (`templateId`) in `columnId`.
  * weekly: `weekdays` (ISO, 1 = Monday) every `interval` weeks; monthly:
  * `dayOfMonth` (clamped to short months) every `interval` months.
+ * `templateId` may also be a normal card with a due date: it repeats when
+ * completed (a copy due on the next date by the rule goes to `columnId` and
+ * takes the schedule over); `nextRunAt` is then that next due date and
+ * `dueInDays` is null.
  */
 export interface CardRecurrence {
   id: string

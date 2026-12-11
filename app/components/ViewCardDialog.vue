@@ -15,7 +15,7 @@ const {
   board, lists, columns, tags, fields, assigneeGroups, buttons, remoteVersion, archived, offline, canEdit, isOwner, limited,
   canEditCard, canCommentOn, canAddToColumn,
   addTag, updateTag, updateCard, setCardCounts, archiveCard, snoozeCard, deleteCard, cardLinkChanged, setFieldValue, moveCard,
-  saveAsTemplate, runButton, setButtonOnCard,
+  saveAsTemplate, runButton, setButtonOnCard, recurrences, setRecurrence, deleteRecurrence,
 } = await useBoard(props.boardId, { onGone: () => gone() })
 
 const currentId = ref(props.cardId)
@@ -59,6 +59,8 @@ function openLinkedCard(cardId: string) {
     :can-edit="canEditCard(card)"
     :can-comment="canCommentOn(card)"
     :can-create-tags="canEdit"
+    :can-repeat="canEdit"
+    :recurrence="recurrences.find(r => r.templateId === card!.id) ?? null"
     :move-column-ids="limited ? columns.filter(c => canAddToColumn(c.id)).map(c => c.id) : undefined"
     :is-owner="isOwner && !archived"
     :can-react="!archived && !offline"
@@ -75,6 +77,8 @@ function openLinkedCard(cardId: string) {
     @snooze="until => snoozeCard(card!, until)"
     @delete="deleteCard(card!)"
     @save-template="withAssignees => saveAsTemplate(card!, withAssignees)"
+    @set-recurrence="input => setRecurrence(card!, input)"
+    @delete-recurrence="deleteRecurrence(card!)"
     @open-card="openLinkedCard"
     @link="(l, added) => cardLinkChanged(card!, l, added)"
     @set-field="(field, value) => setFieldValue(card!, field, value)"

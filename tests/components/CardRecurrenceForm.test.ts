@@ -28,4 +28,22 @@ describe('CardRecurrenceForm', () => {
     expect(w.find('form').exists()).toBe(false)
     expect(w.text()).toContain('Does not repeat.')
   })
+
+  it('for a card: no "due after", defaults from the due date, dueInDays null', async () => {
+    // 2026-12-16 is a Wednesday.
+    const w = await mountSuspended(CardRecurrenceForm, { props: { recurrence: null, columns, defaultColumnId: 'todo', canEdit: true, dueDate: '2026-12-16' } })
+    expect(w.text()).toContain('When this card is completed')
+    expect(w.text()).not.toContain('Due after')
+    expect(w.findAll('button').find(b => b.text() === 'Wed')!.attributes('aria-pressed')).toBe('true')
+    await w.find('form').trigger('submit')
+    const [[input]] = w.emitted('save') as [[RecurrenceInput]]
+    expect(input).toEqual({ columnId: 'todo', rule: 'weekly', interval: 1, weekdays: [3], dayOfMonth: null, dueInDays: null, active: true })
+  })
+
+  it('for a card: shows the next due date', async () => {
+    const w = await mountSuspended(CardRecurrenceForm, {
+      props: { recurrence: { ...recurrence, dueInDays: null, nextRunAt: new Date(new Date().getFullYear(), 11, 30).toISOString() }, columns, defaultColumnId: 'todo', canEdit: false, dueDate: '2026-12-16' },
+    })
+    expect(w.text()).toContain('next due Dec 30')
+  })
 })

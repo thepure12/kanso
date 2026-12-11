@@ -40,7 +40,8 @@ export async function loadCards(tx: Tx, where: SQL): Promise<Card[]> {
     bl as (select to_card_id as card_id, array_agg(from_card_id::text order by from_card_id) as ids
            from card_links where kind = 'blocks' and to_card_id in (select id from c) group by to_card_id),
     fv as (select card_id, jsonb_object_agg(field_id, value) as v
-           from card_field_values where card_id in (select id from c) group by card_id)
+           from card_field_values where card_id in (select id from c) group by card_id),
+    rc as (select template_card_id as card_id from card_recurrences where template_card_id in (select id from c))
     select c.id, c.column_id as "columnId", c.title, c.description, c.position,
            c.start_date::text as "startDate", c.due_date::text as "dueDate", c.priority,
            c.estimate::float8 as estimate, c.cover_attachment_id as "coverAttachmentId",
@@ -57,7 +58,8 @@ export async function loadCards(tx: Tx, where: SQL): Promise<Card[]> {
            coalesce(te.n, 0) as "timeMinutes",
            w.card_id is not null as watching,
            coalesce(bl.ids, '{}') as "blockerIds",
-           coalesce(fv.v, '{}') as fields
+           coalesce(fv.v, '{}') as fields,
+           rc.card_id is not null as recurring
     from c
     left join users u on u.id = c.created_by
     left join tg on tg.card_id = c.id
@@ -69,6 +71,7 @@ export async function loadCards(tx: Tx, where: SQL): Promise<Card[]> {
     left join w on w.card_id = c.id
     left join bl on bl.card_id = c.id
     left join fv on fv.card_id = c.id
+    left join rc on rc.card_id = c.id
     order by c.position
   `)
   return rows.map(({ checklistDone, checklistTotal, createdAt, completedAt, ...c }) => ({

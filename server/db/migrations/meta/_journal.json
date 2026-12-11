@@ -1366,6 +1366,13 @@
       "when": 1797000488173,
       "tag": "0194_calendar_feeds_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 195,
+      "version": "7",
+      "when": 1797003918733,
+      "tag": "0195_card_repeat",
+      "breakpoints": true
     }
   ]
 }

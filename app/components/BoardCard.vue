@@ -140,7 +140,8 @@ const dueAriaLabel = computed(() => {
   if (!c.dueDate) return ''
   const date = formatDate(c.dueDate, locale.value)
   const label = c.startDate ? t('boardCard.startsDue', { start: formatDate(c.startDate, locale.value), due: date }) : t('boardCard.due', { due: date })
-  return due.value === 'overdue' ? t('boardCard.overdue', { label }) : label
+  const text = due.value === 'overdue' ? t('boardCard.overdue', { label }) : label
+  return c.recurring ? t('boardCard.repeats', { label: text }) : text
 })
 </script>
 
@@ -287,7 +288,7 @@ const dueAriaLabel = computed(() => {
         :color="dueColor"
         :variant="due === 'overdue' ? 'solid' : 'subtle'"
         size="sm"
-        icon="i-lucide-calendar"
+        :icon="props.card.recurring ? 'i-lucide-calendar-sync' : 'i-lucide-calendar'"
         :label="dateLabel"
         :aria-label="dueAriaLabel"
       />

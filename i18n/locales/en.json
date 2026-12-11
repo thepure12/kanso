@@ -1352,7 +1352,10 @@
       "few": "{n}rd",
       "many": "{n}th",
       "other": "{n}th"
-    }
+    },
+    "cardHint": "When this card is completed, a copy due on the next date is added to the chosen column, and that copy repeats from then on.",
+    "nextDue": "next due {date}",
+    "needsDueDate": "Set a due date to make the card repeat"
   },
   "time": {
     "title": "Time",
@@ -1796,7 +1799,8 @@
     "select": "Select card",
     "deselect": "Deselect card",
     "complete": "Mark complete",
-    "reopen": "Completed · click to reopen"
+    "reopen": "Completed · click to reopen",
+    "repeats": "{label}, repeats"
   },
   "listView": {
     "sortBy": "Sort by {column}",

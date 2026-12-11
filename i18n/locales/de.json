@@ -1352,7 +1352,10 @@
       "few": "{n}.",
       "many": "{n}.",
       "other": "{n}."
-    }
+    },
+    "cardHint": "Wenn diese Karte erledigt ist, kommt eine Kopie mit dem nächsten Fälligkeitsdatum in die gewählte Spalte, und ab dann wiederholt sich die Kopie.",
+    "nextDue": "nächste fällig am {date}",
+    "needsDueDate": "Lege ein Fälligkeitsdatum fest, damit sich die Karte wiederholt"
   },
   "time": {
     "title": "Zeit",
@@ -1796,7 +1799,8 @@
     "select": "Karte auswählen",
     "deselect": "Karte abwählen",
     "complete": "Als erledigt markieren",
-    "reopen": "Erledigt · klicken zum Wiederöffnen"
+    "reopen": "Erledigt · klicken zum Wiederöffnen",
+    "repeats": "{label}, wiederholt sich"
   },
   "listView": {
     "sortBy": "Nach {column} sortieren",

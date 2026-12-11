@@ -338,9 +338,10 @@ function buildMcpServer(caller: McpCaller): { server: McpServer, registry: Regis
 
   server.registerTool('set_recurrence', {
     description: 'Create or replace the recurring schedule of a card template (templateId from get_board templates): a copy of it is added at the end of columnId on each run, at midnight. '
+      + 'Also for a normal card with a due date (its id as templateId): when it is marked complete, a copy due on the next date by the rule (from today on) is added at the end of columnId and takes the schedule over; dueInDays is ignored then and nextRunAt is that next due date. '
       + 'rule daily | weekly (needs weekdays) | monthly (needs dayOfMonth, clamped to short months), every interval days/weeks/months. Returns the schedule with nextRunAt.',
     inputSchema: {
-      templateId: id,
+      templateId: id.describe('A card template, or a card with a due date'),
       columnId: id.describe('Column the new cards go to'),
       rule: z.enum(recurrenceRules),
       interval: z.number().int().min(1).max(365).optional().describe('Every n days/weeks/months, default 1'),
@@ -353,8 +354,8 @@ function buildMcpServer(caller: McpCaller): { server: McpServer, registry: Regis
   }, ({ templateId, ...body }) => run(() => call(`/api/cards/${templateId}/recurrence`, { method: 'PUT', body })))
 
   server.registerTool('remove_recurrence', {
-    description: 'Delete the recurring schedule of a card template (the template stays). Cards already made stay.',
-    inputSchema: { templateId: id },
+    description: 'Delete the recurring schedule of a card template or a repeating card (the card stays). Cards already made stay.',
+    inputSchema: { templateId: id.describe('A card template or a repeating card') },
     annotations: { ...write, destructiveHint: true },
   }, ({ templateId }) => run(() => call(`/api/cards/${templateId}/recurrence`, { method: 'DELETE' })))
 

@@ -67,6 +67,7 @@ function cardSummary(board: BoardDetail, card: Card, { blocked, blocking }: Bloc
     blocks: blocking.has(card.id) || undefined,
     skipAutomations: card.skipAutomations || undefined,
     completed: card.completedAt ? true : undefined,
+    repeats: card.recurring || undefined,
     stickers: card.stickers?.length ? card.stickers : undefined,
     fields: Object.keys(card.fields).length ? fieldValues(board, card.fields) : undefined,
   }
@@ -88,6 +89,14 @@ export function savedViewForAgent({ config: { columnGroupId, ...config }, ...vie
 /** A template's schedule with the target column's name next to its id. */
 function recurrenceForAgent(board: BoardDetail, { templateId: _templateId, ...r }: CardRecurrence) {
   return { ...r, column: board.columns.find(c => c.id === r.columnId)?.title }
+}
+
+/** A repeating card's schedule for get_card (nextRunAt = the next card's due date), or nothing. */
+function repeatForAgent(board: BoardDetail, card: Card) {
+  const r = board.recurrences.find(r => r.templateId === card.id)
+  if (!r) return {}
+  const { dueInDays: _dueInDays, lastRunAt: _lastRunAt, ...rest } = recurrenceForAgent(board, r)
+  return { recurrence: rest }
 }
 
 export function boardForAgent(board: BoardDetail) {
@@ -177,6 +186,7 @@ export function cardForAgent(board: BoardDetail, card: Card, detail: CardDetail)
     timeMinutes: detail.timeTotal,
     timeEntries: detail.timeEntries.map(t => ({ id: t.id, user: t.userName, minutes: t.minutes, spentOn: t.spentOn, ...(t.note ? { note: t.note } : {}) })),
     ...(detail.tokenUsage.length ? { tokenUsage: tokenUsageForAgent(detail) } : {}),
+    ...repeatForAgent(board, card),
     watchers: detail.watchers.map(w => w.name),
     watching: detail.watching,
     reminders: detail.reminders.map(r => ({

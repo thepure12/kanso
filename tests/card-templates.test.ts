@@ -242,8 +242,8 @@ describe('recurrences', () => {
     expect((await schedule(editor.id, other, { rule: 'weekly', weekdays: [1, 3] })).id).toBeTruthy()
   })
 
-  it('only templates of the same board can repeat', async () => {
-    await rejectsWith(schedule(editor.id, await newCard()), 'KB008')
+  it('normal cards repeat only with a due date (card-repeat.test.ts)', async () => {
+    await rejectsWith(schedule(editor.id, await newCard()), 'KB012')
   })
 
   it('kanban_app cannot run schedules', async () => {

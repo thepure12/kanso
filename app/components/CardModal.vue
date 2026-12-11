@@ -35,8 +35,10 @@ const props = withDefaults(defineProps<{
    * activity; a Repeat section instead.
    */
   template?: boolean
-  /** The template's schedule, if any. */
+  /** The template's schedule, or the card's when it repeats once completed. */
   recurrence?: CardRecurrence | null
+  /** Making the card repeat (board structure, like templates); defaults to canEdit. Off for limited members. */
+  canRepeat?: boolean
   /** Direct link to the card, offered by "Copy link". */
   link?: string
   /** The board has the AI assistant on: offers "Ask the AI assistant". */
@@ -93,6 +95,19 @@ const cardButtonItems = computed(() => (props.buttons ?? []).map(b => ({
   onSelect: (e: Event) => e.preventDefault(),
 })))
 const { t, locale } = useI18n()
+const i18n = useI18nContext()
+// Repeat popover by the due date (normal cards with a saved due date).
+const repeatOpen = ref(false)
+const canRepeat = computed(() => props.canRepeat ?? props.canEdit)
+const repeatLabel = computed(() => props.recurrence ? describeRecurrence(props.recurrence, i18n) : t('recurrence.title'))
+function saveRepeat(input: RecurrenceInput) {
+  emit('setRecurrence', input)
+  repeatOpen.value = false
+}
+function stopRepeat() {
+  emit('deleteRecurrence')
+  repeatOpen.value = false
+}
 const createdText = computed(() => {
   const date = formatDateTime(props.card.createdAt, locale.value)
   return props.card.createdByName ? t('card.createdBy', { name: props.card.createdByName, date }) : t('card.createdOn', { date })
@@ -692,6 +707,33 @@ const tabs = computed(() => [
                 />
               </UTooltip>
             </div>
+            <UPopover v-if="props.recurrence || canRepeat" v-model:open="repeatOpen" :content="{ align: 'start' }">
+              <UButton
+                icon="i-lucide-repeat"
+                :label="repeatLabel"
+                :color="props.recurrence ? 'primary' : 'neutral'"
+                :variant="props.recurrence ? 'soft' : 'ghost'"
+                size="sm"
+                class="mt-1 max-w-full"
+                :ui="{ label: 'truncate' }"
+                :disabled="!props.card.dueDate"
+                :title="props.card.dueDate ? undefined : t('recurrence.needsDueDate')"
+                data-testid="card-repeat"
+              />
+              <template #content>
+                <div class="p-4 w-[min(22rem,calc(100vw-2rem))]">
+                  <CardRecurrenceForm
+                    :recurrence="props.recurrence ?? null"
+                    :columns="props.columns"
+                    :default-column-id="props.card.columnId"
+                    :can-edit="canRepeat"
+                    :due-date="props.card.dueDate ?? ''"
+                    @save="saveRepeat"
+                    @remove="stopRepeat"
+                  />
+                </div>
+              </template>
+            </UPopover>
           </UFormField>
 
           <UFormField :label="t('card.priority')">

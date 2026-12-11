@@ -595,8 +595,13 @@ describe('mcp endpoint', () => {
     const missing = await tool(writeToken, 'set_recurrence', { templateId: template.id, columnId: doing!.id, rule: 'weekly' })
     expect(missing.isError).toBe(true)
     expect(missing.text).toMatch(/^400/)
-    // Only templates take a schedule.
-    expect((await tool(writeToken, 'set_recurrence', { templateId: card.id, columnId: doing!.id, rule: 'daily' })).isError).toBe(true)
+    // A normal card takes a schedule only with a due date; it then repeats when completed.
+    expect((await tool(writeToken, 'set_recurrence', { templateId: card.id, columnId: doing!.id, rule: 'daily' })).text).toMatch(/^400 Repeating cards need a due date/)
+    await tool(writeToken, 'update_card', { cardId: card.id, dueDate: '2030-01-07' })
+    expect((await tool(writeToken, 'set_recurrence', { templateId: card.id, columnId: doing!.id, rule: 'daily', interval: 2 })).json()).toMatchObject({ templateId: card.id, dueInDays: null })
+    const repeating = (await tool(readToken, 'get_card', { boardId: board.id, cardId: card.id })).json()
+    expect(repeating).toMatchObject({ repeats: true, recurrence: { rule: 'daily', interval: 2, column: doing!.title } })
+    expect(repeating.recurrence.nextRunAt.slice(0, 4)).toBe('2030')
 
     const rec = (await tool(writeToken, 'set_recurrence', { templateId: template.id, columnId: doing!.id, rule: 'weekly', weekdays: [5, 1], dueInDays: 2 })).json()
     expect(rec).toMatchObject({ templateId: template.id, columnId: doing!.id, rule: 'weekly', interval: 1, weekdays: [1, 5], dueInDays: 2, active: true })

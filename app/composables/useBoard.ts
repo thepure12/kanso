@@ -320,6 +320,8 @@ export async function useBoard(id: string, opts: UseBoardOptions = {}) {
   const findColumn = (columnId: string) => columns.value.find(c => c.id === columnId) ?? gone('column')
   // Template edits are not undoable (templates are not on the board).
   const isTemplate = (card: Card) => templates.value.some(t => t.id === card.id)
+  /** An open card that makes its next copy once completed (see CardRecurrence). */
+  const repeatsOnComplete = (card: Card) => !!card.recurring && !card.completedAt
   const listIds = () => Object.fromEntries(Object.entries(lists.value).map(([col, list]) => [col, list.map(c => c.id)]))
 
   /** Where `id` sits in `order` (column id → ids), or undefined when it is not there. */
@@ -347,12 +349,15 @@ export async function useBoard(id: string, opts: UseBoardOptions = {}) {
     const list = lists.value[columnId]!
     const card = list[index]!
     card.columnId = columnId
+    const repeats = repeatsOnComplete(card)
     // The target column's rules may have changed tags, assignees or the due date.
     Object.assign(card, await api<Card>(`/api/cards/${card.id}/move`, {
       method: 'POST',
       body: { columnId, ...savedNeighbours(list.map(c => c.id), index, pending) },
     }))
     columnButtonRules(columnId, card.id)
+    // A mark_completed rule completed a repeating card: the server made the next one.
+    if (repeats && card.completedAt) await refresh()
     return card
   }
 
@@ -500,8 +505,11 @@ export async function useBoard(id: string, opts: UseBoardOptions = {}) {
   /** Marks a card complete or open again (optimistic: completedAt now, the server's time replaces it). */
   async function setCardCompleted(cardId: string, completed: boolean) {
     const card = findCard(cardId)
+    const repeats = repeatsOnComplete(card)
     card.completedAt = completed ? (card.completedAt ?? new Date().toISOString()) : null
     Object.assign(card, await api<Card>(`/api/cards/${cardId}`, { method: 'PATCH', body: { completed } }))
+    // The server made the next card and moved the schedule to it.
+    if (repeats && card.completedAt) await refresh()
   }
 
   async function setCardArchived(cardId: string, archived: boolean) {
@@ -515,7 +523,13 @@ export async function useBoard(id: string, opts: UseBoardOptions = {}) {
    * in place, moved or restored ones placed by position, archived ones removed.
    */
   async function sendBulk(cardIds: string[], action: BulkCardAction) {
+    const repeating = new Set(Object.values(lists.value).flat().filter(c => cardIds.includes(c.id) && c.recurring).map(c => c.id))
     const res = await api<{ cards: Card[] }>(`/api/boards/${id}/cards/bulk`, { method: 'POST', body: { cardIds, ...action } })
+    // A repeating card was completed (column rule) or lost its due date: its schedule moved or went.
+    if (res.cards.some(c => repeating.has(c.id) && !c.recurring)) {
+      await refresh()
+      return
+    }
     const updated = new Map(res.cards.map(c => [c.id, c]))
     const touched = new Set<string>()
     for (const [columnId, list] of Object.entries(lists.value)) {
@@ -798,13 +812,16 @@ export async function useBoard(id: string, opts: UseBoardOptions = {}) {
     }, t('board.errors.deleteTemplate')),
 
     /** Creates or replaces a template's schedule; the server sets the next run. */
+    /** Also for a normal card with a due date: it then repeats when completed. */
     setRecurrence: (template: Card, input: RecurrenceInput) => run(async () => {
       const saved = await api<CardRecurrence>(`/api/cards/${template.id}/recurrence`, { method: 'PUT', body: input })
       recurrences.value = [...recurrences.value.filter(r => r.templateId !== template.id), saved]
+      if (!isTemplate(template)) template.recurring = true
     }, t('board.errors.saveSchedule')),
 
     deleteRecurrence: (template: Card) => run(async () => {
       recurrences.value = recurrences.value.filter(r => r.templateId !== template.id)
+      if (!isTemplate(template)) template.recurring = false
       await api(`/api/cards/${template.id}/recurrence`, { method: 'DELETE' })
     }, t('board.errors.stopRepeating')),
 
@@ -813,8 +830,11 @@ export async function useBoard(id: string, opts: UseBoardOptions = {}) {
       const keys = (Object.keys(local) as (keyof typeof local)[]).filter(k => !same(card[k], local[k]))
       const before = structuredClone(Object.fromEntries(keys.map(k => [k, toRaw(card[k])]))) as CardPatch
       const after = structuredClone(Object.fromEntries(keys.map(k => [k, toRaw(local[k])]))) as CardPatch
+      const repeating = !!card.recurring
       Object.assign(card, local)
       Object.assign(card, await api<Card>(`/api/cards/${card.id}`, { method: 'PATCH', body: patch }))
+      // A new due date moves the schedule's next date; none deletes the schedule.
+      if (repeating && keys.includes('dueDate')) await refresh()
       if (archived === undefined && keys.length && !isTemplate(card)) {
         record(t(cardEditLabel(keys)), () => patchCard(card.id, before), () => patchCard(card.id, after))
       }
