@@ -910,6 +910,18 @@ describe('board bots', () => {
     expect((await tool(token, 'list_notifications')).json().unread).toBe(2)
     expect((await tool(token, 'mark_notifications_read')).json()).toEqual({ updated: 2 })
     expect((await tool(token, 'list_notifications')).json().unread).toBe(0)
+
+    // watch_column: a card moved into the column reaches the bot; get_board marks the column.
+    const target = board.columns.at(-1)!.id
+    expect((await tool(token, 'watch_column', { columnId: target })).json()).toEqual({ watching: true })
+    expect((await tool(token, 'get_board', { boardId: board.id })).json().columns.find((c: { id: string }) => c.id === target).watching).toBe(true)
+    expect((await tool(writeToken, 'move_card', { cardId: card.id, columnId: target })).isError).toBe(false)
+    const arrived = (await tool(token, 'list_notifications')).json()
+    expect(arrived.unread).toBe(1)
+    expect(arrived.items[0].activity.kind).toBe('moved')
+    expect((await tool(token, 'unwatch_column', { columnId: target })).json()).toEqual({ watching: false })
+    expect((await tool(token, 'get_board', { boardId: board.id })).json().columns.find((c: { id: string }) => c.id === target).watching).toBeUndefined()
+    expect((await tool(token, 'mark_notifications_read')).json()).toEqual({ updated: 1 })
     // Someone else's notification is not found for the bot.
     const [other] = await ownerDb`select id from notifications where user_id <> ${bot} limit 1`
     if (other) expect((await tool(token, 'mark_notifications_read', { notificationIds: [other.id] })).text).toMatch(/^404/)

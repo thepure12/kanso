@@ -662,6 +662,8 @@ export interface BoardDetail {
   notificationPrefs: NotificationPrefs
   /** The current user's "notify about cards I only watch" on this board; null = account setting. */
   notifyWatching: boolean | null
+  /** Columns the current user watches: they are notified when a card is created in or moved into one. */
+  watchedColumnIds: string[]
   /** The connected Matrix room, if any. */
   matrix: BoardMatrixRoom | null
   team: { id: string, name: string } | null

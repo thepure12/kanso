@@ -381,6 +381,7 @@
         "mentioned": "Mentions",
         "commented": "Comments",
         "moved": "Card moved",
+        "column": "Cards arriving in columns I watch",
         "due": "Due date changed",
         "archived": "Card archived",
         "stale": "Card is stale",
@@ -797,6 +798,12 @@
       "actions": "Column actions",
       "edit": "Edit column",
       "hideCompleted": "Hide completed cards",
+      "watch": "Watch column",
+      "watchDescription": "Notify me when cards arrive",
+      "watchOn": "Watching {title}: you are notified when cards arrive",
+      "watchOff": "Stopped watching {title}",
+      "watchFailed": "Couldn't change the column watch",
+      "watchingHint": "You watch this column: new and moved-in cards notify you",
       "completedHidden": "{count} completed card hidden | {count} completed cards hidden"
     },
     "menu": {
@@ -967,6 +974,10 @@
     "notifyNoneDescription": "No notifications from this board",
     "notifyFailed": "Could not change notifications",
     "notifySettings": {
+      "watchedColumns": "Columns I watch",
+      "watchedColumnsDescription": "You are notified when a card is created in one of these columns or moved into it. Turn it on or off in a column's menu.",
+      "watchedColumnsEmpty": "You don't watch any column of this board.",
+      "unwatchColumn": "Stop watching {title}",
       "customize": "Customize…",
       "customized": "Customized for this board",
       "title": "Notifications on this board",

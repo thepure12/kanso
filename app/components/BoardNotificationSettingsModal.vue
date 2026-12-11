@@ -8,9 +8,13 @@ import {
 
 // The current user's notification table for one board: each event × channel
 // cell follows the account setting (/account) or overrides it here, plus the
-// "cards I only watch" switch. Saved on each change, straight into `board`.
+// "cards I only watch" switch, and the columns the user watches (turned on
+// in the column menu, stopped here). Saved on each change, straight into `board`.
 const props = defineProps<{
-  board: { id: string, notificationLevel: BoardNotificationLevel, notificationPrefs: NotificationPrefs, notifyWatching: boolean | null }
+  board: {
+    id: string, notificationLevel: BoardNotificationLevel, notificationPrefs: NotificationPrefs, notifyWatching: boolean | null
+    watchedColumnIds?: string[], columns?: { id: string, title: string }[]
+  }
 }>()
 const open = defineModel<boolean>('open', { required: true })
 
@@ -83,6 +87,12 @@ const watchingItems = computed(() => [
 ])
 function setWatching(v: string) {
   save({ notifyWatching: v === 'account' ? null : v === 'on' })
+}
+
+const columnWatch = useColumnWatch()
+const watchedColumns = computed(() => (props.board.columns ?? []).filter(c => props.board.watchedColumnIds?.includes(c.id)))
+function unwatch(column: { id: string, title: string }) {
+  columnWatch.setWatching(props.board, column, false, true)
 }
 
 const customized = computed(() => hasOverrides(props.board.notificationPrefs) || props.board.notifyWatching !== null)
@@ -161,6 +171,25 @@ function resetAll() {
               class="w-full sm:w-72"
               @update:model-value="v => setWatching(String(v))"
             />
+          </UFormField>
+          <UFormField v-if="board.watchedColumnIds" :label="t('board.notifySettings.watchedColumns')" :description="t('board.notifySettings.watchedColumnsDescription')">
+            <ul v-if="watchedColumns.length" class="divide-y divide-default rounded-md border border-default" data-testid="watched-columns">
+              <li v-for="c in watchedColumns" :key="c.id" class="flex items-center gap-2 py-1 ps-3 pe-1 text-sm">
+                <UIcon name="i-lucide-bell-ring" class="size-4 shrink-0 text-muted" />
+                <span class="min-w-0 flex-1 truncate">{{ c.title }}</span>
+                <UButton
+                  size="xs"
+                  color="neutral"
+                  variant="ghost"
+                  icon="i-lucide-x"
+                  :aria-label="t('board.notifySettings.unwatchColumn', { title: c.title })"
+                  @click="unwatch(c)"
+                />
+              </li>
+            </ul>
+            <p v-else class="text-sm text-muted">
+              {{ t('board.notifySettings.watchedColumnsEmpty') }}
+            </p>
           </UFormField>
         </template>
         <div v-else class="flex justify-center py-6">

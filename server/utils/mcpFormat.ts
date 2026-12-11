@@ -114,6 +114,7 @@ export function boardForAgent(board: BoardDetail) {
       description: c.description ?? undefined,
       color: c.color ?? undefined,
       wipLimit: c.wipLimit ?? undefined,
+      watching: board.watchedColumnIds.includes(c.id) || undefined,
       rules: c.rules.length ? c.rules.map(r => columnRuleForAgent(board, r)) : undefined,
       cards: board.cards.filter(card => card.columnId === c.id).map(card => cardSummary(board, card, blocked)),
     })),

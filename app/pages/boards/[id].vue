@@ -431,6 +431,7 @@ onMounted(() => {
 const columnWidths = useColumnWidths(id, computed(() => columns.value.map(c => c.id)))
 // Collapsed columns (narrow strip with title and count; personal, per board).
 const collapsedColumns = useCollapsedColumns(id, computed(() => columns.value.map(c => c.id)))
+const columnWatch = useColumnWatch()
 // Carousel columns (one card at a time with previous/next) and auto-playing columns
 // (a carousel steps round, any other column scrolls in an endless loop): personal, per
 // board and column, either orientation; shared with custom views (`useColumnAutoplay`).
@@ -838,9 +839,11 @@ function columnMenu(col: Column) {
   }]
   // Folding the column to a strip (personal) and the column on its own page (/boards/:id/lists/:columnId),
   // for everyone. The page is a link, so Ctrl/middle-click opens a tab.
+  // Watching (personal): notified when a card is created in or moved into the column.
   const page = [
     { label: t('board.column.collapse'), icon: rows.value ? 'i-lucide-fold-vertical' : 'i-lucide-fold-horizontal', onSelect: () => collapsedColumns.setCollapsed(col.id, true) },
     { label: t('board.column.openAlone'), icon: 'i-lucide-maximize-2', to: `/boards/${id}/lists/${col.id}` },
+    columnWatch.menuItem(board.value, col, offline.value),
   ]
   if (!canEdit.value) return [page, display]
   return [page, display, [
@@ -1356,9 +1359,14 @@ const settingsOpen = computed({
                   :class="[
                     canEdit && !shownGroup && 'pl-6 pointer-coarse:pl-8',
                     col.color ? 'opacity-80' : 'text-muted',
-                    !(col.rules.length || columnPoints(col) !== null || columnTime(col) || completedHidden(col.id)) && '@min-[15rem]:hidden',
+                    !(col.rules.length || columnPoints(col) !== null || columnTime(col) || completedHidden(col.id) || columnWatch.watching(board, col.id)) && '@min-[15rem]:hidden',
                   ]"
                 >
+                  <UTooltip v-if="columnWatch.watching(board, col.id)" :text="t('board.column.watchingHint')">
+                    <span class="inline-flex items-center text-xs" data-testid="column-watching">
+                      <UIcon name="i-lucide-bell-ring" class="size-3.5 shrink-0" :aria-label="t('board.column.watchingHint')" />
+                    </span>
+                  </UTooltip>
                   <UTooltip v-if="col.wipLimit" :text="wipState(col) === 'over' ? t('board.column.overWip', { limit: col.wipLimit }) : t('board.column.wip', { limit: col.wipLimit })">
                     <UBadge
                       :color="wipState(col) === 'over' ? 'error' : wipState(col) === 'full' ? 'warning' : 'neutral'"

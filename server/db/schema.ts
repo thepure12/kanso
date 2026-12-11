@@ -1005,6 +1005,19 @@ export const cardWatchers = pgTable('card_watchers', {
   index('card_watchers_user_idx').on(t.userId),
 ])
 
+// A person watching a column: notified when a card is created in it or moved
+// into it (see 0197_column_watchers_rls.sql). Personal rows, like card watches.
+export const columnWatchers = pgTable('column_watchers', {
+  columnId: uuid('column_id').notNull(),
+  boardId: uuid('board_id').notNull(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: createdAt(),
+}, t => [
+  primaryKey({ columns: [t.columnId, t.userId] }),
+  foreignKey({ columns: [t.columnId, t.boardId], foreignColumns: [columns.id, columns.boardId], name: 'column_watchers_column_fk' }).onDelete('cascade'),
+  index('column_watchers_user_idx').on(t.userId, t.boardId),
+])
+
 // Directed link between two cards of the same board: from blocks / relates to /
 // duplicates to. Both composite FKs pin the ends to board_id. A trigger rejects
 // 'blocks' cycles (KB004). 'relates' is symmetric, so one row per pair.
@@ -1122,6 +1135,9 @@ export const notifications = pgTable('notifications', {
   boardId: uuid('board_id').notNull(),
   activityId: uuid('activity_id').notNull().references(() => cardActivity.id, { onDelete: 'cascade' }),
   readAt: timestamp('read_at', { withTimezone: true }),
+  // The card arrived in a column the recipient watches: the notification
+  // counts as event `column` for the channels (0197_column_watchers_rls.sql).
+  columnWatch: boolean('column_watch').notNull().default(false),
   createdAt: createdAt(),
 }, t => [
   cardFk('notifications_card_board_fk', t),

@@ -12,8 +12,16 @@ const query = z.object({
   event: z.enum(notificationEvents).optional(),
 })
 
-/** The activity kinds an event covers for its recipient, as notificationEvent sees them (app.notification_event in SQL). */
+/**
+ * The notifications an event covers for its recipient, as notificationEvent sees them
+ * (app.notification_event in SQL): those through a watched column are `column`.
+ */
 function eventFilter(event: NotificationEvent, userId: string) {
+  if (event === 'column') return sql`n.column_watch`
+  return sql`(not n.column_watch and ${kindFilter(event, userId)})`
+}
+
+function kindFilter(event: NotificationEvent, userId: string) {
   const mentionsMe = sql`coalesce(a.data -> 'mentions', '[]'::jsonb) ? ${userId}::text`
   switch (event) {
     case 'mentioned': return sql`(a.kind = 'mentioned' or (a.kind = 'commented' and ${mentionsMe}))`

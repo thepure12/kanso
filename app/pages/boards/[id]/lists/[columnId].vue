@@ -172,8 +172,12 @@ function openAutomations(cardId: string | null = null) {
 const cardAutomationCount = (cardId: string) =>
   automations.value.filter(a => a.cardId === cardId).length + scheduledActions.value.filter(s => s.cardId === cardId).length
 
+const columnWatch = useColumnWatch()
 const columnMenu = computed(() => {
-  const back = [{ label: t('board.column.showBoard'), icon: 'i-lucide-square-kanban', to: `/boards/${id}` }]
+  const back = [
+    { label: t('board.column.showBoard'), icon: 'i-lucide-square-kanban', to: `/boards/${id}` },
+    ...(column.value ? [columnWatch.menuItem(board.value, column.value, offline.value)] : []),
+  ]
   const display = [{
     label: t('board.column.hideCompleted'),
     icon: 'i-lucide-circle-check',
@@ -277,6 +281,9 @@ const headerStyle = (col: Column) => col.color ? { backgroundColor: col.color, c
             </span>
             <span v-if="minutes" class="inline-flex items-center gap-1 tabular-nums">
               <UIcon name="i-lucide-timer" class="size-4 shrink-0" />{{ t('board.column.timeLogged', { time: formatDuration(minutes, t) }) }}
+            </span>
+            <span v-if="columnWatch.watching(board, columnId)" class="inline-flex items-center gap-1" data-testid="column-watching">
+              <UIcon name="i-lucide-bell-ring" class="size-4 shrink-0" />{{ t('board.column.watchingHint') }}
             </span>
             <span v-if="completedHidden" class="inline-flex items-center gap-1 tabular-nums" data-testid="completed-hidden">
               <UIcon name="i-lucide-eye-off" class="size-4 shrink-0" />{{ t('board.column.completedHidden', { count: completedHidden }, completedHidden) }}

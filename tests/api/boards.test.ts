@@ -955,6 +955,34 @@ describe('watchers and links', () => {
     expect((await bob.req<CardDetail>(`/api/cards/${card.id}`)).data.watching).toBe(true)
   })
 
+  it('watching a column notifies about cards arriving in it, once per person', async () => {
+    const review = col('Review').id
+    const watchColumn = (u: typeof bob, method: string, id = review) => u.req<{ watching: boolean }>(`/api/columns/${id}/watch`, { method })
+    expect((await watchColumn(bob, 'PUT')).data).toEqual({ watching: true })
+    expect((await watchColumn(bob, 'PUT')).status).toBe(200)
+    expect((await watchColumn(outsider, 'PUT')).status).toBe(404)
+    expect((await watchColumn(bob, 'PUT', randomUUID())).status).toBe(404)
+    expect((await bob.req<BoardDetail>(`/api/boards/${boardId}`)).data.watchedColumnIds).toEqual([review])
+    expect((await alice.req<BoardDetail>(`/api/boards/${boardId}`)).data.watchedColumnIds).toEqual([])
+
+    // Bob is assigned to the card too: still one notification for the move.
+    const card = await newCard('Into review')
+    await alice.req(`/api/cards/${card.id}`, { method: 'PATCH', body: { assigneeIds: [userId('Bob')] } })
+    await alice.req(`/api/cards/${card.id}/move`, { method: 'POST', body: { columnId: review, aboveId: null, belowId: null } })
+    const created = (await alice.req<Card>(`/api/boards/${boardId}/cards`, { method: 'POST', body: { columnId: review, title: 'Born in review' } })).data
+    // (Rules of earlier tests may add more activity, such as assignments, to cards entering Review.)
+    const mine = (await bob.req<Inbox>('/api/notifications')).data.items.filter(n => n.cardId === card.id || n.cardId === created.id)
+    expect(new Set(mine.map(n => n.activity.id)).size).toBe(mine.length)
+    expect(mine.filter(n => ['created', 'moved'].includes(n.activity.kind)).map(n => [n.cardId, n.activity.kind])).toEqual([[created.id, 'created'], [card.id, 'moved']])
+    const byColumn = (await bob.req<Inbox>('/api/notifications?event=column')).data.items.filter(n => n.cardId === card.id || n.cardId === created.id)
+    expect(byColumn.map(n => n.activity.kind)).toEqual(['created', 'moved'])
+    const moves = (await bob.req<Inbox>('/api/notifications?event=moved')).data.items.filter(n => n.cardId === card.id)
+    expect(moves).toEqual([])
+
+    expect((await watchColumn(bob, 'DELETE')).data).toEqual({ watching: false })
+    expect((await bob.req<BoardDetail>(`/api/boards/${boardId}`)).data.watchedColumnIds).toEqual([])
+  })
+
   it('links cards of the same board; viewers read, editors add and remove', async () => {
     const [a, b, c] = [await newCard('Blocker'), await newCard('Blocked'), await newCard('Related')]
     const addLink = (u: typeof bob, from: string, toCardId: string, kind = 'blocks') =>

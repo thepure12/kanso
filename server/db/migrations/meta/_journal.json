@@ -1373,6 +1373,20 @@
       "when": 1797003918733,
       "tag": "0195_card_repeat",
       "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1797004238168,
+      "tag": "0196_column_watchers",
+      "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1797004246333,
+      "tag": "0197_column_watchers_rls",
+      "breakpoints": true
     }
   ]
 }

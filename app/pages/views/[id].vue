@@ -225,6 +225,7 @@ const loopCopies = (col: ViewCol) => autoplay.looping.value.has(col.columnId) ? 
 // useBoard and opens the board's own dialogs.
 const canEditBoard = (board: BoardDetail) =>
   !offline.value && !board.archivedAt && (board.role === 'owner' || board.role === 'editor') && !board.myAccess
+const columnWatch = useColumnWatch()
 const toolRequests = ref<Record<string, ViewColumnRequest & { n: number }>>({})
 let requestCount = 0
 function requestTool(boardId: string, req: ViewColumnRequest) {
@@ -239,7 +240,10 @@ function columnMenu(col: ViewCol) {
   const b = col.boardId
   const columnId = col.columnId
   // Personal display options for everyone (collapse, cards), then the board's column actions for editors.
-  const fold = [{ label: t('board.column.collapse'), icon: rows.value ? 'i-lucide-fold-vertical' : 'i-lucide-fold-horizontal', onSelect: () => collapsedColumns.setCollapsed(columnId, true) }]
+  const fold = [
+    { label: t('board.column.collapse'), icon: rows.value ? 'i-lucide-fold-vertical' : 'i-lucide-fold-horizontal', onSelect: () => collapsedColumns.setCollapsed(columnId, true) },
+    columnWatch.menuItem(col.board, { id: columnId, title: col.title }, offline.value),
+  ]
   const display = autoplay.menuItems(columnId)
   if (!canEditBoard(col.board)) return [fold, display]
   return [fold, display, [
@@ -776,10 +780,15 @@ const menu = computed(() => [
               {{ col.board.name }}
             </ULink>
             <div
-              v-if="col.column.rules.length || columnPoints(col) !== null || columnTime(col)"
+              v-if="col.column.rules.length || columnPoints(col) !== null || columnTime(col) || columnWatch.watching(col.board, col.columnId)"
               class="flex flex-wrap items-center gap-x-2.5 gap-y-1 -mt-1"
               :class="col.color ? 'opacity-80' : 'text-muted'"
             >
+              <UTooltip v-if="columnWatch.watching(col.board, col.columnId)" :text="t('board.column.watchingHint')">
+                <span class="inline-flex items-center text-xs" data-testid="column-watching">
+                  <UIcon name="i-lucide-bell-ring" class="size-3.5 shrink-0" :aria-label="t('board.column.watchingHint')" />
+                </span>
+              </UTooltip>
               <UTooltip v-if="col.column.rules.length" :text="t('board.column.ruleCount', { count: col.column.rules.length }, col.column.rules.length)">
                 <span class="inline-flex items-center gap-0.5 text-xs font-medium tabular-nums">
                   <UIcon name="i-lucide-zap" class="size-3.5 shrink-0" />{{ col.column.rules.length }}

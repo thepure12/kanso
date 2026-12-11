@@ -381,6 +381,7 @@
         "mentioned": "Erwähnungen",
         "commented": "Kommentare",
         "moved": "Karte verschoben",
+        "column": "Neue Karten in Spalten, die ich beobachte",
         "due": "Fälligkeit geändert",
         "archived": "Karte archiviert",
         "stale": "Karte liegt lange",
@@ -797,6 +798,12 @@
       "actions": "Spaltenaktionen",
       "edit": "Spalte bearbeiten",
       "hideCompleted": "Erledigte Karten ausblenden",
+      "watch": "Spalte beobachten",
+      "watchDescription": "Benachrichtige mich über neue Karten",
+      "watchOn": "Du beobachtest {title}: neue Karten melden sich bei dir",
+      "watchOff": "{title} wird nicht mehr beobachtet",
+      "watchFailed": "Beobachtung der Spalte konnte nicht geändert werden",
+      "watchingHint": "Du beobachtest diese Spalte: neue und hierher verschobene Karten benachrichtigen dich",
       "completedHidden": "{count} erledigte Karte ausgeblendet | {count} erledigte Karten ausgeblendet"
     },
     "menu": {
@@ -967,6 +974,10 @@
     "notifyNoneDescription": "Keine Benachrichtigungen von diesem Board",
     "notifyFailed": "Benachrichtigungen konnten nicht geändert werden",
     "notifySettings": {
+      "watchedColumns": "Beobachtete Spalten",
+      "watchedColumnsDescription": "Du wirst benachrichtigt, wenn in einer dieser Spalten eine Karte erstellt oder dorthin verschoben wird. Ein- und ausschalten im Menü der Spalte.",
+      "watchedColumnsEmpty": "Du beobachtest keine Spalte dieses Boards.",
+      "unwatchColumn": "{title} nicht mehr beobachten",
       "customize": "Anpassen…",
       "customized": "Für dieses Board angepasst",
       "title": "Benachrichtigungen auf diesem Board",

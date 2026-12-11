@@ -502,6 +502,18 @@ function buildMcpServer(caller: McpCaller): { server: McpServer, registry: Regis
     annotations: { ...write, idempotentHint: true },
   }, ({ cardId }) => run(() => call(`/api/cards/${cardId}/watch`, { method: 'DELETE' })))
 
+  server.registerTool('watch_column', {
+    description: 'Watch a column: you get a notification whenever a card is created in it or moved into it (not for your own changes; event "Cards arriving in columns I watch" in the notification settings). Personal; get_board marks watched columns with watching: true. Already watching is fine.',
+    inputSchema: { columnId: id },
+    annotations: { ...write, idempotentHint: true },
+  }, ({ columnId }) => run(() => call(`/api/columns/${columnId}/watch`, { method: 'PUT' })))
+
+  server.registerTool('unwatch_column', {
+    description: 'Stop watching a column. Not watching is fine.',
+    inputSchema: { columnId: id },
+    annotations: { ...write, idempotentHint: true },
+  }, ({ columnId }) => run(() => call(`/api/columns/${columnId}/watch`, { method: 'DELETE' })))
+
   server.registerTool('create_checklist', {
     description: 'Add an empty named checklist at the end of a card\'s checklists. Returns its id for add_checklist_item.',
     inputSchema: { cardId: id, name: z.string().min(1).max(100) },

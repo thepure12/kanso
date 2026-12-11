@@ -16,9 +16,14 @@
 // channel on that board (a missing cell follows the account; merged by
 // mergeNotificationPrefs, mirrored by app.merge_notification_prefs);
 // notify_watching null = follow the account.
+//
+// `column` (0197_column_watchers_rls.sql): a card created in or moved into a
+// column the user watches. Such notifications carry notifications.column_watch,
+// so the event comes from that flag, not from the activity kind (the 4-argument
+// app.notification_event). They count as direct for the board level.
 import { z } from 'zod'
 
-export const notificationEvents = ['assigned', 'mentioned', 'commented', 'moved', 'due', 'archived', 'stale', 'reminder'] as const
+export const notificationEvents = ['assigned', 'mentioned', 'commented', 'moved', 'column', 'due', 'archived', 'stale', 'reminder'] as const
 export type NotificationEvent = (typeof notificationEvents)[number]
 
 export const notificationChannels = ['inbox', 'push', 'email'] as const
@@ -39,7 +44,11 @@ export const notificationPrefsSchema = z.strictObject(
 export const boardNotificationLevels = ['all', 'direct', 'none'] as const
 export type BoardNotificationLevel = (typeof boardNotificationLevels)[number]
 
-/** The event a notification counts as for its recipient: a comment that mentions them is a mention. */
+/**
+ * The event an activity counts as for its recipient: a comment that mentions
+ * them is a mention. Notifications through a watched column are `column`
+ * whatever their kind (stored flag, not derived here).
+ */
 export function notificationEvent(kind: string, data: Record<string, unknown> | null | undefined, userId: string): NotificationEvent | null {
   const mentions = Array.isArray(data?.mentions) ? data.mentions : []
   if (kind === 'mentioned' || (kind === 'commented' && mentions.includes(userId))) return 'mentioned'

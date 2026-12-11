@@ -10,6 +10,7 @@ export default defineUserHandler(async (event, tx): Promise<BoardDetail> => {
     id: boards.id, name: boards.name, teamId: boards.teamId, teamName: teams.name, archivedAt: boards.archivedAt, background: boards.background, accent: boards.accent, columnOutline: boards.columnOutline, buttonAlign: boards.buttonAlign, assistantEnabled: boards.assistantEnabled,
     starred: sql<boolean>`exists(select 1 from board_stars s where s.board_id = ${boards.id} and s.user_id = app.current_user_id())`,
     notification: sql<{ level: 'direct' | 'none' | null, prefs: NotificationPrefs, notifyWatching: boolean | null } | null>`(select json_build_object('level', n.level, 'prefs', n.prefs, 'notifyWatching', n.notify_watching) from board_notification_settings n where n.board_id = ${boards.id} and n.user_id = app.current_user_id())`,
+    watchedColumnIds: sql<string[]>`coalesce((select json_agg(w.column_id order by w.created_at) from column_watchers w where w.board_id = ${boards.id} and w.user_id = app.current_user_id()), '[]'::json)`,
   })
     .from(boards).leftJoin(teams, eq(teams.id, boards.teamId)).where(eq(boards.id, id))
   if (!board) notFound('Board not found')
@@ -67,6 +68,7 @@ export default defineUserHandler(async (event, tx): Promise<BoardDetail> => {
     notificationLevel: board.notification?.level ?? 'all',
     notificationPrefs: board.notification?.prefs ?? {},
     notifyWatching: board.notification?.notifyWatching ?? null,
+    watchedColumnIds: board.watchedColumnIds,
     matrix,
     background: board.background ?? null,
     accent: board.accent ?? null,
