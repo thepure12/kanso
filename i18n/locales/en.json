@@ -370,13 +370,14 @@
       "pushTestSent": "Test notification sent",
       "pushTestFailed": "Could not send the test notification",
       "whatNotifies": "What notifies you",
-      "whatNotifiesDescription": "Choose per event where it reaches you. In app covers the bell, in-app messages and desktop notifications; push and email only send what reaches the app.",
+      "whatNotifiesDescription": "Choose per event where it reaches you. The events cover cards you are assigned to and cards you watch. In app covers the bell, in-app messages and desktop notifications; push and email only send what reaches the app.",
       "event": "Event",
       "channelInbox": "In app",
       "channelPush": "Push",
       "channelEmail": "Email",
       "emailNeedsDigest": "Email goes out in your digests. Add one with unread notifications below.",
       "emailHelp": "Kanso sends no email per event. The events ticked here are collected into your email digests: a digest that is on, has \"Send by email\" on and includes unread notifications. Set them up under Account → Notifications.",
+      "columnHelp": "A card is created in a column you watch or moved into it. Watch a column through \"Watch column\" in its menu. The \"Cards I watch\" switch does not affect this row.",
       "events": {
         "assigned": "Assigned to me",
         "mentioned": "Mentions",
@@ -389,7 +390,7 @@
         "reminder": "Reminders and snoozed cards coming back"
       },
       "watching": "Cards I watch",
-      "watchingDescription": "Notify me about cards I watch but am not assigned to. Assignments and mentions always notify.",
+      "watchingDescription": "Notify me about cards I watch but am not assigned to, through the channels ticked above for each event. Off: cards I only watch send nothing. Assignments and mentions always notify. Watched columns have their own row above and do not follow this switch.",
       "boardLevels": "Each board's bell menu can lower notifications from that board or change this table for it (Customize)."
     },
     "digests": {
@@ -970,13 +971,13 @@
     "notifyAll": "All activity",
     "notifyAllDescription": "Cards you are assigned to or watch, and mentions",
     "notifyDirect": "Mentions and assignments",
-    "notifyDirectDescription": "Only when someone mentions you or assigns you",
+    "notifyDirectDescription": "Only mentions, assignments and cards arriving in columns you watch",
     "notifyNone": "Nothing",
     "notifyNoneDescription": "No notifications from this board",
     "notifyFailed": "Could not change notifications",
     "notifySettings": {
       "watchedColumns": "Columns I watch",
-      "watchedColumnsDescription": "You are notified when a card is created in one of these columns or moved into it. Turn it on or off in a column's menu.",
+      "watchedColumnsDescription": "You are notified when a card is created in one of these columns or moved into it, through the channels ticked in the row \"Cards arriving in columns I watch\" above. Turn it on or off in a column's menu.",
       "watchedColumnsEmpty": "You don't watch any column of this board.",
       "unwatchColumn": "Stop watching {title}",
       "customize": "Customize…",

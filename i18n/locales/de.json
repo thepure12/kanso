@@ -370,13 +370,14 @@
       "pushTestSent": "Testbenachrichtigung gesendet",
       "pushTestFailed": "Die Testbenachrichtigung konnte nicht gesendet werden",
       "whatNotifies": "Worüber du benachrichtigt wirst",
-      "whatNotifiesDescription": "Wähle pro Ereignis, wo es dich erreicht. In der App umfasst die Glocke, Meldungen in der App und Desktop-Benachrichtigungen; Push und E-Mail senden nur, was in der App ankommt.",
+      "whatNotifiesDescription": "Wähle pro Ereignis, wo es dich erreicht. Die Ereignisse gelten für Karten, die dir zugewiesen sind, und Karten, die du beobachtest. In der App umfasst die Glocke, Meldungen in der App und Desktop-Benachrichtigungen; Push und E-Mail senden nur, was in der App ankommt.",
       "event": "Ereignis",
       "channelInbox": "In der App",
       "channelPush": "Push",
       "channelEmail": "E-Mail",
       "emailNeedsDigest": "E-Mails kommen in deinen Zusammenfassungen. Lege unten eine mit ungelesenen Benachrichtigungen an.",
       "emailHelp": "Kanso schickt keine E-Mail pro Ereignis. Die hier angehakten Ereignisse kommen in deine E-Mail-Zusammenfassungen: eine aktive Zusammenfassung mit „Per E-Mail senden“ und ungelesenen Benachrichtigungen. Einrichten unter Konto → Benachrichtigungen.",
+      "columnHelp": "Eine Karte wird in einer Spalte erstellt, die du beobachtest, oder dorthin verschoben. Eine Spalte beobachtest du über „Spalte beobachten“ in ihrem Menü. Der Schalter „Karten, die ich beobachte“ wirkt nicht auf diese Zeile.",
       "events": {
         "assigned": "Mir zugewiesen",
         "mentioned": "Erwähnungen",
@@ -389,7 +390,7 @@
         "reminder": "Erinnerungen und zurückkehrende Karten"
       },
       "watching": "Karten, die ich beobachte",
-      "watchingDescription": "Benachrichtige mich über Karten, die ich beobachte, aber die mir nicht zugewiesen sind. Zuweisungen und Erwähnungen benachrichtigen immer.",
+      "watchingDescription": "Benachrichtige mich über Karten, die ich beobachte, aber die mir nicht zugewiesen sind, über die oben pro Ereignis angehakten Wege. Aus: Karten, die ich nur beobachte, melden nichts. Zuweisungen und Erwähnungen benachrichtigen immer. Beobachtete Spalten haben oben ihre eigene Zeile und folgen diesem Schalter nicht.",
       "boardLevels": "Im Glockenmenü jedes Boards kannst du weniger Benachrichtigungen von diesem Board einstellen oder diese Tabelle dafür ändern (Anpassen)."
     },
     "digests": {
@@ -970,13 +971,13 @@
     "notifyAll": "Alle Aktivitäten",
     "notifyAllDescription": "Karten, die dir zugewiesen sind oder die du beobachtest, und Erwähnungen",
     "notifyDirect": "Erwähnungen und Zuweisungen",
-    "notifyDirectDescription": "Nur wenn dich jemand erwähnt oder dir etwas zuweist",
+    "notifyDirectDescription": "Nur Erwähnungen, Zuweisungen und neue Karten in Spalten, die du beobachtest",
     "notifyNone": "Nichts",
     "notifyNoneDescription": "Keine Benachrichtigungen von diesem Board",
     "notifyFailed": "Benachrichtigungen konnten nicht geändert werden",
     "notifySettings": {
       "watchedColumns": "Beobachtete Spalten",
-      "watchedColumnsDescription": "Du wirst benachrichtigt, wenn in einer dieser Spalten eine Karte erstellt oder dorthin verschoben wird. Ein- und ausschalten im Menü der Spalte.",
+      "watchedColumnsDescription": "Du wirst benachrichtigt, wenn in einer dieser Spalten eine Karte erstellt oder dorthin verschoben wird, über die Wege, die oben in der Zeile „Neue Karten in Spalten, die ich beobachte“ angehakt sind. Ein- und ausschalten im Menü der Spalte.",
       "watchedColumnsEmpty": "Du beobachtest keine Spalte dieses Boards.",
       "unwatchColumn": "{title} nicht mehr beobachten",
       "customize": "Anpassen…",

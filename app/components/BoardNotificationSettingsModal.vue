@@ -130,7 +130,7 @@ function resetAll() {
             <tbody>
               <tr v-for="e in notificationEvents" :key="e" class="border-b border-default last:border-0">
                 <td class="py-2 pe-2">
-                  {{ t(`account.notifications.events.${e}`) }}
+                  <NotificationEventLabel :event="e" />
                 </td>
                 <td v-for="c in notificationChannels" :key="c" class="px-1 py-2">
                   <div class="flex items-center justify-center gap-1">
