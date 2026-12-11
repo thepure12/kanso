@@ -57,7 +57,9 @@ export function withUser<T>(userId: string, fn: (tx: Tx) => Promise<T>, clientId
 
 /**
  * Runs `fn` as `userId` under RLS for background jobs (no request, no
- * session): the email digest's card list. Never use it in a route handler.
+ * session): the email digest's card list, and calendar feeds once their
+ * secret token was resolved (server/routes/ical). Never use it in another
+ * route handler.
  */
 export function asUserInBackground<T>(userId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   appDb ??= connect(useRuntimeConfig().databaseUrl)

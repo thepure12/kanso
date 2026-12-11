@@ -483,7 +483,10 @@ const providerLabel: Record<string, string> = { discord: 'Discord', github: 'Git
         </section>
       </div>
 
-      <ApiTokenList v-show="tab === 'tokens'" />
+      <div v-show="tab === 'tokens'" class="space-y-8">
+        <ApiTokenList />
+        <CalendarFeedList />
+      </div>
       <AccountBots v-show="tab === 'bots'" />
       <AccountAssistant v-if="tab === 'assistant'" />
     </template>

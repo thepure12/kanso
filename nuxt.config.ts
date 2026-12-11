@@ -123,9 +123,9 @@ export default defineNuxtConfig({
       // service worker's scope (the base path), so they work at the root and under it.
       runtimeCaching: [
         {
-          // Page loads, except sign-in/sign-up/reset pages and /auth/* (OAuth, email links).
+          // Page loads, except sign-in/sign-up/reset pages, /auth/* (OAuth, email links) and calendar feeds (/ical/*).
           urlPattern: ({ request, url, sameOrigin }) => sameOrigin && request.mode === 'navigate'
-            && !/^\/(?:auth|api|login|register|forgot-password|reset-password)(?:\/|$)/
+            && !/^\/(?:auth|api|ical|login|register|forgot-password|reset-password)(?:\/|$)/
               .test(url.pathname.slice(new URL((self as unknown as { registration: { scope: string } }).registration.scope).pathname.length - 1)),
           handler: 'NetworkFirst',
           options: { cacheName: 'kanso-pages', networkTimeoutSeconds: 3, cacheableResponse: { statuses: [200] }, expiration: { maxEntries: 50 } },

@@ -1,3 +1,5 @@
+import type { H3Event } from 'h3'
+
 /**
  * An absolute app path ('/login') with the base path in front ('/kanso/login' for
  * NUXT_APP_BASE_URL=/kanso/), for server redirects. Route matching and
@@ -15,4 +17,15 @@ export function appPath(path: string): string {
 export function oauthRedirectURL(provider: string): string | undefined {
   const site = useRuntimeConfig().public.siteUrl
   return site ? `${site.replace(/\/+$/, '')}/auth/${provider}` : undefined
+}
+
+/**
+ * The site's address for links handed out (CLI installer, calendar feeds):
+ * NUXT_PUBLIC_SITE_URL (includes the base path), else the request origin plus
+ * the base path (development). No trailing slash.
+ */
+export function requestSiteUrl(event: H3Event): string {
+  const configured = useRuntimeConfig().public.siteUrl
+  if (configured) return configured.replace(/\/+$/, '')
+  return getRequestURL(event, { xForwardedHost: true, xForwardedProto: true }).origin + appPath('')
 }

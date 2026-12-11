@@ -32,7 +32,7 @@ export default defineEventHandler(async (event) => {
     sessionVersion: sql`${schema.users.sessionVersion} + 1`,
   }).where(match).returning()
   if (!updated) throw invalid()
-  await db.execute(sql`select app.revoke_api_tokens(${updated.id})`)
+  await db.execute(sql`select app.revoke_api_tokens(${updated.id}), app.delete_calendar_feeds(${updated.id})`)
   const { twoFactor } = await startSession(event, updated)
   return twoFactor ? { twoFactor } : toSessionUser(updated)
 })

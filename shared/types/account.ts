@@ -81,3 +81,17 @@ export interface PushSettings {
   publicKey: string
   devices: PushDevice[]
 }
+
+/** A calendar (iCal) feed: a secret URL serving dated cards as text/calendar (GET /api/account/calendar-feeds). */
+export interface CalendarFeed {
+  id: string
+  name: string
+  /** The first characters of the token, to tell feeds apart, e.g. "kc_Ab12Cd". */
+  prefix: string
+  /** null: the owner's My work cards. */
+  boardId: string | null
+  /** The board's name while the owner can see it, else null. */
+  boardName: string | null
+  createdAt: string
+  lastUsedAt: string | null
+}

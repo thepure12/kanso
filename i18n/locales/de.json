@@ -3013,5 +3013,32 @@
       "removed": "API-Schlüssel entfernt",
       "removeFailed": "API-Schlüssel konnte nicht entfernt werden"
     }
+  },
+  "calendarFeeds": {
+    "title": "Kalender-Feeds",
+    "new": "Neuer Feed",
+    "help": "Abonniere Start- und Fälligkeitsdaten deiner Karten in Google Kalender, Outlook oder Apple Kalender. Jeder Feed hat eine geheime Adresse: Wer sie kennt, sieht die Karten darin, nur lesend. Sie funktioniert nicht mehr, wenn du sie widerrufst oder dein Passwort zurücksetzt.",
+    "myWork": "Meine Arbeit",
+    "myWorkDescription": "Karten, denen du zugewiesen bist oder die du beobachtest, und deine Checklistenpunkte mit Fälligkeit",
+    "board": "Ein Board",
+    "boardDescription": "Jede Karte eines Boards mit Start- oder Fälligkeitsdatum",
+    "boardFeed": "Board {board}",
+    "boardGone": "Ein Board, das du nicht mehr siehst",
+    "pickBoard": "Board wählen",
+    "cards": "Karten",
+    "defaultName": "Meine Arbeit",
+    "nameHelp": "Wird als Name des Kalenders und hier angezeigt, damit du deine Feeds unterscheiden kannst",
+    "newTitle": "Neuer Kalender-Feed",
+    "copyTitle": "Kalender-Feed abonnieren",
+    "create": "Feed erstellen",
+    "createFailed": "Kalender-Feed konnte nicht erstellt werden",
+    "revokeFailed": "Kalender-Feed konnte nicht widerrufen werden",
+    "onlyOnceDescription": "Kopiere die Adresse jetzt und halte sie geheim: Sie funktioniert ohne Anmeldung.",
+    "copy": "Adresse kopieren",
+    "copied": "Adresse kopiert",
+    "howTo": "Wähle in Google Kalender Weitere Kalender › Per URL, in Outlook Kalender hinzufügen › Aus dem Internet abonnieren, und füge die Adresse ein. Kalender-Apps rufen sie alle paar Stunden neu ab.",
+    "openInApp": "In Kalender-App öffnen",
+    "starts": "Beginnt: {title}",
+    "subscribe": "Kalender-Feed"
   }
 }

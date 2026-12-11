@@ -29,8 +29,9 @@ export type MyWorkQuery = z.infer<typeof myWorkQuerySchema>
 // Plain SELECTs: RLS limits the cards to boards the caller can see. Templates,
 // archived and snoozed cards and archived boards are left out (as in due soon and the digest).
 // Used by GET /api/my-work and the card lists of email digests (run as the
-// digest's user, so RLS decides there too).
-export async function loadMyWork(tx: Tx, userId: string, q: MyWorkQuery): Promise<MyWork> {
+// digest's user, so RLS decides there too) and calendar feeds (`dated`: only
+// cards with a start or due date or an open item of the caller's with a due date).
+export async function loadMyWork(tx: Tx, userId: string, q: MyWorkQuery, opts: { dated?: boolean } = {}): Promise<MyWork> {
   const { cards, boards, columns, cardAssignees: ca, cardWatchers: cw, checklistItems: ci, cardTags: ct, tags, users } = schema
   const assigned = sql<boolean>`exists (select 1 from ${ca} where ${ca.cardId} = ${cards.id} and ${ca.userId} = ${userId})`
   const watching = sql<boolean>`exists (select 1 from ${cw} where ${cw.cardId} = ${cards.id} and ${cw.userId} = ${userId})`
@@ -59,6 +60,10 @@ export async function loadMyWork(tx: Tx, userId: string, q: MyWorkQuery): Promis
       ? sql`exists (select 1 from ${ca} where ${ca.cardId} = ${cards.id} and ${ca.userId} in ${q.user})`
       : sql`false`); break
     case 'anyone': break
+  }
+  if (opts.dated) {
+    where.push(sql`(${cards.startDate} is not null or ${cards.dueDate} is not null or exists (select 1 from ${ci}
+      where ${ci.cardId} = ${cards.id} and ${ci.assigneeId} = ${userId} and not ${ci.done} and ${ci.dueDate} is not null))`)
   }
   if (q.column.length) where.push(sql`lower(${columns.title}) in ${q.column.map(c => c.trim().toLowerCase())}`)
   if (q.board.length) where.push(sql`${cards.boardId} in ${q.board}`)

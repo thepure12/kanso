@@ -10,9 +10,7 @@ export function shellQuote(s: string): string {
  * the base path), else the request origin plus the base path (development).
  */
 export function cliSiteUrl(event: H3Event): string {
-  const configured = useRuntimeConfig().public.siteUrl
-  if (configured) return configured.replace(/\/+$/, '')
-  return getRequestURL(event, { xForwardedHost: true, xForwardedProto: true }).origin + appPath('')
+  return requestSiteUrl(event)
 }
 
 /**

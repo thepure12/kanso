@@ -333,6 +333,24 @@ curl -N -H "Authorization: Bearer $TOKEN" \
   "$KANSO/api/events?boards=$BOARD&activity=created,moved&columns=$TODO,$BUGS&clients=my-worker"
 ```
 
+## Calendar feeds
+
+Account page → API tokens → Calendar feeds makes a secret address that serves cards with a start or
+due date as `text/calendar` (iCalendar), for Google Calendar ("From URL"), Outlook ("Subscribe from
+web"), Apple Calendar and the like:
+
+```
+GET /ical/kc_<token>.ics
+```
+
+The token in the address is the only credential (calendar apps send no cookies or headers), so treat
+it like a password. It is shown once; the server keeps its sha256. A feed holds either your My work
+cards (assigned to you or watched, plus your open checklist items with a due date) or every dated
+card of one board, read as you, so cards you can no longer see drop out. Cards are all-day events from
+start to due date; done cards carry a check mark. Revoking a feed (or resetting your password) stops
+its address. Feeds are managed only in the browser (`/api/account/calendar-feeds`), never with an API
+token, and an API token never opens a feed.
+
 ## Webhooks
 
 Board owners add webhooks from the board menu (**Webhooks**). Each one gets the board's card activity (all kinds, or

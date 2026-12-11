@@ -3013,5 +3013,32 @@
       "removed": "API key removed",
       "removeFailed": "Couldn't remove the API key"
     }
+  },
+  "calendarFeeds": {
+    "title": "Calendar feeds",
+    "new": "New feed",
+    "help": "Subscribe to your cards' start and due dates in Google Calendar, Outlook or Apple Calendar. Each feed has a secret address: anyone who has it sees the cards in it, read only. It stops working when revoked or when you reset your password.",
+    "myWork": "My work",
+    "myWorkDescription": "Cards you are assigned to or watch, and your checklist items with a due date",
+    "board": "One board",
+    "boardDescription": "Every card of a board with a start or due date",
+    "boardFeed": "Board {board}",
+    "boardGone": "A board you no longer see",
+    "pickBoard": "Pick a board",
+    "cards": "Cards",
+    "defaultName": "My work",
+    "nameHelp": "Shown as the calendar's name and here, so you can tell your feeds apart",
+    "newTitle": "New calendar feed",
+    "copyTitle": "Subscribe to your calendar feed",
+    "create": "Create feed",
+    "createFailed": "Couldn't create the calendar feed",
+    "revokeFailed": "Couldn't revoke the calendar feed",
+    "onlyOnceDescription": "Copy the address now and keep it private: it works without signing in.",
+    "copy": "Copy address",
+    "copied": "Address copied",
+    "howTo": "In Google Calendar choose Other calendars › From URL, in Outlook Add calendar › Subscribe from web, and paste the address. Calendar apps fetch it again every few hours.",
+    "openInApp": "Open in calendar app",
+    "starts": "Starts: {title}",
+    "subscribe": "Calendar feed"
   }
 }

@@ -1510,3 +1510,23 @@ export const userAssistantCredentials = pgTable('user_assistant_credentials', {
   check('user_assistant_credentials_model_length', sql`char_length(${t.model}) between 1 and 100`),
   check('user_assistant_credentials_hint_length', sql`char_length(${t.secretHint}) <= 8`),
 ])
+
+// Calendar (iCal) feeds (0194_calendar_feeds_rls.sql): a secret URL per row
+// that serves the owner's dated cards as text/calendar (server/routes/ical).
+// The token is kept as its sha256 only, like API tokens; kanban_app never
+// reads the hash. board_id null = the owner's My work cards, else every
+// dated card of that board; the feed goes with its board. Revoking deletes
+// the row. Resolved by app.resolve_calendar_feed (kanban_auth).
+export const calendarFeeds = pgTable('calendar_feeds', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  boardId: uuid('board_id').references(() => boards.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull().unique(),
+  prefix: text('prefix').notNull(),
+  createdAt: createdAt(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+}, t => [
+  index('calendar_feeds_user_idx').on(t.userId),
+  check('calendar_feeds_name_length', sql`char_length(${t.name}) between 1 and 100`),
+])

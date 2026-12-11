@@ -156,6 +156,9 @@ async function movePanel(panel: MyWorkPanel, dir: -1 | 1) {
         </p>
       </div>
       <UButton icon="i-lucide-plus" :label="t('myWork.panels.add')" @click="editPanel()" />
+      <UTooltip :text="t('calendarFeeds.subscribe')">
+        <UButton icon="i-lucide-calendar-sync" color="neutral" variant="ghost" to="/account?tab=tokens#calendar-feeds" :aria-label="t('calendarFeeds.subscribe')" />
+      </UTooltip>
       <UTooltip :text="t('myWork.refresh')">
         <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" :loading="reloading" :aria-label="t('myWork.refresh')" @click="reloadAll" />
       </UTooltip>
