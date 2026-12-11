@@ -29,6 +29,10 @@ const props = defineProps<{
   buttons?: BoardButton[]
   /** Where card buttons sit in their row. */
   buttonAlign?: ButtonAlign | null
+  /** Cards can be picked for bulk actions (editors who are not limited). */
+  selectable?: boolean
+  /** Cards picked for a bulk action. */
+  selectedIds?: Set<string>
 }>()
 const emit = defineEmits<{
   'open': [cardId: string]
@@ -40,9 +44,12 @@ const emit = defineEmits<{
   'complete': [card: Card, completed: boolean]
   'collapse': [columnId: string, value: boolean]
   'runButton': [button: BoardButton, card: Card]
+  /** Toggle a card's selection; `range` (Shift) picks from the last picked card within `scope` (the cell's cards, in order). */
+  'select': [cardId: string, range: boolean, scope: string[]]
 }>()
 
 const { t } = useI18n()
+const selecting = computed(() => !!props.selectedIds?.size)
 const isCollapsed = (columnId: string) => props.collapsed?.(columnId) ?? false
 const widthStyle = (columnId: string) => isCollapsed(columnId)
   ? { width: `${COLLAPSED_COLUMN_WIDTH}px` }
@@ -225,6 +232,9 @@ function onCollapsedDrop(laneKey: string, columnId: string, e: SortableEvent) {
               :today="props.today"
               :blocked="props.blockedIds.has(card.id)"
               :blocking="!!props.blockingIds?.has(card.id)"
+              :selectable="!!props.selectable"
+              :selected="!!props.selectedIds?.has(card.id)"
+              :selecting="selecting"
               @open="emit('open', card.id)"
               :buttons="props.buttons"
               :button-align="props.buttonAlign"
@@ -232,6 +242,7 @@ function onCollapsedDrop(laneKey: string, columnId: string, e: SortableEvent) {
               @rename="title => emit('rename', card, title)"
               @complete="value => emit('complete', card, value)"
               @run-button="b => emit('runButton', b, card)"
+              @select="range => emit('select', card.id, range, (cells[lane.key]?.[col.id] ?? []).map(c => c.id))"
             />
           </VueDraggable>
         </template>

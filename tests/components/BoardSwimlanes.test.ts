@@ -74,4 +74,35 @@ describe('BoardSwimlanes', () => {
     await w.setProps({ visibleIds: new Set(['a', 'b', 'c']) })
     expect(Object.keys(cards()).sort()).toEqual(['a', 'b', 'c'])
   })
+
+  it('selects cards like the board view, ranges within the lane cell', async () => {
+    const lists = { c1: [card('a', { priority: 'high' }), card('b', { priority: 'low' }), card('c', { priority: 'high' })], c2: [] }
+    const w = await mountSuspended(BoardSwimlanes, {
+      props: {
+        groupBy: 'priority', columns, columnWidth: () => 288, collapsed: () => false, lists,
+        tags: [], fields: [], members: [], visibleIds: new Set(['a', 'b', 'c']), blockedIds: new Set(),
+        canEdit: true, dragDisabled: false, today: '2026-11-20',
+        selectable: true, selectedIds: new Set(['a']),
+      },
+    })
+    const cards = () => Object.fromEntries(w.findAllComponents(BoardCard).map(c => [c.props('card').id, c]))
+    expect(cards().a!.props('selected')).toBe(true)
+    expect(cards().a!.props('selecting')).toBe(true)
+    expect(cards().c!.props('selected')).toBe(false)
+    cards().c!.vm.$emit('select', true)
+    // The scope is the card's cell (lane × column), so a Shift range skips the other lanes' cards.
+    expect(w.emitted('select')).toEqual([['c', true, ['a', 'c']]])
+  })
+
+  it('offers no selection unless asked', async () => {
+    const lists = { c1: [card('a')], c2: [] }
+    const w = await mountSuspended(BoardSwimlanes, {
+      props: {
+        groupBy: 'priority', columns, columnWidth: () => 288, collapsed: () => false, lists,
+        tags: [], fields: [], members: [], visibleIds: new Set(['a']), blockedIds: new Set(),
+        canEdit: true, dragDisabled: false, today: '2026-11-20',
+      },
+    })
+    expect(w.findComponent(BoardCard).props('selectable')).toBe(false)
+  })
 })

@@ -472,7 +472,7 @@ watch(fields, (list) => {
   if (!isValidGroupBy(groupBy.value, list)) groupBy.value = 'none'
 }, { deep: true })
 
-// Cards picked for a bulk action (board view without swimlanes, list view).
+// Cards picked for a bulk action (board view, swimlanes, list view).
 // Only shown cards stay selected, so an action never touches hidden ones.
 const selected = ref(new Set<string>())
 const selecting = computed(() => selected.value.size > 0)
@@ -488,15 +488,15 @@ function select(cardIds: string[], value: boolean) {
 const selectAnchor = ref<string | null>(null)
 /**
  * Toggles a card in the board view. With `range` (Shift) and a selected card
- * picked before in the same column, every shown card the user may edit
- * between the two gets selected instead.
+ * picked before in the same column (or `scope`: a swimlane cell's card ids),
+ * every shown card the user may edit between the two gets selected instead.
  */
-function toggleSelected(cardId: string, range = false) {
+function toggleSelected(cardId: string, range = false, scope?: string[]) {
   const anchor = selectAnchor.value
   if (range && anchor && anchor !== cardId && selected.value.has(anchor)) {
     const column = Object.values(lists.value).find(ids => ids.some(c => c.id === cardId))
     const editable = new Set(column?.filter(c => visibleIds.value.has(c.id) && canEditCard(c)).map(c => c.id))
-    const cardIds = column && selectionRange(column.map(c => c.id), anchor, cardId, id => editable.has(id))
+    const cardIds = column && selectionRange(scope ?? column.map(c => c.id), anchor, cardId, id => editable.has(id))
     if (cardIds) {
       select(cardIds, true)
       selectAnchor.value = cardId
@@ -1215,9 +1215,12 @@ const settingsOpen = computed({
         :can-edit="canEdit"
         :drag-disabled="dragDisabled"
         :today="today"
+        :selectable="!limited"
+        :selected-ids="selected"
         @open="cardId => editingCardId = cardId"
         @delete="deleteCard"
         @move="moveToLane"
+        @select="toggleSelected"
         @dragging="v => dragging = v"
         :buttons="cardButtons"
         :button-align="board.buttonAlign"
