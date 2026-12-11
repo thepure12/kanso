@@ -376,6 +376,7 @@
       "channelPush": "Push",
       "channelEmail": "E-Mail",
       "emailNeedsDigest": "E-Mails kommen in deinen Zusammenfassungen. Lege unten eine mit ungelesenen Benachrichtigungen an.",
+      "emailHelp": "Kanso schickt keine E-Mail pro Ereignis. Die hier angehakten Ereignisse kommen in deine E-Mail-Zusammenfassungen: eine aktive Zusammenfassung mit „Per E-Mail senden“ und ungelesenen Benachrichtigungen. Einrichten unter Konto → Benachrichtigungen.",
       "events": {
         "assigned": "Mir zugewiesen",
         "mentioned": "Erwähnungen",

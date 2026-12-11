@@ -62,7 +62,7 @@ function toggle(event: NotificationEvent, channel: NotificationChannel, on: bool
             {{ t('account.notifications.event') }}
           </th>
           <th v-for="c in notificationChannels" :key="c" class="w-16 px-1 py-2 text-center font-medium sm:w-24">
-            {{ t(channelLabel[c]) }}
+            <NotificationChannelHeading :channel="c" />
           </th>
         </tr>
       </thead>

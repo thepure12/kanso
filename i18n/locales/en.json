@@ -376,6 +376,7 @@
       "channelPush": "Push",
       "channelEmail": "Email",
       "emailNeedsDigest": "Email goes out in your digests. Add one with unread notifications below.",
+      "emailHelp": "Kanso sends no email per event. The events ticked here are collected into your email digests: a digest that is on, has \"Send by email\" on and includes unread notifications. Set them up under Account → Notifications.",
       "events": {
         "assigned": "Assigned to me",
         "mentioned": "Mentions",
