@@ -1317,7 +1317,7 @@
     "paused": "Paused",
     "next": "next {date}",
     "none": "Does not repeat.",
-    "interval": "Interval",
+    "interval": "Number of days, weeks or months between cards",
     "weekdays": "Weekdays",
     "dayOfMonth": "Day of month",
     "dayOfMonthHelp": "Short months use their last day.",
@@ -1327,11 +1327,6 @@
     "active": "Active",
     "save": "Save schedule",
     "stop": "Stop repeating",
-    "rule": {
-      "daily": "Daily",
-      "weekly": "Weekly",
-      "monthly": "Monthly"
-    },
     "unit": {
       "daily": "day | days",
       "weekly": "week | weeks",
@@ -1355,7 +1350,9 @@
     },
     "cardHint": "When this card is completed, a copy due on the next date is added to the chosen column, and that copy repeats from then on.",
     "nextDue": "next due {date}",
-    "needsDueDate": "Set a due date to make the card repeat"
+    "needsDueDate": "Set a due date to make the card repeat",
+    "unitLabel": "Repeat unit",
+    "everyLabel": "Every"
   },
   "time": {
     "title": "Time",

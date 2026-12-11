@@ -46,4 +46,18 @@ describe('CardRecurrenceForm', () => {
     })
     expect(w.text()).toContain('next due Dec 30')
   })
+
+  it('reads "Every [n] [unit]" with the unit plural following the number, and sums up unsaved changes', async () => {
+    const w = await mountSuspended(CardRecurrenceForm, { props: { recurrence: null, columns, defaultColumnId: 'todo', canEdit: true, dueDate: '2026-12-16' } })
+    expect(w.text()).toContain('Every')
+    expect(w.text()).toContain('Every week on Wed')
+    await w.find('input[type="number"]').setValue('3')
+    expect(w.text()).toContain('Every 3 weeks on Wed')
+    expect(w.text()).toContain('weeks')
+  })
+
+  it('shows no summary while the form matches the saved schedule', async () => {
+    const w = await mountSuspended(CardRecurrenceForm, { props: { recurrence, columns, defaultColumnId: 'todo', canEdit: true } })
+    expect(w.text().split('Every 2 weeks on Mon, Fri').length).toBe(2)
+  })
 })

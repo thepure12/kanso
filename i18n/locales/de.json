@@ -1317,7 +1317,7 @@
     "paused": "Pausiert",
     "next": "nächste am {date}",
     "none": "Wird nicht wiederholt.",
-    "interval": "Intervall",
+    "interval": "Anzahl Tage, Wochen oder Monate zwischen den Karten",
     "weekdays": "Wochentage",
     "dayOfMonth": "Tag im Monat",
     "dayOfMonthHelp": "In kürzeren Monaten wird der letzte Tag genommen.",
@@ -1327,11 +1327,6 @@
     "active": "Aktiv",
     "save": "Zeitplan speichern",
     "stop": "Nicht mehr wiederholen",
-    "rule": {
-      "daily": "Täglich",
-      "weekly": "Wöchentlich",
-      "monthly": "Monatlich"
-    },
     "unit": {
       "daily": "Tag | Tage",
       "weekly": "Woche | Wochen",
@@ -1355,7 +1350,9 @@
     },
     "cardHint": "Wenn diese Karte erledigt ist, kommt eine Kopie mit dem nächsten Fälligkeitsdatum in die gewählte Spalte, und ab dann wiederholt sich die Kopie.",
     "nextDue": "nächste fällig am {date}",
-    "needsDueDate": "Lege ein Fälligkeitsdatum fest, damit sich die Karte wiederholt"
+    "needsDueDate": "Lege ein Fälligkeitsdatum fest, damit sich die Karte wiederholt",
+    "unitLabel": "Wiederholungseinheit",
+    "everyLabel": "Alle"
   },
   "time": {
     "title": "Zeit",
