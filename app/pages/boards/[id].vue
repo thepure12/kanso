@@ -183,12 +183,23 @@ const archiveOpen = ref(false)
 const snoozedOpen = ref(false)
 const trashOpen = ref(false)
 const activityOpen = ref(false)
+// The AI assistant: boards that have it on show it as a chat bubble in the
+// bottom right (assistantBubbleOpen); a card's dialog opens it in a slideover
+// (stacked over the dialog), as does the header button owners get while it is off.
 const assistantOpen = ref(false)
+const assistantBubbleOpen = ref(false)
 /** The card the assistant was opened from (its dialog), else none. */
 const assistantCardId = ref<string>()
 function openAssistant(cardId?: string) {
   assistantCardId.value = cardId
   assistantOpen.value = true
+}
+/** Turns the assistant on from its slideover; from the header, the chat then goes on in the bubble. */
+function enableAssistant() {
+  setAssistantEnabled(true)
+  if (assistantCardId.value) return
+  assistantOpen.value = false
+  assistantBubbleOpen.value = true
 }
 const assistantCard = computed(() => assistantCardId.value ? allCards.value.find(c => c.id === assistantCardId.value) : undefined)
 const copyOpen = ref(false)
@@ -1040,7 +1051,7 @@ const settingsOpen = computed({
           </UButton>
         </UTooltip>
         <BoardNotificationMenu :board="board" class="-ms-2" />
-        <UTooltip v-if="board.assistantEnabled || isOwner" :text="t('assistant.title')">
+        <UTooltip v-if="!board.assistantEnabled && isOwner" :text="t('assistant.title')">
           <UButton
             icon="i-lucide-sparkles"
             color="neutral"
@@ -1754,6 +1765,13 @@ const settingsOpen = computed({
       @unschedule="deleteScheduledAction"
       @skip="skip => automationsCard && updateCard(automationsCard, { skipAutomations: skip })"
     />
+    <LazyAssistantBubble
+      v-if="board.assistantEnabled"
+      v-model:open="assistantBubbleOpen"
+      :board-id="board.id"
+      :board-name="board.name"
+      :lifted="selecting"
+    />
     <LazyAssistantSlideover
       v-if="opened.assistant"
       v-model:open="assistantOpen"
@@ -1763,7 +1781,7 @@ const settingsOpen = computed({
       :card-title="assistantCard?.title"
       :board-enabled="board.assistantEnabled"
       :can-enable="isOwner && !archived && !offline"
-      @enable="setAssistantEnabled(true)"
+      @enable="enableAssistant"
     />
     <LazyBoardActivitySlideover v-if="opened.activity" v-model:open="activityOpen" :board-id="board.id" :version="remoteVersion" />
     <LazyBoardBackgroundModal

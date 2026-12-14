@@ -2980,6 +2980,8 @@
     "description": "Frag nach deinen Boards und Karten oder lass ihn Änderungen für dich vornehmen.",
     "aboutBoard": "Zum Board {name}",
     "aboutCard": "Zur Karte {title}",
+    "open": "KI-Assistenten öffnen",
+    "minimize": "KI-Assistenten minimieren",
     "askAboutCard": "Den KI-Assistenten zu dieser Karte fragen",
     "disabled": "Der KI-Assistent ist auf dieser Instanz ausgeschaltet.",
     "boardOff": {

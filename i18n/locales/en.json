@@ -2980,6 +2980,8 @@
     "description": "Ask about your boards and cards, or let it make changes for you.",
     "aboutBoard": "About the board {name}",
     "aboutCard": "About the card {title}",
+    "open": "Open the AI assistant",
+    "minimize": "Minimize the AI assistant",
     "askAboutCard": "Ask the AI assistant about this card",
     "disabled": "The AI assistant is turned off on this instance.",
     "boardOff": {
