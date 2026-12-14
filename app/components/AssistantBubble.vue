@@ -94,8 +94,8 @@ function onKeydown(e: KeyboardEvent) {
     <UButton
       ref="button"
       :icon="open ? 'i-lucide-chevron-down' : 'i-lucide-sparkles'"
-      size="xl"
-      class="pointer-events-auto relative rounded-full p-3.5 shadow-lg"
+      size="lg"
+      class="pointer-events-auto relative rounded-full p-2.5 shadow-lg"
       :aria-label="open ? t('assistant.minimize') : t('assistant.open')"
       :aria-expanded="open"
       :aria-controls="opened ? panelId : undefined"
@@ -103,7 +103,7 @@ function onKeydown(e: KeyboardEvent) {
       @click="open = !open"
     >
       <template v-if="!open && (busy || unseen || pending.length)" #trailing>
-        <span class="absolute -top-0.5 -end-0.5 flex size-4 items-center justify-center rounded-full bg-default ring ring-default">
+        <span class="absolute -top-1 -end-1 flex size-4 items-center justify-center rounded-full bg-default ring ring-default">
           <UIcon v-if="busy" name="i-lucide-loader-circle" class="size-3 animate-spin text-primary" />
           <span v-else class="size-2 rounded-full bg-primary" />
         </span>
