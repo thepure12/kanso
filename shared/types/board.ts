@@ -343,6 +343,12 @@ export type FieldValue = string | number | boolean
 export const priorities = ['urgent', 'high', 'medium', 'low'] as const
 export type Priority = (typeof priorities)[number]
 
+/** Summed token usage of a card or column (see Card.tokens). */
+export interface CardTokens {
+  count: number
+  costUsd: number | null
+}
+
 /** A card as shown on the board. Archived and snoozed cards are not part of the board. */
 export interface Card {
   id: string
@@ -367,6 +373,11 @@ export interface Card {
   attachmentCount: number
   /** Total time logged, in minutes. */
   timeMinutes: number
+  /**
+   * Tokens agents logged on the card (card_token_usage): input, output and cache
+   * tokens summed, and the summed cost (null when no entry had one). null when none.
+   */
+  tokens?: CardTokens | null
   /** Whether the current user watches the card. */
   watching: boolean
   /** Cards (archived ones included) with a 'blocks' link to this card. See blockedCardIds. */

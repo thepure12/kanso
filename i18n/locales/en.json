@@ -769,6 +769,8 @@
       "ruleCount": "{count} rule | {count} rules",
       "timeLogged": "{time} logged",
       "timeShown": "{time} logged in shown cards",
+      "tokens": "{tokens} token used by agents | {tokens} tokens used by agents",
+      "tokensShown": "{tokens} token used by agents in shown cards | {tokens} tokens used by agents in shown cards",
       "pointsShown": "{points} in shown cards",
       "overWip": "Over the WIP limit of {limit}",
       "collapse": "Collapse column",
@@ -846,7 +848,8 @@
       "bots": "Bots",
       "gitIssues": "GitHub issues",
       "accessGroups": "Access groups",
-      "hideCompleted": "Hide completed cards"
+      "hideCompleted": "Hide completed cards",
+      "columnTokens": "Show token usage in column headers"
     },
     "undo": {
       "action": "Undo",
@@ -2835,7 +2838,8 @@
       "delete": "Deletes the board with all its cards. This cannot be undone.",
       "gitIssues": "Bring new issues of GitHub repositories into a column.",
       "accessGroups": "Named access limits for several members at once.",
-      "hideCompleted": "Cards marked complete disappear from every view; single columns can also hide them from their column menu. Only this board, on this device."
+      "hideCompleted": "Cards marked complete disappear from every view; single columns can also hide them from their column menu. Only this board, on this device.",
+      "columnTokens": "The tokens your agents logged on a column's cards, next to the logged time in its header. Only for board owners; all boards, on this device."
     },
     "assistantDescription": "Let people use the built-in AI assistant on this board. While it is off, the assistant can neither read nor change the board."
   },

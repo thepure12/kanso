@@ -11,9 +11,9 @@ const rows = computed(() => totals.value.models.length > 1 ? [...totals.value.mo
 const hasCache = computed(() => totals.value.total.cacheReadTokens > 0 || totals.value.total.cacheWriteTokens > 0)
 const hasCost = computed(() => totals.value.total.costUsd !== null)
 
-const count = (n: number) => new Intl.NumberFormat(locale.value, { notation: n >= 10_000 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(n)
+const count = (n: number) => formatTokens(n, locale.value)
 const full = (n: number) => new Intl.NumberFormat(locale.value).format(n)
-const cost = (n: number | null) => n === null ? '–' : new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'USD', maximumFractionDigits: n < 1 ? 4 : 2 }).format(n)
+const cost = (n: number | null) => n === null ? '–' : formatUsd(n, locale.value)
 const label = (row: typeof rows.value[number], i: number) =>
   i === totals.value.models.length ? t('tokenUsage.total') : row.model ?? t('tokenUsage.unknownModel')
 </script>

@@ -2,12 +2,13 @@
 import { VueDraggable, type SortableEvent } from 'vue-draggable-plus'
 import { DRAG_COUNT_ATTR, setStackDragImage, type Point } from '~/utils/dragStack'
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { AccessGroup, BulkCardAction, Card, Column, MemberAccess, SavedView } from '#shared/types/board'
+import type { AccessGroup, BulkCardAction, Card, CardTokens, Column, MemberAccess, SavedView } from '#shared/types/board'
 import type { BoardMatrixRoom } from '#shared/types/matrix'
 import type { BoardButton } from '#shared/buttons'
 import { pageBackgroundStyle } from '#shared/boardBackgrounds'
 import { columnOutlineStyle, effectiveColumnOutline } from '#shared/columnOutline'
 import { CARD_TITLE_MAX } from '#shared/cards'
+import { sumCardTokens } from '#shared/tokenUsage'
 import type { CardBox } from '~/utils/cardFocus'
 import type { BoardSettingsSection } from '~/utils/boardSettings'
 import type { QuickEditMode } from '~/utils/shortcuts'
@@ -24,7 +25,7 @@ const {
   addColumnGroup, updateColumnGroup, columnGroupMoved, deleteColumnGroup, addAssigneeGroup, updateAssigneeGroup, deleteAssigneeGroup, addSavedView, updateSavedView, deleteSavedView, addButton, updateButton, deleteButton, runButton, setButtonOnCard,
   addCardFromTemplate, saveAsTemplate, deleteTemplate, setRecurrence, deleteRecurrence, bulkUpdate, undo, redo, undoGroup,
 } = await useBoard(id)
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const confirm = useConfirm()
 const ask = usePrompt()
 const i18n = useI18nContext()
@@ -420,6 +421,12 @@ function resetView() {
 const labels = useLabelDisplay()
 onMounted(loadLabelDisplay)
 
+// Token usage in column headers: for board owners, who own the board's bots
+// (account bots join only boards their owner owns); personal, all boards.
+const columnTokensOn = useColumnTokens()
+onMounted(loadColumnTokens)
+const showColumnTokens = computed(() => board.value?.role === 'owner' && columnTokensOn.value)
+
 // Columns as rows: each column a full-width row with its cards side by side
 // (board view without swimlanes; personal, per board, localStorage `kanban:orientation:<id>`).
 const orientationKey = `kanban:orientation:${id}`
@@ -731,6 +738,15 @@ function columnTime(col: Column) {
   return (lists.value[col.id] ?? []).reduce((sum, c) => visibleIds.value.has(c.id) ? sum + c.timeMinutes : sum, 0)
 }
 
+function tokensHint(sum: CardTokens) {
+  return columnTokensText(sum, filtering.value, t, locale.value)
+}
+
+/** Tokens agents logged on the column's visible cards, or null when none (or not shown to this person). */
+function columnTokens(col: Column) {
+  return showColumnTokens.value ? sumCardTokens((lists.value[col.id] ?? []).filter(c => visibleIds.value.has(c.id))) : null
+}
+
 // A selected card being dragged takes the other selected cards along: they leave their
 // places while it is dragged and gather around it on drop, in board order (`cardsMoved`).
 // The dragged card is drawn as a stack with the group's size: a native drag picture
@@ -968,6 +984,17 @@ const boardSections = computed<BoardSettingsSection[]>(() => {
         checked: rows.value,
         onUpdateChecked: (value: boolean) => { rows.value = value },
       },
+      ...(board.value?.role === 'owner'
+        ? [{
+            key: 'columnTokens',
+            label: t('board.menu.columnTokens'),
+            icon: 'i-lucide-cpu',
+            description: d('columnTokens'),
+            type: 'checkbox' as const,
+            checked: columnTokensOn.value,
+            onUpdateChecked: (value: boolean) => setColumnTokens(value),
+          }]
+        : []),
       {
         key: 'hideCompleted',
         label: t('board.menu.hideCompleted'),
@@ -1373,7 +1400,7 @@ const settingsOpen = computed({
                   :class="[
                     canEdit && !shownGroup && 'pl-6 pointer-coarse:pl-8',
                     col.color ? 'opacity-80' : 'text-muted',
-                    !(col.rules.length || columnPoints(col) !== null || columnTime(col) || completedHidden(col.id) || columnWatch.watching(board, col.id)) && '@min-[15rem]:hidden',
+                    !(col.rules.length || columnPoints(col) !== null || columnTime(col) || columnTokens(col) || completedHidden(col.id) || columnWatch.watching(board, col.id)) && '@min-[15rem]:hidden',
                   ]"
                 >
                   <UTooltip v-if="columnWatch.watching(board, col.id)" :text="t('board.column.watchingHint')">
@@ -1404,6 +1431,11 @@ const settingsOpen = computed({
                   <UTooltip v-if="columnTime(col)" :text="t(filtering ? 'board.column.timeShown' : 'board.column.timeLogged', { time: formatDuration(columnTime(col), t) })">
                     <span class="inline-flex items-center gap-0.5 text-xs font-medium tabular-nums">
                       <UIcon name="i-lucide-timer" class="size-3.5 shrink-0" />{{ formatDuration(columnTime(col), t) }}
+                    </span>
+                  </UTooltip>
+                  <UTooltip v-if="columnTokens(col)" :text="tokensHint(columnTokens(col)!)">
+                    <span class="inline-flex items-center gap-0.5 text-xs font-medium tabular-nums" data-testid="column-tokens">
+                      <UIcon name="i-lucide-cpu" class="size-3.5 shrink-0" />{{ formatTokens(columnTokens(col)!.count, locale) }}
                     </span>
                   </UTooltip>
                   <UTooltip v-if="completedHidden(col.id)" :text="t('board.column.completedHidden', { count: completedHidden(col.id) }, completedHidden(col.id))">

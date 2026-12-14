@@ -769,6 +769,8 @@
       "ruleCount": "{count} Regel | {count} Regeln",
       "timeLogged": "{time} erfasst",
       "timeShown": "{time} in angezeigten Karten erfasst",
+      "tokens": "{tokens} Token von Agenten verbraucht | {tokens} Token von Agenten verbraucht",
+      "tokensShown": "{tokens} Token von Agenten in angezeigten Karten verbraucht | {tokens} Token von Agenten in angezeigten Karten verbraucht",
       "pointsShown": "{points} in angezeigten Karten",
       "overWip": "Über dem WIP-Limit von {limit}",
       "collapse": "Spalte einklappen",
@@ -846,7 +848,8 @@
       "bots": "Bots",
       "gitIssues": "GitHub-Issues",
       "accessGroups": "Zugriffsgruppen",
-      "hideCompleted": "Erledigte Karten ausblenden"
+      "hideCompleted": "Erledigte Karten ausblenden",
+      "columnTokens": "Token-Verbrauch in Spaltenköpfen anzeigen"
     },
     "undo": {
       "action": "Rückgängig",
@@ -2835,7 +2838,8 @@
       "delete": "Löscht das Board mit allen Karten. Das lässt sich nicht rückgängig machen.",
       "gitIssues": "Neue Issues aus GitHub-Repositories in eine Spalte holen.",
       "accessGroups": "Benannte Zugriffsbeschränkungen für mehrere Mitglieder auf einmal.",
-      "hideCompleted": "Als erledigt markierte Karten verschwinden aus jeder Ansicht; einzelne Spalten können sie auch über ihr Spaltenmenü ausblenden. Nur dieses Board, auf diesem Gerät."
+      "hideCompleted": "Als erledigt markierte Karten verschwinden aus jeder Ansicht; einzelne Spalten können sie auch über ihr Spaltenmenü ausblenden. Nur dieses Board, auf diesem Gerät.",
+      "columnTokens": "Die Token, die deine Agenten auf den Karten einer Spalte erfasst haben, neben der erfassten Zeit im Spaltenkopf. Nur für Board-Eigentümer; alle Boards, auf diesem Gerät."
     },
     "assistantDescription": "Erlaube den eingebauten KI-Assistenten auf diesem Board. Solange er ausgeschaltet ist, kann der Assistent das Board weder lesen noch ändern."
   },

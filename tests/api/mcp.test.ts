@@ -512,6 +512,10 @@ describe('mcp endpoint', () => {
       { model: 'claude-haiku-5-5', entries: 1, inputTokens: 10, outputTokens: 5, costUsd: 0.01 },
     ])
     expect(used.entries).toHaveLength(3)
+    // The board's cards carry the summed tokens and cost (column headers add them up).
+    const boardCards = (await alice.req<{ cards: { id: string, tokens?: unknown }[] }>(`/api/boards/${board.id}`)).data.cards
+    expect(boardCards.find(c => c.id === card.id)?.tokens).toEqual({ count: 2010 + 405 + 5000, costUsd: 0.26 })
+    expect(boardCards.filter(c => c.id !== card.id).every(c => c.tokens === null)).toBe(true)
     // People cannot log it; the board owner deletes any entry.
     expect((await alice.req(`/api/cards/${card.id}/token-usage`, { method: 'POST', body: { inputTokens: 1 } })).status).toBe(403)
     expect((await alice.req(`/api/token-usage/${usage.id}`, { method: 'DELETE' })).status).toBe(200)

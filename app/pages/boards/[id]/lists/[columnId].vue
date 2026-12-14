@@ -4,6 +4,7 @@ import type { Card, Column } from '#shared/types/board'
 import type { BoardButton } from '#shared/buttons'
 import { pageBackgroundStyle } from '#shared/boardBackgrounds'
 import { CARD_TITLE_MAX } from '#shared/cards'
+import { sumCardTokens } from '#shared/tokenUsage'
 
 // One column of a board on its own page (/boards/:id/lists/:columnId), with its own layout:
 // a wide list of larger cards, a grid or a table. A top-level route although the file sits
@@ -13,7 +14,7 @@ import { CARD_TITLE_MAX } from '#shared/cards'
 const route = useRoute()
 const id = route.params.id as string
 const columnId = route.params.columnId as string
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const i18n = useI18nContext()
 const toast = useToast()
 const boardTabs = useBoardTabs()
@@ -124,6 +125,10 @@ const points = computed(() => {
   return estimates.length ? Number(estimates.reduce((a, b) => a + b, 0).toFixed(2)) : null
 })
 const minutes = computed(() => visibleCards.value.reduce((sum, c) => sum + c.timeMinutes, 0))
+// Token usage: board owners only, unless turned off in the board menu (personal, all boards).
+const columnTokensOn = useColumnTokens()
+onMounted(loadColumnTokens)
+const tokens = computed(() => board.value?.role === 'owner' && columnTokensOn.value ? sumCardTokens(visibleCards.value) : null)
 
 // The open card, by id (reloads replace the card objects). ?card= opens one and follows the open card.
 const editingCardId = ref<string | null>(null)
@@ -282,6 +287,11 @@ const headerStyle = (col: Column) => col.color ? { backgroundColor: col.color, c
             <span v-if="minutes" class="inline-flex items-center gap-1 tabular-nums">
               <UIcon name="i-lucide-timer" class="size-4 shrink-0" />{{ t('board.column.timeLogged', { time: formatDuration(minutes, t) }) }}
             </span>
+            <UTooltip v-if="tokens" :text="columnTokensText(tokens, filtering, t, locale)">
+              <span class="inline-flex items-center gap-1 tabular-nums" data-testid="column-tokens">
+                <UIcon name="i-lucide-cpu" class="size-4 shrink-0" />{{ formatTokens(tokens.count, locale) }}
+              </span>
+            </UTooltip>
             <span v-if="columnWatch.watching(board, columnId)" class="inline-flex items-center gap-1" data-testid="column-watching">
               <UIcon name="i-lucide-bell-ring" class="size-4 shrink-0" />{{ t('board.column.watchingHint') }}
             </span>

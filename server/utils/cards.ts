@@ -10,7 +10,14 @@ export async function cardTagIds(tx: Tx, cardId: string): Promise<string[]> {
   return rows.map(r => r.tagId)
 }
 
-type CardRow = Omit<Card, 'checklist' | 'createdAt' | 'completedAt'> & { checklistDone: number, checklistTotal: number, createdAt: Date | string, completedAt: Date | string | null }
+type CardRow = Omit<Card, 'checklist' | 'createdAt' | 'completedAt' | 'tokens'> & {
+  checklistDone: number
+  checklistTotal: number
+  createdAt: Date | string
+  completedAt: Date | string | null
+  tokenCount: number | null
+  tokenCostUsd: number | null
+}
 
 /**
  * Cards matching `where` (a condition on alias c), in position order, with tags, assignees, field values and counts.
@@ -36,6 +43,9 @@ export async function loadCards(tx: Tx, where: SQL): Promise<Card[]> {
     cm as (select card_id, count(*)::int as n from card_comments where card_id in (select id from c) group by card_id),
     att as (select card_id, count(*)::int as n from card_attachments where card_id in (select id from c) group by card_id),
     te as (select card_id, sum(minutes)::int as n from time_entries where card_id in (select id from c) group by card_id),
+    tu as (select card_id, sum(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens)::float8 as n,
+                  sum(cost_usd)::float8 as cost
+           from card_token_usage where card_id in (select id from c) group by card_id),
     w as (select card_id from card_watchers where user_id = app.current_user_id() and card_id in (select id from c)),
     bl as (select to_card_id as card_id, array_agg(from_card_id::text order by from_card_id) as ids
            from card_links where kind = 'blocks' and to_card_id in (select id from c) group by to_card_id),
@@ -56,6 +66,7 @@ export async function loadCards(tx: Tx, where: SQL): Promise<Card[]> {
            coalesce(cm.n, 0) as "commentCount",
            coalesce(att.n, 0) as "attachmentCount",
            coalesce(te.n, 0) as "timeMinutes",
+           tu.n as "tokenCount", tu.cost as "tokenCostUsd",
            w.card_id is not null as watching,
            coalesce(bl.ids, '{}') as "blockerIds",
            coalesce(fv.v, '{}') as fields,
@@ -68,17 +79,19 @@ export async function loadCards(tx: Tx, where: SQL): Promise<Card[]> {
     left join cm on cm.card_id = c.id
     left join att on att.card_id = c.id
     left join te on te.card_id = c.id
+    left join tu on tu.card_id = c.id
     left join w on w.card_id = c.id
     left join bl on bl.card_id = c.id
     left join fv on fv.card_id = c.id
     left join rc on rc.card_id = c.id
     order by c.position
   `)
-  return rows.map(({ checklistDone, checklistTotal, createdAt, completedAt, ...c }) => ({
+  return rows.map(({ checklistDone, checklistTotal, createdAt, completedAt, tokenCount, tokenCostUsd, ...c }) => ({
     ...c,
     createdAt: new Date(createdAt).toISOString(),
     completedAt: completedAt ? new Date(completedAt).toISOString() : null,
     checklist: { done: checklistDone, total: checklistTotal },
+    tokens: tokenCount === null ? null : { count: tokenCount, costUsd: tokenCostUsd },
   }))
 }
 
